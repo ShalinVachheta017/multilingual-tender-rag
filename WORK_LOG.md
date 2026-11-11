@@ -7,24 +7,26 @@ Generated on 2026-11-11 from the complete local Git object graph after refreshin
 ## Current checkpoint
 
 - Branch: `main`
-- HEAD: `9728e1e8`
+- HEAD: `f9d2c118`
 - Origin: `https://github.com/ShalinVachheta017/ragbot-core.git`
-- Unique commits: **75**
+- Unique commits: **76**
 - Active commit dates: **20**
 - Latest commit date in the graph: `2026-11-11`
 - Product checkpoint: **Gate 0, restore a safe reproducible baseline**. See `NEXT_STEPS.md`.
 
 ### Refs included
 
-- `main -> 9728e1e8`
-- `origin -> 9728e1e8`
-- `origin/main -> 9728e1e8`
+- `main -> f9d2c118`
+- `origin -> f9d2c118`
+- `origin/main -> f9d2c118`
 - `archive/cleanup-qdrant-only -> 68994bb3`
 - `v1-before-refactor -> 0e0a48d4`
 
 ### Working tree when regenerated
 
+- ` M NEXT_STEPS.md`
 - ` M WORK_LOG.md`
+- ` M scripts/project_tracking/build_progress_dashboard.py`
 - `?? .dashboard/`
 - `?? .smapleproject.md`
 
@@ -36,7 +38,7 @@ Generated on 2026-11-11 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: Tender RAG 2.0 | 2026-11-04 to current | 40 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: Tender RAG 2.0 | 2026-11-04 to current | 41 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -899,10 +901,10 @@ Every unique commit appears once below. File operations come directly from Git n
 
 ### 2026-11-11
 
-**Current: Tender RAG 2.0.** Started the corpus from zero (one folder per tender, safe unzip, tender metadata finally attached), made BGE-M3 the default embedder, added parallel read/OCR workers, a saved-chunk file so OCR runs once, three full collections (BGE-M3, Qwen3-0.6B, Jina v3, 32,370 points each after fixing a bug that overwrote 4.7% of chunks), resumable GPU indexing, and a 48-question German/English evaluation set with a retrieval check.
+**Current: Tender RAG 2.0.** Started the corpus from zero (one folder per tender, safe unzip, tender metadata finally attached), made BGE-M3 the default embedder, added parallel read/OCR workers, a saved-chunk file so OCR runs once, three full collections (BGE-M3, Qwen3-0.6B, Jina v3, 32,370 points each after fixing a bug that overwrote 4.7% of chunks), resumable GPU indexing, and a 48-question German/English evaluation set with a retrieval check. Made main the only branch (old lines kept as tags), removed the AI co-author lines from commit messages (local history; the GitHub force-push is still to do), and wrote the next steps, the README plan and the Advanced RAG 2.0 backlog into NEXT_STEPS.md.
 
-- Commits: **21**
-- File events: added 28, modified 54, deleted 1
+- Commits: **22**
+- File events: added 28, modified 55, deleted 1
 - Areas touched: `.gitignore`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `requirements.txt`, `scripts`, `src`, `tests`, `WORK_LOG.md`
 
 #### `6906303c` feat: start the corpus from zero with one folder per tender and a swappable embedder
@@ -1095,11 +1097,17 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `9728e1e8` docs: main is now the only branch; old lines are kept as tags
 
 - Full hash: `9728e1e8e1eefe9272a9f455352908a665c01411`
-- Refs: `HEAD -> main, origin/main, origin/HEAD`
 - Modified (3):
   - `NEXT_STEPS.md`
   - `WORK_LOG.md`
   - `docs/TENDER_RAG_REFERENCE.md`
+
+#### `f9d2c118` docs: refresh WORK_LOG after the commit messages were cleaned
+
+- Full hash: `f9d2c11883f3ab93fb32b93a1cdf23c3bb1abb0b`
+- Refs: `HEAD -> main, origin/main, origin/HEAD`
+- Modified (1):
+  - `WORK_LOG.md`
 
 ## Rebuild
 

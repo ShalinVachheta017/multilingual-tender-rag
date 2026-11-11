@@ -23,6 +23,28 @@ State at the end of 2026-11-11 (work paused here, everything committed, nothing 
 - 48-question set (24 base questions, German + English, 32 dev / 16 test): `evaluation/datasets/g_de_en_48.json`. NOT VERIFIED yet. Model-written questions are of mixed quality; some are flagged with `review_hint`.
 - Bugs found and fixed today: tender metadata never attached, identical files in different tenders overwrote each other (1,537 chunks), tender-id queries leaking other tenders, emoji crashing redirected runs, CUDA out-of-memory stopping long builds (now resumable and retried).
 
+## To do next (written at the end of 2026-11-11, start here)
+
+0. **Finish the GitHub clean-up (blocked by the safety check, needs the user's own terminal).** The Claude co-author lines were removed from all 36 commit messages locally (file contents identical, backup in `D:\Projects\ragbot-before-rewrite.bundle`). GitHub still has the old history. Run in the project folder:
+   `git push --force-with-lease=main:4d7adfbfea558306c82e072c682940b42d4468be origin main` and then `git push --force origin v1-before-refactor archive/cleanup-qdrant-only`. After that, delete other clones and clone again. Do not add attribution lines to future commits.
+1. **Verify the dev questions** (16 pairs, about 20 to 30 minutes): `python evaluation/verify_questions.py --dataset evaluation/datasets/g_de_en_48.json --split dev`. Drop (`d`) or correct (`c`) the flagged model-written ones: q11, q12, q15, q22, q24. Verify the 8 test pairs last and do not tune on them.
+2. **Phase C, first experiment** (three embedders, German and English reported separately): `python evaluation/compare_embedders.py --prefix tender --version _v1 --dataset evaluation/datasets/g_de_en_48.json --split dev`. Then the one-change-at-a-time list: keyword vs vector vs hybrid, reranker, candidate pool 25/50/100, chunk size, translation on/off, metadata filter, noisy-OCR filter, OCR engines.
+3. **Smoke-test what was not re-run since the refactor:** the API (`/search`, `/chat`) and the Streamlit app against `tender_bge-m3_v1`; make them use one shared pipeline and prompt.
+4. **Rewrite the README** after Phase C, in one sitting (about 150 to 200 lines, English with a one-line German summary):
+   1. title and one sentence (private, local, German and English);
+   2. the problem in three lines;
+   3. a screenshot or short GIF of one German and one English question with answer, file and page;
+   4. one offline/online diagram (the SVGs are in `docs/img/`);
+   5. a results table with only measured numbers (recall by embedder and language, with the number of questions), or "in progress";
+   6. what is different (private, bilingual, OCR on scans, fixed evaluation set, bugs found and fixed);
+   7. quick start in the real run order (Python 3.12, `docker compose up -d`, ingest, prepare_chunks, build_collections, app);
+   8. short project tree; roadmap as a link to this file; troubleshooting that is real (Qdrant version match, Smart App Control blocking packages, Tesseract `deu`, CUDA out of memory);
+   9. author, licence, link to WORK_LOG.md.
+   Cut: the repeated overview sections, outdated status and metrics, long emoji feature lists, resume summary, acknowledgments.
+5. **Smaller items:** reword the two job-market rows in `docs/TENDER_RAG_REFERENCE.md` that mention "Anthropic" and "Claude Code" if wanted; the local `.git` is 3.8 GB because early commits hold large files (clean the history before sharing the link widely); rename the remote from `ragbot-core` to the new repo name; GPU OCR comparison; the Advanced RAG 2.0 backlog below (faster answers, layered caching, retrieval, answers, reliability).
+
+Earlier list, kept for reference:
+
 Next (in this order):
 
 1. Verify the dev questions: `python evaluation/verify_questions.py --dataset evaluation/datasets/g_de_en_48.json --split dev`.
