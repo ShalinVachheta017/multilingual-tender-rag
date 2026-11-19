@@ -250,7 +250,7 @@ tender_docs_jina-v3_d1024_fresh
 
 | Item | Value |
 |---|---|
-| Indexed Documents | 6,126 tender documents |
+| November 2026 retrieval run | 105 tenders, 1,692 PDFs, 32,370 chunks (three embedding models indexed) |
 | Embedding Dimension | 1024 |
 | Default Chunk Size | 1000 characters |
 | Default Chunk Overlap | 400 characters |
@@ -259,7 +259,7 @@ tender_docs_jina-v3_d1024_fresh
 | Main UI | Streamlit |
 | Main LLM Runtime | Ollama |
 
-> These metrics are based on the current local prototype setup and may change as the project evolves.
+> The previously documented 6,126-document figure has not yet been reconciled with the November 2026 dataset and should not be treated as the size of that run. These figures describe the indexed retrieval dataset, not a validated end-to-end evaluation.
 
 ---
 
