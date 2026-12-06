@@ -17,12 +17,34 @@ def test_detect_tender_id():
     assert detect_tender_id("Frist 2024 Angebot") is None
 
 
+def test_tender_id_in_brackets_only_if_it_is_a_known_tender(monkeypatch):
+    from src.core import search
+    monkeypatch.setattr(search, "known_tender_ids", lambda: frozenset({"20047432"}))
+    assert search.detect_tender_id("Who issues the tender “Zimmerarbeiten” (20047432)?") == "20047432"
+    assert search.detect_tender_id("Unterlagen vom 20230406 (Datum)") is None   # a date, not a tender
+
+
 def test_rrf_prefers_items_found_by_both_lists():
     a, b, c = (SimpleNamespace(id=i) for i in "abc")
     fused = rrf([[a, b], [c, b]])
     assert [x.id for x in fused][0] == "b"      # b is in both lists
     assert {x.id for x in fused} == {"a", "b", "c"}  # nothing lost, no duplicates
     assert len(fused) == 3
+
+
+def test_retrieve_candidates_searches_deep_then_cuts(monkeypatch):
+    from src.core import qa
+    seen = {}
+
+    def fake_search(query, limit):
+        seen["limit"] = limit
+        return [SimpleNamespace(id=i, score=1 / (i + 1), payload={"text": f"t{i}"}) for i in range(limit)]
+
+    monkeypatch.setattr(qa, "search_hybrid", fake_search)
+    cfg = qa.CFG.model_copy(update={"use_rerank": False, "dual_query": False, "force_german_retrieval": False, "topk_candidate": 50})
+    hits = qa.retrieve_candidates("Frist", cfg, limit=5)
+    assert seen["limit"] == 50      # the pool is searched in full ...
+    assert len(hits) == 5           # ... and only then cut to what the caller asked for
 
 
 def test_bm25_file_is_per_collection():

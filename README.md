@@ -1,757 +1,133 @@
-# Multilingual Tender RAG System 🚀
+# PageProof: multilingual document Q&A with the source page
 
-## Project Summary
+Ask a question in German or English about hundreds of tender documents (PDFs, scans, Word, Excel and GAEB bills of quantities). The system finds the right page, answers with a citation such as `[Vergabeunterlagen.pdf:p4]`, and says *"not found in the documents"* when the evidence is not there. Everything runs on one laptop: no cloud API, no document leaves the machine.
 
-Imagine having thousands of long documents and needing just one detail. I built a privacy-first AI assistant that helps search tender documents and answer questions in English or German without requiring external language-model APIs. The hard part is finding useful information even when documents are long and questions use different words.
+*Kurz auf Deutsch: Fragen auf Deutsch oder Englisch zu Vergabeunterlagen stellen und eine Antwort mit Quelle und Seite bekommen, komplett lokal.*
 
-The system reads the files, finds relevant passages, and uses an AI model to prepare an answer. For example, a company can ask what documents are needed for a construction tender instead of reading every PDF. I learned how document processing, search, and AI work together, and why answers should be checked against source documents. This is a prototype, not a finished production service.
+[![PageProof in 30 seconds: ask in German or English, get the answer with file and page (click to play)](docs/media/pageproof_30s_poster.jpg)](docs/media/pageproof_30s.mp4)
 
----
-
-## Technical Documentation
-
-
-A privacy-first Retrieval-Augmented Generation prototype for searching and answering questions over German tender and procurement documents. The current implementation runs Qdrant and Ollama locally to keep document retrieval and generation under the operator's control.
-
-[![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://python.org)
-[![Streamlit](https://img.shields.io/badge/UI-Streamlit-red.svg)](https://streamlit.io/)
-[![Qdrant](https://img.shields.io/badge/Vector%20DB-Qdrant-purple.svg)](https://qdrant.tech/)
-[![Ollama](https://img.shields.io/badge/LLM-Ollama-black.svg)](https://ollama.com/)
-[![Status](https://img.shields.io/badge/Status-Prototype-orange.svg)]()
+*30-second overview (click the picture to play). A 90-second technical walkthrough with the evaluation charts follows in [Results](#results).*
 
 ---
 
-## Resume the project
+## For recruiters, in one minute
 
-**Status (11 November 2026):** the data pipeline and retrieval run end to end on all 105 tenders (1,692 PDFs, 32,370 chunks, three embedding models indexed). A 48-question German/English evaluation set exists but is not verified yet. The answer generation, API and Streamlit app have not been re-tested since the refactor.
-
-Run order (Python 3.12, `pip install -r requirements.txt && pip install -e .`, Qdrant via `docker compose up -d`):
-
-```text
-python scripts/data_processing/ingest.py                    # unzip: one folder per tender
-python scripts/data_processing/prepare_chunks.py --workers 12   # read + OCR + chunk, once
-python scripts/data_processing/build_collections.py         # embed on the GPU: one collection per model
-python evaluation/compare_embedders.py --prefix tender --version _v1 --dataset evaluation/datasets/g_de_en_48.json --split dev
-```
-
-Project records:
-
-- [Repository work log](WORK_LOG.md): every commit grouped by day, including file additions, modifications, deletions, and renames
-- [Forward roadmap](NEXT_STEPS.md): what is done, the order of the next steps, and the plan for the evaluation and the advanced version
-- Local dashboard: run `.\.venv312\Scripts\python.exe scripts\project_tracking\build_progress_dashboard.py`, then open `.progress-dashboard\index.html`
-
-The dashboard folder is disposable and ignored by Git; the log, roadmap, and generator are the durable record.
-
----
-
-## 📌 Project Overview
-
-This project is a **privacy-first multilingual RAG prototype** for German tender documents. Local execution is the current implementation strategy, not a permanent limitation on future infrastructure.
-
-The goal is to make procurement documents easier to search, explore, and understand by combining:
-
-- document ingestion
-- metadata cleaning
-- PDF text extraction
-- OCR fallback for scanned PDFs
-- multilingual embeddings
-- vector search with Qdrant
-- optional reranking
-- local LLM-based answer generation
-- Streamlit-based chat interface
-
-The system is designed mainly for **German tender data**, but users can ask questions in both **German and English**.
-
----
-
-## 🎯 Why This Project Exists
-
-Tender documents are often long, technical, and difficult to search manually.  
-This project helps users ask natural-language questions such as:
-
-```text
-Was ist DTAD-ID 20046891?
-Show me tenders from 2024
-Welche Vergabeunterlagen sind für Straßenbau erforderlich?
-What are the minimum wage requirements for construction?
-```
-
-The system retrieves relevant document passages and generates an answer using local LLM inference.
-
----
-
-## ✅ Current Status
-
-This is a **working prototype**, not a fully production-deployed system.
-
-Implemented:
-
-- local document processing
-- PDF extraction
-- OCR fallback
-- Excel metadata cleaning
-- Qdrant vector indexing
-- Jina v3 embeddings
-- dual-query multilingual retrieval
-- optional reranking
-- Ollama-based local answer generation
-- Streamlit UI
-- metadata-aware search for DTAD-ID, region, and year queries
-
-Not fully implemented yet:
-
-- CI/CD pipeline
-- HTTPS deployment
-- secure production API key management
-- production monitoring dashboard
-- cloud deployment
-- full RAGAS evaluation
-- automated production alerting
-
----
-
-## 🧠 Core Idea
-
-```text
-User Question
-     |
-     v
-Streamlit UI
-     |
-     v
-Language / Metadata Routing
-     |
-     v
-Vector Retrieval with Qdrant
-     |
-     v
-Optional Reranking
-     |
-     v
-Top Relevant Tender Passages
-     |
-     v
-Ollama LLM
-     |
-     v
-Answer with Sources
-```
-
----
-
-## ✨ Main Features
-
-### 🔎 Tender Document Search
-
-Search German tender documents using natural-language questions.
-
-The system retrieves relevant passages from indexed documents and uses them as context for answer generation.
-
----
-
-### 🌍 Multilingual Query Support
-
-The project supports:
-
-- German questions
-- English questions
-- German-first retrieval
-- optional English-to-German query routing
-- dual retrieval using original query + German query
-
-Example:
-
-```text
-English: What are the requirements for construction tenders?
-German: Welche Anforderungen gelten für Bauausschreibungen?
-```
-
----
-
-### 🧾 Metadata-Aware Lookup
-
-The Streamlit app includes metadata-based lookup for structured queries.
-
-Supported examples:
-
-```text
-Show me DTAD-ID 20046891
-Show me tenders from 2024
-Show me projects in Berlin region
-```
-
-The metadata comes from cleaned Excel files stored in:
-
-```text
-data/metadata/cleaned_metadata.xlsx
-```
-
----
-
-### 🧠 Local LLM Answer Generation
-
-The project uses Ollama for local LLM inference.
-
-Default model:
-
-```text
-qwen2.5:1.5b
-```
-
-This keeps the prototype more privacy-friendly because the answer generation can run locally.
-
----
-
-### 📄 PDF + OCR Processing
-
-The document pipeline can process PDFs with native text extraction.
-
-For scanned PDFs or pages with little text, OCR fallback can be used with Tesseract.
-
----
-
-### 🗃️ Qdrant Vector Database
-
-Qdrant is used as the vector database for semantic document retrieval.
-
-Default local Qdrant URL:
-
-```text
-http://127.0.0.1:6333
-```
-
-Default collection name:
-
-```text
-tender_docs_jina-v3_d1024_fresh
-```
-
----
-
-## 🛠️ Technology Stack
-
-| Component | Technology |
+| Question | Answer |
 |---|---|
-| Programming Language | Python 3.10+ |
-| UI | Streamlit |
-| Vector Database | Qdrant |
-| Embeddings | Jina Embeddings v3 |
-| LLM Runtime | Ollama |
-| Default LLM | qwen2.5:1.5b |
-| PDF Processing | PyMuPDF |
-| OCR | Tesseract / pytesseract |
-| Metadata Processing | pandas / Excel |
-| Reranking | BGE reranker, optional |
-| Container Service | Docker Compose for Qdrant |
+| What problem? | Public tenders (calls for bids) come with hundreds of pages in mixed formats. Finding one requirement, deadline or quantity by hand takes a long time. |
+| What does it do? | Reads every document (OCR for scans), searches by meaning and by exact words, re-ranks the best pages, and answers with file and page, or refuses. |
+| How do I know it works? | A fixed bilingual question set (German/English pairs, dev split and sealed test split) and scripts that measure retrieval, answers, citations, refusals and latency. See [docs/RESULTS.md](docs/RESULTS.md). |
+| What is private? | Documents, embeddings, the vector database and the language model all run locally. |
+| What did I build? | The ingestion and OCR pipeline, page-aware chunking, the hybrid retrieval and reranking pipeline, the FastAPI service, the Streamlit app, the evaluation set and every evaluation script. Models (BGE-M3, bge-reranker-v2-m3, Qwen2.5) and Qdrant are used as they are. |
+
+**Stack:** Python 3.12 · Qdrant 1.20 · BGE-M3 embeddings (Jina v3 and Qwen3-0.6B compared) · BM25 + Reciprocal Rank Fusion · bge-reranker-v2-m3 cross-encoder · Ollama (qwen2.5:1.5b, granite4.1:3b, gemma3:4b compared) · Tesseract OCR · FastAPI · Streamlit · pytest · GitHub Actions
 
 ---
 
-## 📊 Current Project Metrics
+## How it works
 
-| Item | Value |
-|---|---|
-| Indexed Documents | 6,126 tender documents |
-| Embedding Dimension | 1024 |
-| Default Chunk Size | 1000 characters |
-| Default Chunk Overlap | 400 characters |
-| Default Top-K | 16 |
-| Main Vector DB | Qdrant |
-| Main UI | Streamlit |
-| Main LLM Runtime | Ollama |
+![Offline pipeline](docs/img/pipeline_offline.svg)
 
-> These metrics are based on the current local prototype setup and may change as the project evolves.
+**Offline, once:**
 
----
+1. **Ingest:** unzip each tender into its own folder (safe unzip, no path escapes, no overwrites between tenders).
+2. **Read:** PDF text with PyMuPDF, Tesseract OCR (German) for scanned pages; Word, Excel and GAEB `.x83` bills of quantities are read as text too.
+3. **Chunk:** page-aware chunks, so every chunk knows its file and page range; tender metadata (id, title, region) is attached to every chunk.
+4. **Index:** embeddings into Qdrant (one collection per embedding model) plus a BM25 keyword index.
 
-## 📂 Project Structure
+![Online pipeline](docs/img/pipeline_online.svg)
 
-```text
-multilingual-tender-rag/
-├── src/
-│   ├── core/
-│   │   ├── config.py                # Settings (pydantic-settings, RAGBOT_* env vars)
-│   │   ├── domain.py                # DocumentPage / DocumentChunk data classes
-│   │   ├── io.py                    # ZIP extraction, PDF + OCR loading, Excel metadata
-│   │   ├── index.py                 # Chunking, embedding, Qdrant indexing
-│   │   ├── search.py                # Dense search, hybrid fusion (RRF), caching
-│   │   ├── hybrid_search.py         # BM25 index (German tokenizer)
-│   │   └── qa.py                    # Retrieval, reranking, answer generation (Ollama)
-│   └── api/                         # FastAPI app: /search, /chat, auth, rate limit
-│
-├── scripts/
-│   ├── data_processing/             # ingest.py, embed.py
-│   └── deployment/                  # build_bm25_index.py
-│
-├── ui/streamlit/app.py              # Streamlit chat UI
-├── tests/                           # pytest suite
-├── evaluation/                      # Manual evaluation script, query lists, results
-├── docs/                            # TENDER_RAG_REFERENCE.md, stage-plan PDFs (Project 1 and 2), diagrams
-│
-├── data/                            # Not in git
-│   ├── raw/                         # Original tender ZIPs + metadata Excel
-│   ├── extract/                     # Extracted files
-│   ├── metadata/                    # Cleaned metadata
-│   ├── logs/                        # Logs
-│   └── state/                       # BM25 index, ZIP manifest
-│
-├── docker-compose.yml               # Qdrant service
-├── pyproject.toml / requirements.txt
-└── README.md
-```
+**Per question:**
+
+1. **Hybrid search:** vector search (meaning) and BM25 (exact words, ids, numbers), fused with Reciprocal Rank Fusion. An English question is also searched in German. A tender id in the question filters to that tender.
+2. **Rerank:** a cross-encoder scores the best 100 candidates against the question and keeps the best.
+3. **Decide:** if the best page scores too low, refuse instead of guessing.
+4. **Answer:** a local LLM answers only from the selected pages and cites them as `[file:page]`.
+
+The API, the Streamlit app and the evaluation all call the same function (`answer()` in [src/core/qa.py](src/core/qa.py)), so what is measured is what users get.
 
 ---
 
-## ⚙️ Configuration
+## Results
 
-Main configuration file:
+All numbers are generated from result files by `evaluation/make_results.py`; none are typed by hand. Every result file stores its settings and git commit.
 
-```text
-core/config.py
-```
+See **[docs/RESULTS.md](docs/RESULTS.md)** for retrieval (tender and page recall@k, MRR, by language and by question type), answers (answer match, citation correctness, false refusals, refusals on unanswerable questions), the first failing stage of every miss, and latency per stage (p50/p95).
 
-Important default settings:
+<!-- Video B (90 s technical walkthrough with charts) goes here once it is made. -->
 
-```python
-llm_model = "qwen2.5:1.5b"
-qdrant_url = "http://127.0.0.1:6333"
+### What evaluation found and fixed
 
-embed_model = "jinaai/jina-embeddings-v3"
-embed_dim = 1024
-
-qdrant_collection = "tender_docs_jina-v3_d1024_fresh"
-
-chunk_size = 1000
-chunk_overlap = 400
-
-topk_candidate = 100
-final_k = 16
-
-dual_query = True
-use_rerank = True
-```
+| Finding | How it was found | Fix |
+|---|---|---|
+| Tender metadata was never attached to chunks (the `DTAD-ID` column was never matched) | tender recall check | metadata joined by tender id |
+| Identical files in different tenders overwrote each other (1,537 chunks, 4.7%) | point-id audit | point ids include the tender |
+| Tender-id questions returned chunks from other tenders | per-question review | tender filter on both vector and keyword search |
+| The reranker only saw as many candidates as the final answer used (5 to 16) | code review against the evaluation | search 100 candidates, rerank, then cut |
+| The evaluation measured plain search, not the pipeline users get | code review | `run_eval.py --pipeline`, shared `answer()` |
+| The app compared a fusion score (about 0.03) with a 0.35 threshold, so it always fell back | code review | refusal decided on the reranker score, in one shared function |
+| Only PDFs were indexed; 73 of 105 tenders also carry GAEB bills of quantities | file-type inventory | Word, Excel and GAEB readers, collection `_v2` |
 
 ---
 
-## 🚀 Quick Start
+## Quick start
 
-### 1. Clone the Repository
+Requirements: Python 3.12, Docker Desktop, [Ollama](https://ollama.com), Tesseract with the German language pack, an NVIDIA GPU for indexing (search and answers also run on CPU).
 
-```bash
-git clone https://github.com/ShalinVachheta017/multilingual-ragbot.git
-cd multilingual-ragbot
-```
-
----
-
-### 2. Create Python Environment
-
-Using venv:
-
-```bash
-python -m venv venv
-```
-
-Activate on Windows:
-
-```bash
-venv\Scripts\activate
-```
-
-Activate on Linux / macOS:
-
-```bash
-source venv/bin/activate
-```
-
-Or using Conda:
-
-```bash
-conda create -n mllocalrag python=3.10
-conda activate mllocalrag
-```
-
----
-
-### 3. Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-For OCR support, make sure Tesseract is installed on your system.
-
-Then install Python OCR package if needed:
-
-```bash
-pip install pytesseract
-```
-
----
-
-### 4. Start Qdrant
-
-```bash
-docker compose up -d
-```
-
-Check Qdrant:
-
-```bash
-curl http://127.0.0.1:6333/collections
-```
-
-Qdrant dashboard:
-
-```text
-http://127.0.0.1:6333/dashboard
-```
-
----
-
-### 5. Install / Start Ollama
-
-Install Ollama from:
-
-```text
-https://ollama.com/
-```
-
-Pull the default model:
-
-```bash
+```powershell
+python -m venv .venv312; .\.venv312\Scripts\activate
+pip install torch                       # CUDA build if you have an NVIDIA GPU
+pip install -r requirements.txt; pip install -e .
+docker compose up -d                    # Qdrant 1.20
 ollama pull qwen2.5:1.5b
+
+# Index (put the tender zips and the metadata Excel into data/raw first)
+python scripts/data_processing/ingest.py                         # unzip: one folder per tender
+python scripts/data_processing/prepare_chunks.py --workers 12    # read + OCR + chunk, once
+python scripts/data_processing/build_collections.py bge-m3       # embed into Qdrant + BM25 index
+
+# Use it
+streamlit run ui/streamlit/app.py                                # chat UI
+$env:RAGBOT_API_KEY = "<choose-a-key>"; uvicorn src.api.main:app # REST API, docs at /api/docs
+
+# Measure it
+python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev --pipeline
+python evaluation/run_answers.py --split dev
+python evaluation/make_results.py
 ```
 
-Optional alternative model:
-
-```bash
-ollama pull llama3.2:1b
-```
+Every setting can be changed with an environment variable `RAGBOT_<NAME>` (see [src/core/config.py](src/core/config.py)), for example `RAGBOT_LLM_MODEL=gemma3:4b` or `RAGBOT_QDRANT_COLLECTION=tender_bge-m3_v2`.
 
 ---
 
-### 6. Add Your Data
-
-Place your raw tender files inside:
+## Project layout
 
 ```text
-data/raw/
-```
-
-Supported input types include:
-
-```text
-PDF, DOCX, TXT, ZIP, images for OCR
-```
-
----
-
-### 7. Run Ingestion
-
-```bash
-python scripts/ingest.py
-```
-
-This step:
-
-- extracts ZIP files
-- copies loose files
-- cleans latest Excel metadata if available
-- prepares files for indexing
-
----
-
-### 8. Build the Vector Index
-
-```bash
-python scripts/embed.py
-```
-
-or, depending on your script options:
-
-```bash
-python scripts/embed.py --mode fresh
-```
-
-This creates / updates the Qdrant collection using Jina v3 embeddings.
-
----
-
-### 9. Run the Streamlit App
-
-```bash
-streamlit run ui/multilingual_tender_bot.py
-```
-
-Open:
-
-```text
-http://localhost:8501
-```
-
-Alternative app:
-
-```bash
-streamlit run ui/app_streamlit.py
+src/core/        config, reading and OCR, chunking, indexing, search, reranking, answer()
+src/api/         FastAPI: /api/v1/search, /api/v1/chat, /health (checks Qdrant)
+ui/streamlit/    chat app
+scripts/         ingest, prepare_chunks, build_collections, copy_collection, build_bm25_index
+evaluation/      question set, verify_questions, run_eval, run_answers, compare_embedders, make_results, check_regression
+tests/unit/      offline tests (no Qdrant, no models), run in GitHub Actions
+docs/            RESULTS.md, reference document, diagrams
 ```
 
 ---
 
-## 💬 Example Questions
+## Troubleshooting
 
-### German
-
-```text
-Was sind die Mindestlohn-Bestimmungen für Bauprojekte?
-Welche Vergabeunterlagen sind für Straßenbau erforderlich?
-VOB-Regelungen für Nachunternehmer
-Was ist DTAD-ID 20046891?
-```
-
-### English
-
-```text
-What are the minimum wage requirements for construction?
-Technical specifications for road construction
-Show me tenders from 2024
-Show me projects in Berlin region
-```
+- **Qdrant version mismatch:** server (docker-compose.yml) and `qdrant-client` must share the minor version (1.20).
+- **Windows Smart App Control blocks packages:** use Python 3.12 from python.org in a fresh virtual environment.
+- **OCR returns nothing:** install Tesseract with the `deu` language pack and put it on `PATH`.
+- **CUDA out of memory while indexing:** `build_collections.py` retries and resumes where it stopped; lower `RAGBOT_EMBED_BATCH_SIZE` if it keeps failing.
+- **`/health` returns 503:** Qdrant is not running or the collection is empty.
+- **API returns 503 "RAGBOT_API_KEY is not set":** set the key; there is deliberately no default.
 
 ---
 
-## 🧪 Testing the System
+## Roadmap and records
 
-### Check Qdrant
+- [NEXT_STEPS.md](NEXT_STEPS.md): the plan, open items and how each one is measured
+- [WORK_LOG.md](WORK_LOG.md): every commit, grouped by day
 
-```bash
-curl http://127.0.0.1:6333/collections
-```
-
-### Check Ollama
-
-```bash
-ollama list
-```
-
-### Run Streamlit
-
-```bash
-streamlit run ui/multilingual_tender_bot.py
-```
-
-### Try a Simple Query
-
-```text
-Was ist DTAD-ID 20046891?
-```
-
----
-
-## 🧾 How Retrieval Works
-
-The system supports multiple retrieval styles:
-
-1. **Original query retrieval**  
-   The query is embedded directly and searched in Qdrant.
-
-2. **German-routed retrieval**  
-   English queries can be translated into German before retrieval.
-
-3. **Dual-query retrieval**  
-   The system can search using both the original query and the German version, then fuse results.
-
-4. **Optional reranking**  
-   Retrieved results can be reranked using a reranker model if available.
-
----
-
-## 🧠 Answer Generation
-
-After retrieving relevant passages, the system builds a context and sends it to the local LLM.
-
-The prompt instructs the model to:
-
-- answer only from retrieved context
-- avoid inventing tender-specific facts
-- answer in the same language as the user question
-- cite sources where possible
-- return a fallback answer when no relevant context is found
-
----
-
-## 📌 Important Notes
-
-This project is a prototype and should not be described as a fully production-deployed system yet.
-
-It currently runs locally and is useful for:
-
-- RAG experimentation
-- tender search
-- document retrieval
-- local LLM testing
-- metadata-aware question answering
-- portfolio demonstration
-- learning production-style RAG architecture
-
-Before real production use, the system would need:
-
-- stronger authentication
-- deployment hardening
-- HTTPS
-- monitoring
-- automated testing
-- CI/CD
-- evaluation reports
-- data privacy review
-- better error handling for public users
-
----
-
-## 🐛 Troubleshooting
-
-### Qdrant is not reachable
-
-Check if the container is running:
-
-```bash
-docker ps
-```
-
-Restart Qdrant:
-
-```bash
-docker compose restart
-```
-
-Check collections:
-
-```bash
-curl http://127.0.0.1:6333/collections
-```
-
----
-
-### Ollama model not found
-
-Pull the model:
-
-```bash
-ollama pull qwen2.5:1.5b
-```
-
-Check available models:
-
-```bash
-ollama list
-```
-
----
-
-### No documents are retrieved
-
-Check:
-
-```text
-data/raw/
-data/extract/
-data/metadata/
-```
-
-Then rerun:
-
-```bash
-python scripts/ingest.py
-python scripts/embed.py
-```
-
-Also confirm Qdrant collection exists:
-
-```bash
-curl http://127.0.0.1:6333/collections
-```
-
----
-
-### OCR does not work
-
-Make sure Tesseract is installed.
-
-On Windows, install Tesseract manually and ensure it is available in PATH.
-
-Then check:
-
-```bash
-tesseract --version
-```
-
----
-
-## 🔮 Future Improvements
-
-Planned or possible improvements:
-
-- improve evaluation with RAGAS or custom retrieval metrics
-- add better BM25 + dense hybrid search benchmarking
-- add stronger reranker evaluation
-- add FastAPI production endpoint documentation
-- add authentication for deployed API usage
-- add monitoring dashboard
-- add CI/CD later if deployment is needed
-- add semantic chunking
-- add better source citation display
-- add batch evaluation reports
-- add Docker setup for full app, not only Qdrant
-
----
-
-## 🎓 Resume Summary
-
-This project demonstrates:
-
-- Building a local multilingual RAG prototype for German tender documents
-- Processing and indexing thousands of procurement documents
-- Using Jina v3 embeddings with Qdrant vector search
-- Implementing multilingual query routing
-- Adding metadata-aware lookup for DTAD-ID, year, and region
-- Integrating Ollama for local LLM-based answer generation
-- Building an interactive Streamlit chatbot interface
-- Designing a privacy-first document-search workflow with self-hosted components
-
----
-
-## 👤 Author
-
-**Shalin Vachheta**
-
-- GitHub: [@ShalinVachheta017](https://github.com/ShalinVachheta017)
-- Repository: [multilingual-ragbot](https://github.com/ShalinVachheta017/multilingual-ragbot)
-
----
-
-## 🙏 Acknowledgments
-
-- Jina AI for multilingual embeddings
-- Qdrant for vector database support
-- Ollama for local LLM inference
-- Streamlit for the chatbot interface
-- PyMuPDF and Tesseract for document text extraction
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License.
-
-See the `LICENSE` file for details.
-
----
-
-<div align="center">
-
-**Multilingual Tender RAG System**
-
-Local RAG prototype for German tender document search and question answering.
-
-Made with ❤️ by Shalin Vachheta
-
-</div>
+Author: Shalin Vachheta · Licence: see [LICENSE](LICENSE)

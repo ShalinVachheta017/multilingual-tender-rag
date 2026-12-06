@@ -1,4 +1,4 @@
-# 🎯 Sample Test Queries for Tender RAG System
+# 🎯 Sample Test Queries for PageProof
 
 **Purpose:** Test different query types to evaluate system performance  
 **Use:** Try these queries in the Streamlit UI or save for evaluation framework

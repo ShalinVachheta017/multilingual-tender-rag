@@ -62,7 +62,9 @@ class ChatResponse(BaseModel):
     query: str = Field(..., description="User question")
     answer: str = Field(..., description="Generated answer")
     sources: List[Document] = Field(..., description="Source documents used")
-    confidence: Optional[float] = Field(None, description="Answer confidence score")
+    confidence: Optional[float] = Field(None, description="Reranker score (0 to 1) of the best source")
+    refused: bool = Field(False, description="True when the answer is 'not found in the documents'")
+    timings: Dict[str, float] = Field(default_factory=dict, description="Seconds per stage (translate, search, rerank, llm)")
     process_time: float = Field(..., description="Processing time in seconds")
     
     class Config:

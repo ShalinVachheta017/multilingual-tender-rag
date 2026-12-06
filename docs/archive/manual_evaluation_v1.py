@@ -125,7 +125,7 @@ class ManualRAGEvaluator:
                 avg_time = sum(s["retrieval_time"] for s in valid_scores) / len(valid_scores)
                 avg_top_score = sum(s["top_score"] for s in valid_scores) / len(valid_scores)
                 
-                print(f"\n  Category Average:")
+                print("\n  Category Average:")
                 print(f"    Relevance: {avg_relevance:.1%}")
                 print(f"    Time: {avg_time:.3f}s")
                 print(f"    Top Score: {avg_top_score:.4f}")
@@ -209,7 +209,7 @@ class ManualRAGEvaluator:
             avg_coverage = sum(r["term_coverage"] for r in valid_results) / len(valid_results)
             pct_adequate = sum(1 for r in valid_results if r["adequate_length"]) / len(valid_results)
             
-            print(f"\n  Overall Answer Quality:")
+            print("\n  Overall Answer Quality:")
             print(f"    Avg generation time: {avg_time:.2f}s")
             print(f"    Avg term coverage: {avg_coverage:.1%}")
             print(f"    Adequate length: {pct_adequate:.1%}")
@@ -268,7 +268,7 @@ class ManualRAGEvaluator:
         
         avg_generation = sum(generation_times) / len(generation_times) if generation_times else 0
         
-        print(f"\n  Performance Statistics:")
+        print("\n  Performance Statistics:")
         print(f"    Retrieval - Avg: {avg_retrieval:.3f}s, Min: {min_retrieval:.3f}s, Max: {max_retrieval:.3f}s")
         print(f"    Generation - Avg: {avg_generation:.2f}s ({len(generation_times)} samples)")
         print(f"    Throughput - Retrieval: {1/avg_retrieval:.1f} queries/sec")
@@ -316,7 +316,7 @@ class ManualRAGEvaluator:
                 hits = retrieve_candidates(query, cfg=CFG, limit=3)
                 elapsed = time.time() - start
                 
-                print(f"  ✓ Handled gracefully")
+                print("  ✓ Handled gracefully")
                 print(f"  ✓ Results: {len(hits)}, Time: {elapsed:.3f}s")
                 
                 results.append({
@@ -339,7 +339,7 @@ class ManualRAGEvaluator:
         
         success_rate = sum(1 for r in results if r["status"] == "success") / len(results)
         
-        print(f"\n  Robustness Summary:")
+        print("\n  Robustness Summary:")
         print(f"    Success rate: {success_rate:.1%}")
         print(f"    Total tests: {len(results)}")
         
@@ -357,7 +357,7 @@ class ManualRAGEvaluator:
         print("🎯 MANUAL RAG EVALUATION - COMPREHENSIVE TESTING")
         print("=" * 70)
         print(f"Timestamp: {self.results['timestamp']}")
-        print(f"System: Multilingual RAG (Hybrid Search + Ollama LLM)")
+        print("System: Multilingual RAG (Hybrid Search + Ollama LLM)")
         
         # Run all tests
         self.results["categories"]["retrieval"] = self.evaluate_retrieval_quality()
@@ -394,11 +394,11 @@ class ManualRAGEvaluator:
         overall_generation = generation.get("avg_term_coverage", 0)
         overall_robustness = robustness.get("success_rate", 0)
         
-        print(f"\n📈 Overall Scores:")
+        print("\n📈 Overall Scores:")
         print(f"  Retrieval Quality:    {overall_retrieval:.1%}")
         print(f"  Answer Generation:    {overall_generation:.1%}")
         print(f"  Robustness:           {overall_robustness:.1%}")
-        print(f"\n⚡ Performance:")
+        print("\n⚡ Performance:")
         print(f"  Avg Retrieval Time:   {performance['retrieval']['avg']:.3f}s")
         print(f"  Avg Generation Time:  {performance['generation']['avg']:.2f}s")
         print(f"  Retrieval Throughput: {performance['retrieval']['throughput_qps']:.1f} q/s")
@@ -421,7 +421,7 @@ class ManualRAGEvaluator:
             elif score >= 0.6: return "D (Satisfactory)"
             else: return "F (Needs Improvement)"
         
-        print(f"\n🎯 System Grades:")
+        print("\n🎯 System Grades:")
         print(f"  Retrieval:  {grade(overall_retrieval)}")
         print(f"  Generation: {grade(overall_generation)}")
         print(f"  Robustness: {grade(overall_robustness)}")

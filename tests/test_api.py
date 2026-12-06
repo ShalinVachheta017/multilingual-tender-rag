@@ -144,7 +144,7 @@ if __name__ == "__main__":
         print("="*50)
         print(f"\nAPI Documentation: {BASE_URL}/api/docs")
         print(f"ReDoc: {BASE_URL}/api/redoc")
-        print(f"\nAPI Key: Set RAGBOT_API_KEY environment variable or use default")
+        print("\nAPI Key: Set RAGBOT_API_KEY environment variable or use default")
         
     except requests.exceptions.ConnectionError:
         print("\n❌ ERROR: Cannot connect to API server")

@@ -1,0 +1,148 @@
+"""Answer check: run the full pipeline (the same `answer()` the API and the UI use) on a question set.
+
+    python evaluation/run_answers.py --dataset evaluation/datasets/g_de_en_48.json --split dev
+    $env:RAGBOT_LLM_MODEL = "gemma3:4b"; python evaluation/run_answers.py ... --tag gemma3
+
+For every question it records the answer, and for the whole set it reports:
+- answer match     the expected answer's key terms (dates, numbers, names) appear in the answer (approximate; read the rows)
+- citation correct the answer cites the required file with a page range that contains the required page
+- abstention       unanswerable questions: refused?  answerable questions: refused by mistake (false refusal)?
+- failure stage    for each miss, the first stage that failed: tender not retrieved, page not retrieved,
+                   page retrieved but not in the prompt, false refusal, or the answer itself
+- latency          p50 / p95 per stage (translate, search, rerank, llm) and in total
+Written to evaluation/results/answers_<dataset>_<split>_<model>[_<tag>].json with the settings and the git commit.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+
+from run_eval import evidence_match, git_state, percentile
+
+from src.core.config import CFG
+from src.core.qa import answer, context_hits
+
+HERE = Path(__file__).parent
+CITATION = re.compile(r"\[([^\[\]:]+?):p(\d+)(?:-(\d+))?\]")
+STOP = {"der", "die", "das", "und", "the", "and", "for", "ist", "sind", "von", "mit", "nicht", "eine", "einer", "den", "dem", "des"}
+
+
+def key_terms(text: str) -> list[str]:
+    """Dates, numbers and longer words: what must be in a correct answer."""
+    terms = re.findall(r"\d[\d.,/:-]*\d|\d", text) + [w for w in re.findall(r"[^\W\d_]{4,}", text.lower()) if w not in STOP]
+    return list(dict.fromkeys(terms))
+
+
+def answer_matches(expected: str, got: str, share: float = 0.6) -> bool:
+    terms = key_terms(expected)
+    if not terms:
+        return False
+    low = got.lower()
+    found = sum(t.lower() in low for t in terms)
+    numbers = [t for t in terms if t[0].isdigit()]
+    return found / len(terms) >= share and all(n in got for n in numbers)  # every number or date must be exact
+
+
+def citation_correct(text: str, files: list[str], pages: list[int]) -> bool:
+    for name, start, end in CITATION.findall(text):
+        lo, hi = int(start), int(end or start)
+        if any(Path(name.strip()).name == f and lo <= p <= hi for f, p in zip(files, pages)):
+            return True
+    return False
+
+
+def failure_stage(q: dict, row: dict) -> str:
+    if not q["answerable"]:
+        return "ok" if row["refused"] else "answered_unanswerable"
+    if not row["tender_retrieved"]:
+        return "tender_not_retrieved"
+    if row["has_evidence"] and not row["evidence_retrieved"]:
+        return "page_not_retrieved"
+    if row["has_evidence"] and not row["evidence_in_prompt"]:
+        return "page_not_in_prompt"
+    if row["refused"]:
+        return "false_refusal"
+    if not row["answer_match"]:
+        return "answer_wrong_or_unsupported"
+    return "ok"
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--dataset", default=str(HERE / "datasets" / "g_de_en_48.json"))
+    p.add_argument("--split", default="dev", choices=["all", "dev", "test"])
+    p.add_argument("--verified-only", action="store_true")
+    p.add_argument("--model", default=CFG.llm_model)
+    p.add_argument("--max-questions", type=int, default=0, help="stop after this many (0 = all)")
+    p.add_argument("--tag", default="")
+    args = p.parse_args()
+
+    dataset = Path(args.dataset)
+    questions = [q for q in json.loads(dataset.read_text(encoding="utf-8"))["questions"]
+                 if not q.get("dropped") and (args.split == "all" or q.get("split", "dev") == args.split)
+                 and (not args.verified_only or q.get("verified_by_user"))]
+    if args.max_questions:
+        questions = questions[: args.max_questions]
+    if questions:
+        answer(questions[0]["question"], model=args.model)  # warm-up: model loading is not answer time
+
+    rows = []
+    for i, q in enumerate(questions, 1):
+        t0 = time.perf_counter()
+        res = answer(q["question"], model=args.model)
+        total = time.perf_counter() - t0
+        files, pages = q["required_files"], q["required_pages"]
+        prompt_hits = [] if res.reason in ("no_hits", "low_rerank_score") else context_hits(res.hits, CFG.max_context_chars)
+        row = {
+            "id": q["id"], "language": q.get("language"), "category": q["category"], "answerable": q["answerable"],
+            "has_evidence": bool(files),
+            "tender_retrieved": any((h.payload or {}).get("dtad_id") in q["required_tender_ids"] for h in res.hits),
+            "evidence_retrieved": any(evidence_match(h, files, pages) for h in res.hits) if files else None,
+            "evidence_in_prompt": any(evidence_match(h, files, pages) for h in prompt_hits) if files else None,
+            "refused": res.refused, "refusal_reason": res.reason,
+            "answer_match": (not res.refused) and answer_matches(q["expected_answer"], res.text) if q["answerable"] else None,
+            "citation_correct": citation_correct(res.text, files, pages) if files and not res.refused else None,
+            "top_rerank_score": res.hits[0].rerank_score if res.hits else None,
+            "seconds": {**{k: round(v, 3) for k, v in res.timings.items()}, "total": round(total, 3)},
+            "question": q["question"], "expected": q["expected_answer"], "answer": res.text,
+        }
+        row["failure_stage"] = failure_stage(q, row)
+        rows.append(row)
+        print(f"[{i}/{len(questions)}] {q['id']:8} {row['failure_stage']:28} {total:5.1f}s", flush=True)
+
+    ans = [r for r in rows if r["answerable"]]
+    unans = [r for r in rows if not r["answerable"]]
+    cited = [r for r in ans if r["citation_correct"] is not None]
+    refused = [r for r in rows if r["refused"]]
+    stages = ["translate", "search", "rerank", "llm", "total"]
+    summary = {
+        "questions": len(rows), "answerable": len(ans), "unanswerable": len(unans),
+        "answer_match": sum(bool(r["answer_match"]) for r in ans) / max(len(ans), 1),
+        "citation_correct": sum(r["citation_correct"] for r in cited) / max(len(cited), 1), "citation_checked": len(cited),
+        "false_refusal_rate": sum(r["refused"] for r in ans) / max(len(ans), 1),
+        "abstention_recall": sum(r["refused"] for r in unans) / max(len(unans), 1),
+        "abstention_precision": sum(not r["answerable"] for r in refused) / max(len(refused), 1),
+        "failure_stages": dict(Counter(r["failure_stage"] for r in rows)),
+        "latency_s": {s: {"p50": round(percentile([r["seconds"].get(s, 0.0) for r in rows], 0.5), 3),
+                          "p95": round(percentile([r["seconds"].get(s, 0.0) for r in rows], 0.95), 3)} for s in stages},
+    }
+    settings = {"model": args.model, "collection": CFG.qdrant_collection, "embed_model": CFG.embed_model,
+                "pool": CFG.topk_candidate, "rerank": CFG.use_rerank, "dual_query": CFG.dual_query,
+                "min_rerank_score": CFG.min_rerank_score, "max_context_chars": CFG.max_context_chars,
+                "llm_num_ctx": CFG.llm_num_ctx, "verified_only": args.verified_only, **git_state()}
+
+    print(json.dumps(summary, indent=2))
+    safe_model = re.sub(r"[^\w.-]", "-", args.model)
+    out = HERE / "results" / f"answers_{dataset.stem}_{args.split}_{safe_model}{'_' + args.tag if args.tag else ''}.json"
+    out.write_text(json.dumps({"settings": settings, "dataset": dataset.name, "split": args.split,
+                               "summary": summary, "rows": rows}, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"written: {out}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -28,51 +28,35 @@ router = APIRouter()
     description="Ask a question and get an AI-generated answer based on tender documents",
     dependencies=[Depends(verify_api_key), Depends(check_rate_limit)]
 )
-async def chat(request: ChatRequest):
+def chat(request: ChatRequest):  # plain def: FastAPI runs it in a thread, so a slow answer does not block other requests
     """
-    Ask a question and get an AI-generated answer.
-    
+    Ask a question and get an answer from the documents, with sources, or "not found in the documents".
+
     - **query**: User question (1-1000 characters)
-    - **top_k**: Number of documents to retrieve (1-20, default: 5)
-    
-    Returns an answer with source documents.
+    - **top_k**: Number of sources to return (1-20, default: 5)
     """
     start_time = time.time()
-    
     try:
-        from src.core.qa import answer_from_hits, retrieve_candidates
+        from src.core.qa import answer
 
         logger.info(f"Chat request: query='{request.query}', top_k={request.top_k}")
-
-        # Retrieve once, then answer from exactly those sources
-        candidates = retrieve_candidates(request.query, limit=request.top_k)
-        answer_text = answer_from_hits(request.query, candidates)
-        
-        # Convert candidates to Document format
-        sources = []
-        for hit in candidates:
-            # Extract ID from payload (proper Hit object structure)
-            doc_id = hit.payload.get("id") or hit.payload.get("doc_id") or "unknown"
-            
-            sources.append(Document(
-                id=str(doc_id),
-                content=hit.text,
-                score=hit.score,
-                metadata=hit.payload
-            ))
-        
+        result = answer(request.query, limit=request.top_k)   # the same pipeline as the UI and the evaluation
+        sources = [
+            Document(id=str(hit.payload.get("id") or hit.payload.get("doc_id") or "unknown"),
+                     content=hit.text, score=hit.score, metadata=hit.payload)
+            for hit in result.hits
+        ]
         process_time = time.time() - start_time
-        
-        logger.info(f"Chat completed: {len(sources)} sources used in {process_time:.3f}s")
-        
+        logger.info(f"Chat completed: {len(sources)} sources, refused={result.refused}, {process_time:.3f}s")
         return ChatResponse(
             query=request.query,
-            answer=answer_text,
+            answer=result.text,
             sources=sources,
-            confidence=None,
-            process_time=process_time
+            confidence=result.hits[0].rerank_score if result.hits else None,
+            refused=result.refused,
+            timings={k: round(v, 3) for k, v in result.timings.items()},
+            process_time=process_time,
         )
-        
     except Exception as e:
         logger.error(f"Chat error: {e}", exc_info=True)
         raise HTTPException(

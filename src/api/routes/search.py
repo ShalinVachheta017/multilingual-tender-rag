@@ -28,7 +28,7 @@ router = APIRouter()
     description="Search tender documents using hybrid search (BM25 + Dense vectors)",
     dependencies=[Depends(verify_api_key), Depends(check_rate_limit)]
 )
-async def search_documents(request: SearchRequest):
+def search_documents(request: SearchRequest):  # plain def: FastAPI runs it in a thread, so a slow search does not block other requests
     """
     Search documents using hybrid search.
     
@@ -43,11 +43,13 @@ async def search_documents(request: SearchRequest):
     
     try:
         from src.core import hybrid_search, search
+        from src.core.config import CFG
 
         logger.info(f"Search request: query='{request.query}', mode={request.search_mode}, top_k={request.top_k}")
 
+        pool = max(CFG.topk_candidate, request.top_k)  # fuse deep lists, then cut; fusing two top-5 lists loses good hits
         if request.search_mode == "hybrid":
-            points = search.search_hybrid(request.query, limit=request.top_k)
+            points = search.search_hybrid(request.query, limit=pool)[: request.top_k]
         elif request.search_mode == "dense":
             points = search.search_dense(request.query, limit=request.top_k)
         elif request.search_mode == "bm25":

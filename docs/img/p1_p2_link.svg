@@ -42,7 +42,7 @@
 				<path d="M 241,110 L 241,88 Z" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1.1;"/>
 				<polygon points="241 88, 242.8269 91.78188, 239.1731 91.78188" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,41%,48%); fill-rule: evenodd;"/>
 				<rect x="6" y="56" width="470" height="32" rx="4" ry="4" style="stroke: rgb(4%,12%,22%); stroke-linecap: butt; stroke-width: 0.5; fill: rgb(4%,12%,22%); fill-rule: evenodd;"/>
-				<text x="164.30087890624998" y="74.28399999999999" style="font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 7.4px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,148) scale(1,-1)">Project 1: Tender RAG 2.0 service (FastAPI)</text>
+				<text x="164.30087890624998" y="74.28399999999999" style="font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 7.4px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,148) scale(1,-1)">Project 1: PageProof 2.0 service (FastAPI)</text>
 				<text x="61.266357421875" y="64.684" style="font-family: Arial, Helvetica, sans-serif; font-size: 7.4px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,129) scale(1,-1)">input check → hybrid search → rerank → cited evidence → refuse if weak · access scope injected server-side</text>
 				<rect x="6" y="2" width="150" height="34" rx="4" ry="4" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 0.5; fill: rgb(35%,41%,48%); fill-rule: evenodd;"/>
 				<text x="69.1998046875" y="21.252" style="font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 7.2px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,42) scale(1,-1)">Qdrant</text>

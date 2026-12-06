@@ -72,8 +72,13 @@ docs/references/
 # === Rebuildable local project tracking ===
 /.progress-dashboard/
 /.hallmark/
+/.dashboard/
+/.smapleproject.md
 
 .project-dashboard/
+
+# Generated videos (rendered locally)
+media/
 
 # Virtual environments
 .venv*/

@@ -1,9 +1,63 @@
-# Tender RAG 2.0 - What We Do Next
+# PageProof 2.0 - What We Do Next
 
 Last verified: 7 November 2026  
 Current branch: `main` (the only branch; the old line is kept as tags `v1-before-refactor` and `archive/cleanup-qdrant-only`)
 
-## Update 2026-11-11 (read this first; the sections below were written on 7 November)
+## Status at the end of 2026-12-06 (newest; read this first)
+
+Built (not committed yet; see `git status`): pool fix, shared `answer()` with refusal gate, `run_eval.py --pipeline/--rerank/--dual-query/--pool/--tag`, `run_answers.py`, `make_results.py`, `check_regression.py`, Word/Excel/GAEB readers plus `copy_collection.py`, `RAGBOT_BM25_NGRAM`, API key/rate-limit/`/health` fixes, CI workflow, new README, old v1 evaluation archived to `docs/archive/`. 21 unit tests pass; ruff clean.
+
+Smoke test (6 Dec, real API and UI on `tender_bge-m3_v1`): `/health` reports the collection and 32,370 points; a wrong key gives 401; `/search` works; a German question answered correctly ("Bindefrist endet am 03.06.2023"); a nonsense question was refused; the UI answers with sources. Found and fixed: the UI answered any question containing a tender id with the metadata row, so the id route was removed (the pipeline now filters to that tender and adds its facts to the prompt). Open: the English version of the same question got a vague answer without a citation (small model; test a prompt in the question's language and the larger models in `run_answers.py`); the first answer after start takes about 45 s (model loading).
+
+Waiting on the user: verify the dev questions (`verify_questions.py --split dev`). All numbers stay provisional until then.
+
+After verification, run in this order (each writes a result file; then `python evaluation/make_results.py`):
+1. `run_eval.py --split dev` (hybrid baseline), then `--pipeline --rerank off --dual-query off --tag base`, then one change at a time: `--rerank on`, `--dual-query on`, `--pool 25/50`.
+2. `compare_embedders.py --prefix tender --version _v1 --dataset evaluation/datasets/g_de_en_48.json --split dev`.
+3. Compound words: `$env:RAGBOT_BM25_NGRAM=5; python scripts/deployment/build_bm25_index.py`, then re-run the best pipeline setting with the same variable set.
+4. `run_answers.py --split dev` for qwen2.5:1.5b and gemma3:4b (`--model`); calibrate `RAGBOT_MIN_RERANK_SCORE` on the unanswerable questions.
+5. Formats: `$env:RAGBOT_QDRANT_COLLECTION="tender_bge-m3_v2"` and repeat the best setting; compare with `_v1`.
+6. Test split once, at the end. Then Video B from `docs/results_numbers.json`, tag `v2.0`, rename the repo (ask before pushing).
+
+## Plan 2026-12-06
+
+State checked on 6 Dec: GitHub history is clean (0 co-author lines, old lines kept as tags); local `main` is 1 docs commit ahead; unit tests 11/11 pass; 0 of 48 questions verified; Qdrant and Ollama were not running; venv is `.venv312`.
+
+Problems found in review (all still open):
+1. `evaluation/run_eval.py` calls `search_hybrid` directly, so reranker, dual-query and the final cut are never measured. Make it call `retrieve_candidates` with flags.
+2. Candidate pool equals the final count: `retrieve_candidates` uses `limit or cfg.top_k` (16; the API passes 5), so `topk_candidate=100` is never used and the reranker sees too few candidates.
+3. Dual-query translates English questions with the 1.5B model: untested cost and quality.
+4. API key default `dev-key-12345`, rate limit keyed by API key, `/health` always healthy.
+5. Stale: `evaluation/EVALUATION_REPORT.md` (v1 numbers), the 516-line README, empty `evaluation/metrics/` and `reports/`, no CI, untracked `.dashboard/` and `.smapleproject.md`.
+6. Only PDFs are chunked (`prepare_chunks.py` reads `*.pdf`). Not indexed: 164 .docx, 109 GAEB files (.x83/.d83/.p83/.d81, the bills of quantities, in 73 of 105 tenders), 16 .xlsx/.xlsm, 7 .rtf, 1 .7z not extracted. Check whether the 5.4 GB `data/` or old commits ever reached GitHub (`.git` is 3.8 GB) before sharing the link.
+
+Four tasks (about 6 to 8 working days, plus 2 to 3 for the reliability pack and videos; at 6 h/week this is about 8 weeks, so cut scope if time is short):
+- **Task 1, trustworthy ruler:** start Qdrant and Ollama; verify the 32 dev questions (drop or fix q11, q12, q15, q22, q24); `run_eval.py` uses the real pipeline; fix the pool bug; slice reports (language, OCR vs native, exact-ID vs semantic); save the baseline.
+- **Task 2, retrieval experiments, one change at a time:** embedder comparison, reranker on/off, pool 25/50/100, dual-query on/off, chunk context header. Keep one results table. Open the 16 test questions once, at the end.
+- **Task 3, honest answers (reliability pack):** one shared pipeline and prompt for API and UI; compare qwen2.5:1.5b, granite4.1:3b, gemma3:4b on about 20 dev questions; abstention test (false-refusal rate); citation check (cited file and page contain the answer); failure-stage log (source/OCR, retrieval, ranking, context, generation); every result file stores config, collection, model versions and git commit; latency p50/p95 per stage; fix API key and `/health`.
+- **Task 4, package:** README of 150 to 200 lines; `docs/RESULTS.md` (results table with n and split, 3 worked examples including one refusal, 2 failures with cause, known limits, a findings table); small CI gate (unit tests plus a 10-question retrieval check); archive the old EVALUATION_REPORT; tag `v2.0`; rename the remote. Ask before pushing.
+
+Stretch, after 2.0: index `.docx` and `.xlsx` (small), then GAEB `.x83` (XML) and `.d83`; highlight the cited passage in the UI; Langfuse or Phoenix trace; small LLM-as-judge.
+
+Impact evidence to publish (measured only): before/after table; findings table (what was wrong, how it was found, size of the effect, fix, result); coverage (share of verified questions whose evidence is in an indexed format); time to answer (stopwatch by hand vs system on about 10 questions); cost (0 EUR API, runs offline).
+
+Weaknesses and how each is fixed (fix and measure; do not just list them):
+
+| Weakness | Fix | Measured by |
+|---|---|---|
+| BM25 does not split German compounds (Baustelleneinrichtung vs Baustelle) | Option `RAGBOT_BM25_NGRAM=5`: long words also indexed as character 5-grams; then try a decompounder library (verify the package first) and a German stemmer | exact-ID and single-fact slices + 6 to 8 hand-written compound-word questions |
+| Small evaluation set (48) | Add 10 to 12 hand-written questions from real failures; report a bootstrap confidence interval; test split stays sealed | interval width |
+| One person verifies the questions | A second person checks 10 questions | agreement rate |
+| Only PDFs indexed | Read .docx, .xlsx and GAEB .x83 too (collection `_v2`) | coverage and recall, `_v1` vs `_v2` |
+| Noisy OCR on scans and site plans | OCR engine comparison; skip pages whose OCR text is mostly noise | `scanned_page` slice |
+| Small local answer models | Compare qwen2.5:1.5b, granite4.1:3b, gemma3:4b; tune the one prompt; larger context budget | `run_answers.py`: correct, cited, refused when it should |
+| Prompt sees only about 2 chunks (`MAX_CONTEXT_CHARS` 3000) | Configurable context budget plus larger Ollama context window | failure stage "context" |
+| UI never answered from search hits (threshold 0.35 on an RRF score of about 0.03) and had its own prompt | One shared `answer()` in `src/core/qa.py` for API and UI; refusal decided on the reranker score | abstention test |
+| Prototype security | No default API key; rate limit per client; `/health` checks Qdrant | API tests |
+
+Videos (made only after real numbers exist; numbers come from a generated sheet, never typed by hand): Video A, 30 s, plain language for everyone; Video B, 60 to 90 s, technical. Do not claim formats that are not indexed.
+
+## Update 2026-11-11 (the sections below were written on 7 November)
 
 Done since then, all committed on `main`:
 
@@ -285,7 +339,7 @@ Calibrate semantic-cache thresholds on a dedicated gold split. Recalibrate when 
 
 ## Completion definition
 
-Tender RAG 2.0 is complete when:
+PageProof 2.0 is complete when:
 
 - A fresh clone has a documented, reproducible startup path.
 - Safe ingestion preserves every tender and its lineage.

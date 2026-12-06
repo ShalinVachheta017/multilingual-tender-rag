@@ -77,7 +77,17 @@ class AppConfig(BaseSettings):
     use_rerank:        bool   = True
     reranker_model:    str    = "BAAI/bge-reranker-v2-m3"
     rerank_keep:       int    = 24
+    rerank_candidates: int    = 40     # how many of the fused candidates the cross-encoder scores (the slow step)
+    rerank_batch:      int    = 8      # small batches: an 8 GB GPU also holds the embedder and Ollama
     rerank_weight:     float  = 0.8
+    min_rerank_score:  float  = 0.05   # below this the best hit is too weak: refuse instead of guessing (calibrate on dev)
+
+    # ─── Answer prompt ────────────────────────────────────────────────────
+    max_context_chars: int    = 6000   # whole chunks, best first (about 4 chunks of 1,400 characters)
+    llm_num_ctx:       int    = 4096   # Ollama context window in tokens; must hold the context above plus the answer
+
+    # ─── Keyword search (BM25) ────────────────────────────────────────────
+    bm25_ngram:        int    = 0      # 0 = words only; 5 = long words also as character 5-grams (German compounds)
 
     # ─── Convenience properties (don’t override via env) ──────────────────
     @property
@@ -93,7 +103,8 @@ class AppConfig(BaseSettings):
     @property
     def bm25_path(self) -> Path:
         """Keyword index file. One per collection, so indexes of different experiments never mix."""
-        return self.state_dir / f"bm25_{self.qdrant_collection}.pkl"
+        suffix = f"_ng{self.bm25_ngram}" if self.bm25_ngram else ""
+        return self.state_dir / f"bm25_{self.qdrant_collection}{suffix}.pkl"
 
     @property
     def top_k(self) -> int:

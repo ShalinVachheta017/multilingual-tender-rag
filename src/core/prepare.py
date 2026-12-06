@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Iterator, List, Optional
 
 from .chunking import PageAwareChunker
+from .formats import SUFFIXES, read_pages
 from .io import PDFLoader
 
 _loader: Optional[PDFLoader] = None
@@ -43,12 +44,15 @@ def prepare_record(pdf: Path, base: Path, size: int, overlap: int) -> dict:
     }
     try:
         record["doc_hash"] = hashlib.sha1(pdf.read_bytes()).hexdigest()
-        if _loader is None:
-            _loader = PDFLoader()
-        ocr_before = _loader.ocr_stats["attempted"]
-        pages = _loader.load_pages(pdf)
-        record["ocr_pages"] = _loader.ocr_stats["attempted"] - ocr_before
-        record["ocr_page_numbers"] = [p.page_number for p in pages if p.meta.get("used_ocr")]
+        if pdf.suffix.lower() in SUFFIXES:          # Word, Excel, GAEB: no OCR, "pages" are parts
+            pages = read_pages(pdf)
+        else:
+            if _loader is None:
+                _loader = PDFLoader()
+            ocr_before = _loader.ocr_stats["attempted"]
+            pages = _loader.load_pages(pdf)
+            record["ocr_pages"] = _loader.ocr_stats["attempted"] - ocr_before
+            record["ocr_page_numbers"] = [p.page_number for p in pages if p.meta.get("used_ocr")]
         record["chunks"] = [
             {"chunk_idx": c.chunk_index, "page_start": c.page_start, "page_end": c.page_end, "text": c.text}
             for c in PageAwareChunker(size, overlap).split(pages)

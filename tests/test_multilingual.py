@@ -87,7 +87,7 @@ embedding_dim = embedder.get_sentence_embedding_dimension()
 
 print(f"  Model: {embedder._model_card_data.model_name if hasattr(embedder, '_model_card_data') else 'jinaai/jina-embeddings-v3'}")
 print(f"  Embedding dimension: {embedding_dim}")
-print(f"  Expected multilingual: Yes (Jina v3)")
+print("  Expected multilingual: Yes (Jina v3)")
 
 print("\n" + "=" * 70)
 print("Multilingual Assessment")

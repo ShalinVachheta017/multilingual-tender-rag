@@ -41,7 +41,14 @@ def tokenize_german(text: str) -> List[str]:
     # Split on non-alphanumeric (keeps digits)
     tokens = re.findall(r'\w+', text)
     # Filter stopwords and very short tokens
-    return [t for t in tokens if len(t) >= 2 and t not in GERMAN_STOPWORDS]
+    words = [t for t in tokens if len(t) >= 2 and t not in GERMAN_STOPWORDS]
+    n = CFG.bm25_ngram
+    if not n:
+        return words
+    # German compounds: "baustelleneinrichtung" shares 5-grams with "baustelle", so the parts can match.
+    # ponytail: plain character n-grams, not a real decompounder; try one (and a stemmer) if this helps.
+    grams = [w[i:i + n] for w in words if len(w) > n + 2 and not w.isdigit() for i in range(len(w) - n + 1)]
+    return words + grams
 
 
 # ─── BM25 Index Class ───────────────────────────────────────────────────────

@@ -33,15 +33,21 @@ def main() -> None:
     p.add_argument("--chunk-size", type=int, default=CFG.chunk_size)
     p.add_argument("--chunk-overlap", type=int, default=CFG.chunk_overlap)
     p.add_argument("--tenders", nargs="+", metavar="ID", help="only these tender ids")
+    p.add_argument("--formats", nargs="+", default=["pdf"], metavar="EXT",
+                   help="file types to read: pdf docx docm xlsx xlsm x83 (default: pdf). "
+                        "Without pdf, writes a separate file with only those formats (to append to a copy of a collection).")
     args = p.parse_args()
 
     CFG.chunk_size, CFG.chunk_overlap = args.chunk_size, args.chunk_overlap
     base = Path(args.extract_dir)
-    out = Path(args.out or CFG.chunks_path)
+    formats = sorted({f.lower().lstrip(".") for f in args.formats})
+    default_out = CFG.chunks_path if formats == ["pdf"] else CFG.chunks_path.with_name(
+        f"{CFG.chunks_path.stem}_{'-'.join(formats)}.jsonl")
+    out = Path(args.out or default_out)
     roots = [base / t for t in args.tenders] if args.tenders else [base]
-    pdfs = sorted(p for r in roots for p in r.rglob("*.pdf") if p.is_file())   # a folder can be named "x.pdf"
+    pdfs = sorted(p for r in roots for f in formats for p in r.rglob(f"*.{f}") if p.is_file())   # a folder can be named "x.pdf"
     if not pdfs:
-        sys.exit(f"No PDFs found in {base}")
+        sys.exit(f"No {', '.join(formats)} files found in {base}")
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".jsonl.tmp")
     print(f"{len(pdfs)} PDFs | chunks {args.chunk_size}/{args.chunk_overlap} | {args.workers} workers -> {out}")

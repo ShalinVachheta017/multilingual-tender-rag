@@ -1,9 +1,9 @@
 
 <p align="center"><img src="img/roadmap.svg" alt="Stage roadmap" width="100%"></p>
 
-# 🏛️ Tender RAG 2.0 · Project Reference
+# 🏛️ PageProof 2.0 · Project Reference
 
-<p align="center"><img src="img/one_page.svg" alt="Tender RAG 2.0 on one page: data, offline index, online answer, proof, five stages, today and next" width="100%"></p>
+<p align="center"><img src="img/one_page.svg" alt="PageProof 2.0 on one page: data, offline index, online answer, proof, five stages, today and next" width="100%"></p>
 
 > **The single reference file for the current project.** Private, measured question answering over German public tenders: fix it, measure it, prove it. The agent project (`PROJECT_2_MULTIDOC_AGENT.pdf`) is deferred until this one is finished. **Need to explain the project to someone? Start with [🗣️ Explain it in five minutes](#sec-explain).** **Want to understand the code first? Read the [🗺️ Code tour](#sec-tour).** **Choosing an answer model? See [🤖 model options](#sec-models).** This is the only Project 1 plan in the repository.
 

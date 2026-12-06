@@ -62,14 +62,25 @@ def _check_collection() -> None:
 # Query helpers
 # ---------------------------------------------------------------------------
 
+@lru_cache(maxsize=1)
+def known_tender_ids() -> frozenset:
+    """Tender ids = the folder names under extract_dir (one folder per tender)."""
+    try:
+        return frozenset(p.name for p in CFG.extract_dir.iterdir() if p.is_dir() and p.name.isdigit())
+    except OSError:
+        return frozenset()
+
+
 def detect_tender_id(query: str) -> Optional[str]:
-    """Return the 8-digit tender id in the query ("DTAD-ID 20046891", "Tender ...", "Vergabe ...", or just the number)."""
+    """Return the 8-digit tender id in the query ("DTAD-ID 20046891", "Tender ...", "Vergabe ...", just the number,
+    or any 8-digit number that is a known tender, e.g. "... (20047432)"). Dates like 20230406 are not tenders."""
     match = re.search(r"(?:DTAD-ID|Tender|Vergabe)\s*(\d{8})", query, re.IGNORECASE)
     if match:
         return match.group(1)
     if re.fullmatch(r"\d{8}", query.strip()):
         return query.strip()
-    return None
+    known = known_tender_ids()
+    return next((n for n in re.findall(r"(?<!\d)(\d{8})(?!\d)", query) if n in known), None)
 
 
 @lru_cache(maxsize=1000)

@@ -18,8 +18,8 @@ logger = logging.getLogger(__name__)
 
 # Initialize FastAPI app
 app = FastAPI(
-    title="Multilingual RAG Bot API",
-    description="Production-ready RAG system with hybrid search (BM25 + Dense vectors)",
+    title="PageProof API",
+    description="Multilingual document Q&A with the source page: hybrid search (BM25 + vectors), reranking, local LLM",
     version="1.0.0",
     docs_url="/api/docs",
     redoc_url="/api/redoc",
@@ -56,20 +56,24 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 # Health check endpoint
 @app.get("/health", tags=["Health"])
-async def health_check():
-    """Health check endpoint for monitoring."""
-    return {
-        "status": "healthy",
-        "service": "multilingual-ragbot-api",
-        "version": "1.0.0"
-    }
+def health_check():
+    """Healthy only when Qdrant answers and the configured collection has points."""
+    from src.core.config import CFG
+    from src.core.search import _client
+    try:
+        points = _client().get_collection(CFG.qdrant_collection).points_count or 0
+    except Exception as e:
+        return JSONResponse(status_code=503, content={"status": "unhealthy", "detail": f"Qdrant or collection unavailable: {e}"})
+    if points == 0:
+        return JSONResponse(status_code=503, content={"status": "unhealthy", "detail": f"Collection '{CFG.qdrant_collection}' is empty"})
+    return {"status": "healthy", "service": "pageproof-api", "collection": CFG.qdrant_collection, "points": points}
 
 # Root endpoint
 @app.get("/", tags=["Root"])
 async def root():
     """Root endpoint with API information."""
     return {
-        "message": "Multilingual RAG Bot API",
+        "message": "PageProof API",
         "version": "1.0.0",
         "docs": "/api/docs",
         "health": "/health"

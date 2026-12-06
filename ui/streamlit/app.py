@@ -11,23 +11,23 @@ _im.version = _patched_version
 
 # ---- CRITICAL: Streamlit FIRST ----
 import streamlit as st
-st.set_page_config(page_title="Tender Bot (Local)", page_icon="🧠", layout="wide")
+st.set_page_config(page_title="PageProof", page_icon="🧠", layout="wide")
 
 # app_streamlit.py
 """
-RAG Bot (Local): Qdrant + Ollama
+PageProof: multilingual document Q&A with the source page (local: Qdrant + Ollama)
 - Jina v3 embeddings + DTAD-aware filtering in search
 - Metadata-aware routing (DTAD-ID + Region/Year queries)
 """
 
 import os, re, logging
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict
 from pathlib import Path
 import pandas as pd
 
 # Needs `pip install -e .` once, so that `src` can be imported from anywhere.
 from src.core.config import CFG
-from src.core.qa import retrieve_candidates
+from src.core.qa import answer, cite
 
 # --- Logging ---
 logger = logging.getLogger("app_streamlit")
@@ -128,8 +128,6 @@ st.sidebar.title("Settings")
 
 MODEL_NAME = st.sidebar.selectbox("Ollama model", list_local_models(), index=0)
 top_k = st.sidebar.slider("Top-K passages", 1, 20, int(getattr(CFG, "top_k", 8)))
-temperature = st.sidebar.slider("Temperature", 0.0, 1.0, 0.2, 0.05)
-history_k = st.sidebar.slider("Use last K turns as memory", 2, 8, 3)
 show_debug = st.sidebar.checkbox("Show retrieved chunks", value=False)
 
 st.sidebar.write("---")
@@ -160,41 +158,9 @@ if "messages" not in st.session_state:
 if "last_hits" not in st.session_state:
     st.session_state.last_hits = []
 
-# --- Prompts ---
-SYSTEM_PROMPT = (
-    "You are a tender assistant. Answer ONLY from the provided context below. "
-    "Do not use prior knowledge or external information. "
-    "If the answer cannot be found in the context, respond exactly with: 'Not in the tender data.' "
-    "Always cite sources with bracket numbers [1], [2] that match the context list. "
-    "Never make assumptions or invent facts. "
-    "Always answer in the SAME language as the user question. "
-    "If multiple IDs or dates appear, only report the ones explicitly matching the user’s query. "
-    "If no exact match is found, reply: 'Not in the tender data.' "
-    "If multiple dates/values appear for the same ID, cite them exactly as written, without interpretation."
-)
-
-FALLBACK_PROMPT = (
-    "You are a friendly assistant. The user might be asking something outside of the tender documents. "
-    "If the question is NOT related to tender data, you may answer generally. "
-    "But if the question IS related to tenders, and no supporting context is available, "
-    "always respond with: 'Not in the tender data.' "
-    "Never invent tender-specific facts or details."
-)
+# The answer prompt and the refusal rule live in src/core/qa.py, shared with the API and the evaluation.
 
 # --- Helpers ---
-def build_context(hits) -> Tuple[str, List[Dict[str, Any]]]:
-    ctx_lines, items = [], []
-    for i, h in enumerate(hits, start=1):
-        ctx_lines.append(f"[{i}] {h.text}")
-        items.append({"i": i, "source": h.source, "score": round(float(h.score), 3)})
-    return "\n\n".join(ctx_lines), items
-
-def augmentation_from_history(history: List[Dict[str, str]], k: int) -> str:
-    if not history:
-        return ""
-    tail = history[-(2 * k) :]
-    return "\n".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}" for m in tail])
-
 def _dtad_match(df: pd.DataFrame, raw_id: str) -> pd.DataFrame:
     """
     Robust match for DTAD-ID:
@@ -212,31 +178,14 @@ def _dtad_match(df: pd.DataFrame, raw_id: str) -> pd.DataFrame:
     return df[col == want]
 
 def lookup_metadata(query: str) -> str | None:
-    """Answer structured queries from metadata (DTAD-ID, year, region)."""
+    """Answer list questions from the metadata table (tenders of a year or region)."""
     if metadata_df.empty:
         return None
 
     q_lower = query.lower()
 
-    # 1) Exact DTAD-ID lookup
-    m = re.search(r"\b(\d{7,8})\b", query)
-    if m:
-        row = _dtad_match(metadata_df, m.group(1))
-        if not row.empty:
-            r = row.iloc[0]
-            logger.info(f"Metadata hit for DTAD-ID {m.group(1)}")
-            return (
-                f"DTAD-ID {str(r.get('dtad_id','')).zfill(8)} | "
-                f"Titel: {r.get('titel','')} | "
-                f"Datum: {r.get('datum','')} | "
-                f"Region: {r.get('region','')} | "
-                f"Vergabestelle: {r.get('name_der_vergabestelle') or r.get('vergabestelle__komplett','')} | "
-                f"Quelle: {r.get('source_url','')}"
-            )
-        else:
-            logger.warning(f"DTAD-ID {m.group(1)} not found in metadata")
-            return "Not in the tender data."
-
+    # A question naming one tender goes to the shared pipeline: it filters to that tender and puts the tender's
+    # facts (title, authority, place) into the prompt. Only list questions (year, region) are answered from the table.
     # 2) Year + Region filters
     df = metadata_df.copy()
     # Year: prefer derived 'year' if present, else substring on 'datum'
@@ -273,33 +222,16 @@ def lookup_metadata(query: str) -> str | None:
 
     return None  # fallback to retrieval
 
-def answer_with_rag(query: str, model: str, top_k: int, temperature: float, history_text: str):
-    # Step 1: Metadata route
+def answer_with_rag(query: str, model: str, top_k: int):
+    # Step 1: Metadata route (tender id, year, region come straight from the metadata table)
     meta_answer = lookup_metadata(query)
     if meta_answer:
-        return meta_answer, [], True
-
-    # Step 2: Hybrid/Dense retrieval via core.qa
-    hits = retrieve_candidates(query, CFG)[:top_k]
-    st.session_state.last_hits = hits
-    
-    # Lower threshold for hybrid search (RRF scores are typically lower)
-    # Was 0.58, now 0.35 to account for RRF fusion
-    score_threshold = 0.35 if CFG.use_hybrid else 0.58
-    weak = (not hits) or (float(hits[0].score) < score_threshold)
-
-    context_str, _ = build_context(hits if hits else [])
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-    if history_text:
-        messages.append({"role": "user", "content": f"(Recent conversation)\n{history_text}"})
-    messages.append({"role": "user", "content": f"Context:\n{context_str}\n\nQuestion:\n{query}"})
-
-    if not weak:
-        logger.info(f"{'Hybrid' if CFG.use_hybrid else 'Dense'} search hit (score: {hits[0].score:.3f})")
-        return llm_chat(model, messages, temperature), hits, True
-
-    logger.warning(f"Fallback path used (no good results, top score: {hits[0].score if hits else 'none'})")
-    return "Not in the tender data.", hits, False
+        return meta_answer, []
+    # Step 2: the shared pipeline: search, rerank, refuse when the evidence is weak, else answer with citations
+    result = answer(query, CFG, limit=top_k, model=model)
+    st.session_state.last_hits = result.hits
+    logger.info(f"answer: refused={result.refused} ({result.reason}) timings={result.timings}")
+    return result.text, result.hits
 
 def render_sources(hits):
     if not hits:
@@ -310,9 +242,9 @@ def render_sources(hits):
             path = abs_source_path(h.source)
             c1, c2 = st.columns([0.84, 0.16])
             with c1:
-                page = f" (page {h.page})" if h.page is not None else ""
+                score = h.rerank_score if h.rerank_score is not None else h.score
                 st.markdown(
-                    f"<div class='citation'><span class='score'>[{i}] score {float(h.score):.3f}</span> &nbsp;&nbsp;{h.source}{page}</div>",
+                    f"<div class='citation'><span class='score'>[{i}] score {float(score):.3f}</span> &nbsp;&nbsp;{cite(h)}</div>",
                     unsafe_allow_html=True,
                 )
             with c2:
@@ -330,7 +262,8 @@ def render_sources(hits):
                     st.button("Missing file", disabled=True, use_container_width=True)
 
 # --- Header + Chat UI ---
-st.title("RAG Bot (Local): Qdrant + Ollama")
+st.title("PageProof")
+st.caption("Ask in German or English. Answers come with file and page, or say they are not in the documents.")
 with st.container(border=True):
     st.caption(
         "Tip: ensure Qdrant is healthy (`curl http://127.0.0.1:6333/readyz`) and your collection is populated. "
@@ -368,23 +301,9 @@ if go and user_q.strip():
         st.rerun()
 
     st.session_state.messages.append({"role": "user", "content": user_q})
-    hist = st.session_state.messages[:-1]
-    history_text = " \n".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}" for m in hist[-(2 * history_k) :]])
-
-    grounded_text, hits, grounded = answer_with_rag(user_q, MODEL_NAME, top_k, temperature, history_text)
-    if grounded:
-        st.session_state.messages.append({"role": "assistant", "content": grounded_text})
-        st.rerun()
-    else:
-        warn = "⚠️ This answer is **not grounded** in your private documents."
-        st.session_state.messages.append({"role": "assistant", "content": f"<div class='warn'>{warn}</div>"})
-        out = llm_chat(
-            MODEL_NAME,
-            [{"role": "system", "content": FALLBACK_PROMPT}, {"role": "user", "content": user_q}],
-            temperature=temperature,
-        )
-        st.session_state.messages.append({"role": "assistant", "content": out})
-        st.rerun()
+    text, hits = answer_with_rag(user_q, MODEL_NAME, top_k)
+    st.session_state.messages.append({"role": "assistant", "content": text})
+    st.rerun()
 
 if st.session_state.last_hits:
     render_sources(st.session_state.last_hits)

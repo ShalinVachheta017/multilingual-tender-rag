@@ -1,1 +1,1 @@
-"""FastAPI backend for Multilingual RAG Bot."""
+"""FastAPI backend for PageProof."""
