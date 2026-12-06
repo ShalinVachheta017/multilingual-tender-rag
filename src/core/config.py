@@ -34,7 +34,7 @@ class AppConfig(BaseSettings):
     llm_model:         str  = "qwen2.5:1.5b"
     # llm_model:       str  = "granite4.1:3b"
     # llm_model:       str  = "gemma3:4b"
-    qdrant_url: str = "http://localhost:6333" # health check URL
+    qdrant_url: str = "http://127.0.0.1:6333"   # not "localhost": on Windows that adds a fixed delay to new connections
 
 
     # Embedding model. Default: BGE-M3 (1024-D, loads without remote code, no prefixes).
@@ -55,7 +55,11 @@ class AppConfig(BaseSettings):
     uploads_collection: str = "pageproof_uploads_bge-m3"   # documents uploaded in the web app; created on first upload
 
     # ─── Embedding-time knobs ──────────────────────────────────────────────
-    embed_batch_size:   int = 32
+    # Gentle on the 8 GB laptop GPU: small batches, a cap on tokens per chunk, a short rest after every batch.
+    # Faster (and hotter): RAGBOT_EMBED_BATCH_SIZE=32 RAGBOT_EMBED_PAUSE_S=0
+    embed_batch_size:   int = 16
+    embed_max_tokens:   int = 768      # a chunk of 1,400 characters is about 400 tokens; this only stops a runaway OCR page
+    embed_pause_s:      float = 1.0     # per 64 chunks: about half the GPU duty cycle at the same speed as before
     embed_flush_chunks: int = 1000
 
     # ─── Chunking ──────────────────────────────────────────────────────────

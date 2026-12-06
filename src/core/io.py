@@ -7,7 +7,7 @@ from typing import List, Dict
 
 from .domain import DocumentPage
 
-import fitz  # PyMuPDF
+import pymupdf as fitz  # PyMuPDF (the old name `fitz` prints a deprecation warning)
 import pandas as pd
 
 # OCR

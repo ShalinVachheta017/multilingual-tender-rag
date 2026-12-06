@@ -15,7 +15,7 @@ from typing import Iterator, List, Optional
 
 from .chunking import PageAwareChunker
 from .formats import SUFFIXES, read_pages
-from .io import PDFLoader
+from .io import PDFLoader, clean_text
 
 _loader: Optional[PDFLoader] = None
 
@@ -46,6 +46,8 @@ def prepare_record(pdf: Path, base: Path, size: int, overlap: int) -> dict:
         record["doc_hash"] = hashlib.sha1(pdf.read_bytes()).hexdigest()
         if pdf.suffix.lower() in SUFFIXES:          # Word, Excel, GAEB: no OCR, "pages" are parts
             pages = read_pages(pdf)
+            for page in pages:
+                page.text = clean_text(page.text)
         else:
             if _loader is None:
                 _loader = PDFLoader()

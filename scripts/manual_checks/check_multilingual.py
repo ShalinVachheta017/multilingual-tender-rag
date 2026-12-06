@@ -1,12 +1,13 @@
+# Manual check, not a pytest test: needs the running services (and loads the GPU model). Run it by hand.
 """
-Test script for multilingual support (Jina v3 embeddings)
+Test script for multilingual support (the configured embedder)
 """
 
 from src.core.search import _embedder, search_hybrid
 from sklearn.metrics.pairwise import cosine_similarity
 
 print("=" * 70)
-print("Testing Jina v3 Multilingual Capability")
+print("Testing multilingual capability of the configured embedder")
 print("=" * 70)
 
 # Test queries in different languages (same meaning)

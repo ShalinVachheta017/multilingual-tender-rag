@@ -1,3 +1,4 @@
+# Manual check, not a pytest test: needs the running services (and loads the GPU model). Run it by hand.
 """
 Quick test script for FastAPI endpoints
 Tests health, search, and chat endpoints with authentication
@@ -11,7 +12,7 @@ from pprint import pprint
 BASE_URL = "http://127.0.0.1:8000"
 
 # API Key Configuration
-API_KEY = os.environ.get("RAGBOT_API_KEY", "dev-key-12345")
+API_KEY = os.environ["RAGBOT_API_KEY"]  # no default key: set the one the server runs with
 HEADERS = {
     "X-API-Key": API_KEY,
     "Content-Type": "application/json"

@@ -20,7 +20,7 @@ def test_cache_is_lru_and_expires():
     c.put("a", 1); c.put("b", 2); c.get("a"); c.put("c", 3)       # "b" is the least recently used
     assert c.get("b") is None and c.get("a") == 1 and c.get("c") == 3
     short = AnswerCache(max_entries=2, ttl_s=0)
-    short.put("x", 1); time.sleep(0.01)
+    short.put("x", 1); time.sleep(0.05)   # the Windows clock ticks about every 15 ms
     assert short.get("x") is None                                  # expired
     assert c.stats()["hits"] == 3 and c.stats()["misses"] == 1   # get a, a, c hit; get b missed
 

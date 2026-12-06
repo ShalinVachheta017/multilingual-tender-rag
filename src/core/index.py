@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Dict, Optional
 import hashlib
+import time
 from concurrent.futures import ProcessPoolExecutor
 from itertools import repeat
 import numpy as np
@@ -53,7 +54,9 @@ class Indexer:
             revision=cfg.embed_revision,
             trust_remote_code=cfg.embed_trust_remote_code,
             device=self.device,
+            **({"model_kwargs": {"dtype": torch.float16}} if self.device == "cuda" else {}),   # half the GPU memory
         )
+        self.embedder.max_seq_length = min(int(self.embedder.max_seq_length or 512), int(cfg.embed_max_tokens))
         self.raw_dim = self._get_embed_dim(self.embedder)
         # Effective dim = min(configured, raw). Keeps compatibility if model grows.
         self.effective_dim = min(int(getattr(cfg, "embed_dim", self.raw_dim)), self.raw_dim)
@@ -146,31 +149,22 @@ class Indexer:
 
         prefixed = [self.doc_prefix + (t or "") for t in texts]
 
-        if self.device == "cuda":
-            torch.cuda.empty_cache()
-            with torch.inference_mode(), torch.cuda.amp.autocast():
-                out = self.embedder.encode(
-                    prefixed,
-                    batch_size=self.cfg.embed_batch_size,
-                    normalize_embeddings=True,
-                    convert_to_numpy=True,
-                    show_progress_bar=False,
-                )
-        else:
-            with torch.inference_mode():
-                out = self.embedder.encode(
-                    prefixed,
-                    batch_size=self.cfg.embed_batch_size,
-                    normalize_embeddings=True,
-                    convert_to_numpy=True,
-                    show_progress_bar=False,
-                )
+        with torch.inference_mode():
+            out = self.embedder.encode(
+                prefixed,
+                batch_size=self.cfg.embed_batch_size,
+                normalize_embeddings=True,
+                convert_to_numpy=True,
+                show_progress_bar=False,
+            )
+        if self.cfg.embed_pause_s > 0:            # gentle mode: let the GPU rest between batches (also keeps the laptop cool)
+            time.sleep(self.cfg.embed_pause_s)
 
         out = np.asarray(out, dtype="float32")
         if out.shape[1] > self.effective_dim:
             orig = out.shape[1]
             out = out[:, : self.effective_dim]
-            tqdm.write(f"Cropped embeddings {orig} {self.effective_dim} dims")
+            tqdm.write(f"Cropped embeddings {orig} -> {self.effective_dim} dims")
 
         if self.device == "cuda":
             torch.cuda.empty_cache()

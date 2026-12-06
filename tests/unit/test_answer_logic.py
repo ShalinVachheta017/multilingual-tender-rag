@@ -68,3 +68,18 @@ def test_rate_limit_is_per_client_and_window():
     assert rl.allow("a", 0) and rl.allow("a", 1) and not rl.allow("a", 2)
     assert rl.allow("b", 2)            # another client is not affected
     assert rl.allow("a", 61)           # the window moved on
+
+
+def test_rerank_blend_is_not_swamped_by_a_keyword_score(monkeypatch):
+    """A keyword-only hit carries a BM25 score above 10; the reranker's pick must still win."""
+    from src.core import qa
+
+    class Fake:
+        def compute_score(self, pairs, **kw):
+            return [0.05, 0.95]
+
+    monkeypatch.setattr(qa, "_reranker", lambda: Fake())
+    keyword_hit = qa.Hit(text="a", score=13.2, payload={}, page=1, source="x.pdf")
+    vector_hit = qa.Hit(text="b", score=0.68, payload={}, page=1, source="y.pdf")
+    out = qa._rerank("q", [keyword_hit, vector_hit], qa.CFG)
+    assert out[0] is vector_hit

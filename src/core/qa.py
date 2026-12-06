@@ -118,8 +118,11 @@ def _rerank(question: str, hits: List[Hit], cfg) -> List[Hit]:
         return hits
     for h, s in zip(hits, scores):
         h.rerank_score = float(s)
+    # The search score cannot be blended raw: a keyword-only hit carries a BM25 score (10 or more), a vector hit a
+    # cosine (below 1), so a keyword hit used to drown the reranker. The search position (1 at the top, falling to 0) is on one scale.
     w = float(cfg.rerank_weight)
-    blended = sorted(hits, key=lambda h: w * h.rerank_score + (1.0 - w) * h.score, reverse=True)
+    position = {id(h): 1.0 - i / len(hits) for i, h in enumerate(hits)}
+    blended = sorted(hits, key=lambda h: w * h.rerank_score + (1.0 - w) * position[id(h)], reverse=True)
     return blended[: int(cfg.rerank_keep)]
 
 
@@ -360,7 +363,7 @@ def _ask_llm(prompt: str, model: str, cfg=CFG) -> str:
         return reply["message"]["content"].strip()
     except Exception as client_error:
         try:
-            r = requests.post("http://localhost:11434/api/generate", timeout=120,
+            r = requests.post("http://127.0.0.1:11434/api/generate", timeout=120,
                               json={"model": model, "prompt": prompt, "options": options, "stream": False,
                                     "keep_alive": cfg.llm_keep_alive})
             r.raise_for_status()
