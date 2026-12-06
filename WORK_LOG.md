@@ -7,18 +7,18 @@ Generated on 2026-12-06 from the complete local Git object graph after refreshin
 ## Current checkpoint
 
 - Branch: `main`
-- HEAD: `61b6fb7e`
-- Origin: `https://github.com/ShalinVachheta017/ragbot-core.git`
-- Unique commits: **78**
-- Active commit dates: **21**
+- HEAD: `b2b24e77`
+- Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
+- Unique commits: **84**
+- Active commit dates: **22**
 - Latest commit date in the graph: `2026-12-06`
 - Product checkpoint: **Gate 0, restore a safe reproducible baseline**. See `NEXT_STEPS.md`.
 
 ### Refs included
 
-- `main -> 61b6fb7e`
-- `origin -> f9d2c118`
-- `origin/main -> f9d2c118`
+- `main -> b2b24e77`
+- `origin -> 128626a8`
+- `origin/main -> 128626a8`
 - `archive/cleanup-qdrant-only -> 68994bb3`
 - `v1-before-refactor -> 0e0a48d4`
 
@@ -34,7 +34,7 @@ Generated on 2026-12-06 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 43 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 49 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -1101,7 +1101,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `f9d2c118` docs: refresh WORK_LOG after the commit messages were cleaned
 
 - Full hash: `f9d2c11883f3ab93fb32b93a1cdf23c3bb1abb0b`
-- Refs: `origin/main, origin/HEAD`
 - Modified (1):
   - `WORK_LOG.md`
 
@@ -1113,18 +1112,31 @@ Every unique commit appears once below. File operations come directly from Git n
   - `WORK_LOG.md`
   - `scripts/project_tracking/build_progress_dashboard.py`
 
-### 2026-12-06
+### 2026-11-19
 
-**Current: PageProof 2.0.** Reviewed the whole repository and set the RAG 2.0 plan: four tasks plus a reliability pack (reproducible result files, failure-stage log, abstention test, citation check, CI gate, latency), found that the evaluation skips the reranker and that the candidate pool equals the final count, and found that only PDFs are indexed (GAEB, Word and Excel files are not). Plan and two-video outline are in NEXT_STEPS.md. Then built most of it: candidate pool fixed (search 100, rerank, then cut); one shared answer() for API, UI and evaluation, with a refusal gate on the reranker score and whole-chunk context packing (the UI had never answered from search hits because it compared an RRF score with 0.35); run_eval.py can measure the real pipeline with settings, git commit and latency in every result; new run_answers.py (answer match, citation check, abstention, failure stage, latency per stage), make_results.py (RESULTS.md and a numbers sheet) and check_regression.py; Word, Excel and GAEB .x83 readers (11,561 new chunks) and copy_collection.py for a _v2 index; BM25 character n-grams option for German compounds; no default API key, per-client rate limit, /health checks Qdrant; GitHub Actions CI (ruff + unit tests); README rewritten; v1 evaluation report archived; two Video A drafts rendered locally (not in Git).
+**Current: PageProof 2.0.** Recorded repository work; see the commit and file details below.
 
 - Commits: **1**
-- File events: added 14, modified 25, renamed 2
-- Areas touched: `.github`, `.gitignore`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `scripts`, `src`, `tests`, `ui`
+- File events: modified 1
+- Areas touched: `README.md`
+
+#### `48f676f3` Clarify evaluation evidence and dataset provenance
+
+- Full hash: `48f676f34aa5809872032ed497995e12c9cf6b71`
+- Modified (1):
+  - `README.md`
+
+### 2026-12-06
+
+**Current: PageProof 2.0.** Reviewed the whole repository and set the RAG 2.0 plan: four tasks plus a reliability pack (reproducible result files, failure-stage log, abstention test, citation check, CI gate, latency), found that the evaluation skips the reranker and that the candidate pool equals the final count, and found that only PDFs are indexed (GAEB, Word and Excel files are not). Plan and two-video outline are in NEXT_STEPS.md. Then built most of it: candidate pool fixed (search 100, rerank, then cut); one shared answer() for API, UI and evaluation, with a refusal gate on the reranker score and whole-chunk context packing (the UI had never answered from search hits because it compared an RRF score with 0.35); run_eval.py can measure the real pipeline with settings, git commit and latency in every result; new run_answers.py (answer match, citation check, abstention, failure stage, latency per stage), make_results.py (RESULTS.md and a numbers sheet) and check_regression.py; Word, Excel and GAEB .x83 readers (11,561 new chunks) and copy_collection.py for a _v2 index; BM25 character n-grams option for German compounds; no default API key, per-client rate limit, /health checks Qdrant; GitHub Actions CI (ruff + unit tests); README rewritten; v1 evaluation report archived; two Video A drafts rendered locally (not in Git). Renamed the project PageProof, with a horizontal 30 s video in the README. Moved everything from Streamlit to FastAPI: web app in ui/web (upload of PDF, Word, Excel and GAEB, streamed answers with source cards, scope selector, speed panel), uploads index, answer cache, request queue, API key and rate limit; measured load (about 0.4 answers per second on the shared 8 GB GPU, p95 about 24 s at 8 users), prompt-cache effect (small) and robustness (typos and very long questions hurt most). Audited the chunk text and found the only cleaning was strip(): 27% of chunks had words split at the line end, 27% dot or underscore leaders, 14% page-number lines, 3% symbol-font glyphs. Added clean_text (joins split words, fixes ligatures and odd spaces, drops control characters, leaders and page lines; 9% fewer characters, split words 8,597 to 1,249) applied when chunks are embedded, so OCR does not run again; the cleaned index is not built yet and needs the verified questions to measure. Query embedder now loads in half precision (about 1.1 GB instead of 2.2 GB of GPU memory).
+
+- Commits: **6**
+- File events: added 35, modified 48, deleted 2, renamed 2
+- Areas touched: `.dockerignore`, `.github`, `.gitignore`, `docker-compose.yml`, `Dockerfile`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `requirements.txt`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `61b6fb7e` PageProof 2.0: shared answer pipeline, measurable evaluation, more file types
 
 - Full hash: `61b6fb7ec96c5883605292273eb4108c234c702b`
-- Refs: `HEAD -> main`
 - Added (14):
   - `.github/workflows/ci.yml`
   - `docs/RESULTS.md`
@@ -1169,6 +1181,83 @@ Every unique commit appears once below. File operations come directly from Git n
 - Renamed (2):
   - `evaluation/EVALUATION_REPORT.md` -> `docs/archive/EVALUATION_REPORT_v1.md`
   - `evaluation/manual_evaluation.py` -> `docs/archive/manual_evaluation_v1.py`
+
+#### `23874ea8` docs: refresh WORK_LOG after PageProof 2.0 commit
+
+- Full hash: `23874ea8a0f983e6f9df6b90dc574d51ebe7ae07`
+- Modified (1):
+  - `WORK_LOG.md`
+
+#### `128626a8` Merge origin/main (GitHub-side README edit); the new PageProof README replaces that section
+
+- Full hash: `128626a8b5af36201c6d2aba0d2ff6fa005f37a4`
+- Refs: `origin/main, origin/HEAD`
+- Merge commit; Git reports no direct file list for this merge in the default history view.
+
+#### `51c43161` evaluation: checklist generator for hand-checking question pairs (PDF path and page, metadata row, index text)
+
+- Full hash: `51c43161612aeffc2b7c7a927e220a37f18825ba`
+- Modified (2):
+  - `.gitignore`
+  - `evaluation/make_checklist.py`
+- Deleted (1):
+  - `evaluation/verify_mini.md`
+
+#### `bd892725` PageProof web app on FastAPI: upload, streaming, caching, load and robustness tests
+
+- Full hash: `bd892725d2e462087c94ffa0d955fc16ae111111`
+- Added (20):
+  - `.dockerignore`
+  - `Dockerfile`
+  - `evaluation/load_test.py`
+  - `evaluation/measure_prompt_cache.py`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rerank-off_dual-off.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rerank-on_dual-off.json`
+  - `evaluation/results/load_laptop.json`
+  - `evaluation/results/robustness_g_de_en_48_dev_tender_bge-m3_v1.json`
+  - `evaluation/results/robustness_g_de_en_48_dev_tender_bge-m3_v1_ng5.json`
+  - `evaluation/run_robustness.py`
+  - `src/api/common.py`
+  - `src/api/routes/documents.py`
+  - `src/core/cache.py`
+  - `src/core/uploads.py`
+  - `tests/unit/test_serving.py`
+  - `ui/web/app.css`
+  - `ui/web/app.js`
+  - `ui/web/base.css`
+  - `ui/web/index.html`
+  - `ui/web/tokens.css`
+- Modified (16):
+  - `NEXT_STEPS.md`
+  - `README.md`
+  - `docker-compose.yml`
+  - `docs/RESULTS.md`
+  - `docs/results_numbers.json`
+  - `evaluation/make_results.py`
+  - `requirements.txt`
+  - `src/api/main.py`
+  - `src/api/models/requests.py`
+  - `src/api/models/responses.py`
+  - `src/api/routes/chat.py`
+  - `src/core/config.py`
+  - `src/core/hybrid_search.py`
+  - `src/core/qa.py`
+  - `src/core/search.py`
+  - `tests/unit/test_retrieval_basics.py`
+- Deleted (1):
+  - `ui/streamlit/app.py`
+
+#### `b2b24e77` Text cleaning for extracted PDF text (split words, ligatures, leaders, page lines); query embedder in half precision
+
+- Full hash: `b2b24e7719d0fdcaa84c375f837e7efcfc5c4588`
+- Refs: `HEAD -> main`
+- Added (1):
+  - `tests/unit/test_clean_text.py`
+- Modified (4):
+  - `scripts/project_tracking/build_progress_dashboard.py`
+  - `src/core/index.py`
+  - `src/core/io.py`
+  - `src/core/search.py`
 
 ## Rebuild
 
