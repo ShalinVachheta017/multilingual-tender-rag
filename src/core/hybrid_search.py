@@ -181,48 +181,38 @@ class BM25Index:
         return index
 
 
-# ─── Global BM25 index singleton ────────────────────────────────────────────
-_bm25_index: Optional[BM25Index] = None
+# ─── One BM25 index per collection, loaded once ─────────────────────────────
+_indexes: Dict[str, BM25Index] = {}
 
 
-def get_bm25_index() -> BM25Index:
-    """
-    Get or load the global BM25 index.
-    
-    Returns:
-        BM25Index instance
-    
-    Raises:
-        RuntimeError: If index file doesn't exist
-    """
-    global _bm25_index
-    
-    if _bm25_index is None:
-        index_path = CFG.bm25_path
-        
-        if not index_path.exists():
+def get_bm25_index(collection: Optional[str] = None) -> BM25Index:
+    """Get or load the BM25 index of a collection (default: the main one)."""
+    collection = collection or CFG.qdrant_collection
+    if collection not in _indexes:
+        path = CFG.bm25_path_for(collection)
+        if not path.exists():
             raise RuntimeError(
-                f"BM25 index not found at {index_path}. "
+                f"BM25 index not found at {path}. "
                 "Run 'python scripts/deployment/build_bm25_index.py' to create it."
             )
-        
-        _bm25_index = BM25Index.load(index_path)
-    
-    return _bm25_index
+        _indexes[collection] = BM25Index.load(path)
+    return _indexes[collection]
+
+
+def rebuild_bm25_index(collection: str, documents: List[Dict]) -> None:
+    """Build and save the index of a collection from its documents, and replace the one in memory."""
+    _indexes.pop(collection, None)
+    path = CFG.bm25_path_for(collection)
+    if not documents:
+        path.unlink(missing_ok=True)
+        return
+    index = BM25Index()
+    index.build_index(documents)
+    index.save(path)
+    _indexes[collection] = index
 
 
 # ─── Search  ─────────────────────────────────────────────────
-def search_bm25(query: str, top_k: int = 100) -> List[Tuple[str, float]]:
-    """
-    Perform BM25 sparse search.
-    
-    Args:
-        query: Search query
-        top_k: Number of results to return
-    
-    Returns:
-        List of (doc_id, bm25_score) tuples
-    """
-    index = get_bm25_index()
-    return index.search(query, top_k=top_k)
-
+def search_bm25(query: str, top_k: int = 100, collection: Optional[str] = None) -> List[Tuple[str, float]]:
+    """BM25 sparse search: a list of (doc_id, bm25_score)."""
+    return get_bm25_index(collection).search(query, top_k=top_k)

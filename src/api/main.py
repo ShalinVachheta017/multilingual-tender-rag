@@ -3,11 +3,16 @@ FastAPI Main Application
 Zero-cost production-ready RAG API with security and monitoring.
 """
 
-from fastapi import FastAPI, Request, status
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from contextlib import asynccontextmanager
+from pathlib import Path
+import threading
 import time
 import logging
+
+from fastapi import FastAPI, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 # Setup logging
 logging.basicConfig(
@@ -16,8 +21,24 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+WARM = {"done": False, "seconds": {}}
+
+
+@asynccontextmanager
+async def lifespan(app):
+    """Load the models in the background at start, so the first user does not wait for them."""
+    def warm():
+        from src.core.qa import warm_up
+        WARM["seconds"] = warm_up()
+        WARM["done"] = True
+        logger.info("warm-up done: %s", WARM["seconds"])
+    threading.Thread(target=warm, daemon=True, name="warm-up").start()
+    yield
+
+
 # Initialize FastAPI app
 app = FastAPI(
+    lifespan=lifespan,
     title="PageProof API",
     description="Multilingual document Q&A with the source page: hybrid search (BM25 + vectors), reranking, local LLM",
     version="1.0.0",
@@ -29,7 +50,7 @@ app = FastAPI(
 # CORS middleware (configure for your frontend)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8501"],  # Streamlit default
+    allow_origins=["http://localhost:8000", "http://127.0.0.1:8000"],  # the web app is served by this API itself
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -66,23 +87,24 @@ def health_check():
         return JSONResponse(status_code=503, content={"status": "unhealthy", "detail": f"Qdrant or collection unavailable: {e}"})
     if points == 0:
         return JSONResponse(status_code=503, content={"status": "unhealthy", "detail": f"Collection '{CFG.qdrant_collection}' is empty"})
-    return {"status": "healthy", "service": "pageproof-api", "collection": CFG.qdrant_collection, "points": points}
+    return {"status": "healthy", "service": "pageproof-api", "collection": CFG.qdrant_collection, "points": points,
+            "models_loaded": WARM["done"]}
 
-# Root endpoint
-@app.get("/", tags=["Root"])
-async def root():
-    """Root endpoint with API information."""
-    return {
-        "message": "PageProof API",
-        "version": "1.0.0",
-        "docs": "/api/docs",
-        "health": "/health"
-    }
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/app/")
+
 
 # Include routers
-from src.api.routes import search, chat
+from src.api.routes import chat, documents, search  # noqa: E402
 app.include_router(search.router, prefix="/api/v1", tags=["Search"])
 app.include_router(chat.router, prefix="/api/v1", tags=["Chat"])
+app.include_router(documents.router, prefix="/api/v1", tags=["Documents"])
+
+# The web app: plain HTML, CSS and JavaScript, no build step
+WEB = Path(__file__).resolve().parents[2] / "ui" / "web"
+if WEB.exists():
+    app.mount("/app", StaticFiles(directory=str(WEB), html=True), name="web")
 
 if __name__ == "__main__":
     import uvicorn

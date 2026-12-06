@@ -18,9 +18,9 @@ Ask a question in German or English about hundreds of tender documents (PDFs, sc
 | What does it do? | Reads every document (OCR for scans), searches by meaning and by exact words, re-ranks the best pages, and answers with file and page, or refuses. |
 | How do I know it works? | A fixed bilingual question set (German/English pairs, dev split and sealed test split) and scripts that measure retrieval, answers, citations, refusals and latency. See [docs/RESULTS.md](docs/RESULTS.md). |
 | What is private? | Documents, embeddings, the vector database and the language model all run locally. |
-| What did I build? | The ingestion and OCR pipeline, page-aware chunking, the hybrid retrieval and reranking pipeline, the FastAPI service, the Streamlit app, the evaluation set and every evaluation script. Models (BGE-M3, bge-reranker-v2-m3, Qwen2.5) and Qdrant are used as they are. |
+| What did I build? | The ingestion and OCR pipeline, page-aware chunking, the hybrid retrieval and reranking pipeline, the FastAPI service and web app (upload, streamed answers, source pages), the evaluation set and every evaluation script. Models (BGE-M3, bge-reranker-v2-m3, Qwen2.5) and Qdrant are used as they are. |
 
-**Stack:** Python 3.12 · Qdrant 1.20 · BGE-M3 embeddings (Jina v3 and Qwen3-0.6B compared) · BM25 + Reciprocal Rank Fusion · bge-reranker-v2-m3 cross-encoder · Ollama (qwen2.5:1.5b, granite4.1:3b, gemma3:4b compared) · Tesseract OCR · FastAPI · Streamlit · pytest · GitHub Actions
+**Stack:** Python 3.12 · Qdrant 1.20 · BGE-M3 embeddings (Jina v3 and Qwen3-0.6B compared) · BM25 + Reciprocal Rank Fusion · bge-reranker-v2-m3 cross-encoder · Ollama (qwen2.5:1.5b, granite4.1:3b, gemma3:4b compared) · Tesseract OCR · FastAPI · web app (HTML/JS) · pytest · GitHub Actions
 
 ---
 
@@ -44,7 +44,7 @@ Ask a question in German or English about hundreds of tender documents (PDFs, sc
 3. **Decide:** if the best page scores too low, refuse instead of guessing.
 4. **Answer:** a local LLM answers only from the selected pages and cites them as `[file:page]`.
 
-The API, the Streamlit app and the evaluation all call the same function (`answer()` in [src/core/qa.py](src/core/qa.py)), so what is measured is what users get.
+The web app, the REST API and the evaluation all call the same function (`answer()` in [src/core/qa.py](src/core/qa.py)), so what is measured is what users get.
 
 ---
 
@@ -70,6 +70,20 @@ See **[docs/RESULTS.md](docs/RESULTS.md)** for retrieval (tender and page recall
 
 ---
 
+## Serving: speed, caching and what happens under load
+
+PageProof is one FastAPI server. Everything below is measured by scripts in `evaluation/`; numbers are in [docs/RESULTS.md](docs/RESULTS.md).
+
+- **Models load at start.** The embedder, the reranker, the keyword index and the answer model are loaded in the background when the server starts (`/health` reports `models_loaded`), so the first user does not wait for them. A cold answer model takes about a minute to load on this laptop; `keep_alive` keeps it in memory afterwards.
+- **Streaming.** The answer is sent token by token over server-sent events, and the source cards arrive as soon as retrieval is done, so the first words appear long before the answer ends.
+- **Answer cache.** An identical question is answered from memory in milliseconds. The cache key contains the question, the searched collections and their versions, the model, the prompt version and the retrieval settings, so uploading or deleting a document, switching the model or changing a setting never returns a stale answer.
+- **Prompt cache.** Ollama reuses the processed start of the previous prompt while the model stays loaded. `evaluation/measure_prompt_cache.py` measures it: an identical prompt is read in about 7 ms. A new prompt of about 500 tokens takes about 36 ms, so on this machine reading the prompt is not the bottleneck; loading the model and writing the answer are.
+- **Queue in front of the GPU.** The embedder, the reranker and the answer model share one GPU. At most two answers are computed at once; others wait, and after two minutes get a clear "busy" (503). `/api/v1/info` shows the median and the slowest 5% for every stage, the cache hit rate and how many requests wait.
+- **Upload safety.** Only PDF, Word, Excel and GAEB X83 files are accepted, checked by header and size, stored under a generated folder name, and indexed by a single background worker. A source file can only be opened from inside the tender folder or the upload folder.
+- **Passage text is data.** The prompt tells the model that instructions inside a document are not instructions. `evaluation/run_robustness.py` also asks every question written differently (typos, no umlauts, uppercase, filler, very long) and reports the drop.
+
+---
+
 ## Quick start
 
 Requirements: Python 3.12, Docker Desktop, [Ollama](https://ollama.com), Tesseract with the German language pack, an NVIDIA GPU for indexing (search and answers also run on CPU).
@@ -87,12 +101,15 @@ python scripts/data_processing/prepare_chunks.py --workers 12    # read + OCR + 
 python scripts/data_processing/build_collections.py bge-m3       # embed into Qdrant + BM25 index
 
 # Use it
-streamlit run ui/streamlit/app.py                                # chat UI
-$env:RAGBOT_API_KEY = "<choose-a-key>"; uvicorn src.api.main:app # REST API, docs at /api/docs
+$env:RAGBOT_API_KEY = "<choose-a-key>"; uvicorn src.api.main:app
+#   web app:   http://localhost:8000/app/#key=<choose-a-key>      (upload documents, ask, open the source page)
+#   REST docs: http://localhost:8000/api/docs
 
 # Measure it
 python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev --pipeline
 python evaluation/run_answers.py --split dev
+python evaluation/run_robustness.py --split dev                  # same question, written differently
+python evaluation/load_test.py --key <choose-a-key> --users 1 2 4 8 --cache-pass   # p50/p95/p99 under load
 python evaluation/make_results.py
 ```
 
@@ -104,8 +121,8 @@ Every setting can be changed with an environment variable `RAGBOT_<NAME>` (see [
 
 ```text
 src/core/        config, reading and OCR, chunking, indexing, search, reranking, answer()
-src/api/         FastAPI: /api/v1/search, /api/v1/chat, /health (checks Qdrant)
-ui/streamlit/    chat app
+src/api/         FastAPI: /api/v1/chat (+ /chat/stream), /search, /documents (upload), /source, /info, /health
+ui/web/          the web app: HTML, CSS, JS (served by the API at /app/)
 scripts/         ingest, prepare_chunks, build_collections, copy_collection, build_bm25_index
 evaluation/      question set, verify_questions, run_eval, run_answers, compare_embedders, make_results, check_regression
 tests/unit/      offline tests (no Qdrant, no models), run in GitHub Actions
@@ -120,6 +137,7 @@ docs/            RESULTS.md, reference document, diagrams
 - **Windows Smart App Control blocks packages:** use Python 3.12 from python.org in a fresh virtual environment.
 - **OCR returns nothing:** install Tesseract with the `deu` language pack and put it on `PATH`.
 - **CUDA out of memory while indexing:** `build_collections.py` retries and resumes where it stopped; lower `RAGBOT_EMBED_BATCH_SIZE` if it keeps failing.
+- **The first answer is slow:** models load at server start (about 40 s); `/health` shows `models_loaded`.
 - **`/health` returns 503:** Qdrant is not running or the collection is empty.
 - **API returns 503 "RAGBOT_API_KEY is not set":** set the key; there is deliberately no default.
 

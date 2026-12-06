@@ -36,7 +36,7 @@ def test_retrieve_candidates_searches_deep_then_cuts(monkeypatch):
     from src.core import qa
     seen = {}
 
-    def fake_search(query, limit):
+    def fake_search(query, limit, collection=None):
         seen["limit"] = limit
         return [SimpleNamespace(id=i, score=1 / (i + 1), payload={"text": f"t{i}"}) for i in range(limit)]
 

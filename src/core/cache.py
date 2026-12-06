@@ -1,0 +1,77 @@
+"""A small thread-safe answer cache (LRU with an expiry time) and rolling latency statistics.
+
+The cache key (see `answer_key` in qa.py) contains everything an answer depends on: the question, which collections
+were searched, the version of each collection, the model, the prompt version and the retrieval settings. So an upload,
+a deleted document, a model switch or a changed setting never returns an old answer.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from collections import OrderedDict, deque
+from typing import Any, Dict, Optional
+
+
+class AnswerCache:
+    def __init__(self, max_entries: int = 500, ttl_s: int = 3600):
+        self.max_entries, self.ttl_s = max_entries, ttl_s
+        self._data: "OrderedDict[str, tuple[float, Any]]" = OrderedDict()
+        self._lock = threading.Lock()
+        self.hits = self.misses = 0
+
+    def get(self, key: str) -> Optional[Any]:
+        with self._lock:
+            item = self._data.get(key)
+            if item is None or time.monotonic() - item[0] > self.ttl_s:
+                self._data.pop(key, None)
+                self.misses += 1
+                return None
+            self._data.move_to_end(key)
+            self.hits += 1
+            return item[1]
+
+    def put(self, key: str, value: Any) -> None:
+        with self._lock:
+            self._data[key] = (time.monotonic(), value)
+            self._data.move_to_end(key)
+            while len(self._data) > self.max_entries:
+                self._data.popitem(last=False)
+
+    def clear(self) -> int:
+        with self._lock:
+            n = len(self._data)
+            self._data.clear()
+            return n
+
+    def stats(self) -> Dict[str, Any]:
+        with self._lock:
+            total = self.hits + self.misses
+            return {"entries": len(self._data), "hits": self.hits, "misses": self.misses,
+                    "hit_rate": round(self.hits / total, 3) if total else None, "max_entries": self.max_entries, "ttl_s": self.ttl_s}
+
+
+class LatencyStats:
+    """The last `size` answers: p50 / p95 per stage, how many ran now and how many are waiting."""
+
+    def __init__(self, size: int = 500):
+        self._rows: deque = deque(maxlen=size)
+        self._lock = threading.Lock()
+        self.active = self.waiting = 0
+        self.rejected = 0
+
+    def add(self, timings: Dict[str, float], cached: bool, refused: bool) -> None:
+        with self._lock:
+            self._rows.append({"cached": cached, "refused": refused, **timings})
+
+    def summary(self) -> Dict[str, Any]:
+        with self._lock:
+            rows = list(self._rows)
+            out: Dict[str, Any] = {"answers": len(rows), "active": self.active, "waiting": self.waiting, "rejected_busy": self.rejected}
+        for stage in ("translate", "search", "rerank", "llm", "first_token", "total"):
+            values = sorted(r[stage] for r in rows if stage in r and not r["cached"])
+            if values:
+                out[stage] = {"p50": round(values[len(values) // 2], 3), "p95": round(values[min(int(0.95 * len(values)), len(values) - 1)], 3)}
+        cached = sorted(r["total"] for r in rows if r["cached"] and "total" in r)
+        if cached:
+            out["cached_total"] = {"p50": round(cached[len(cached) // 2], 4), "p95": round(cached[min(int(0.95 * len(cached)), len(cached) - 1)], 4)}
+        return out

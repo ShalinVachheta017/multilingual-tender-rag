@@ -3,6 +3,17 @@
 Last verified: 7 November 2026  
 Current branch: `main` (the only branch; the old line is kept as tags `v1-before-refactor` and `archive/cleanup-qdrant-only`)
 
+## Update 2026-12-07: everything runs through FastAPI (read this first)
+
+- **One server, one web app.** `uvicorn src.api.main:app` serves the REST API and the web app at `/app/` (HTML, CSS, JS in `ui/web/`, no build step). Streamlit is removed.
+- **Web app:** drag-and-drop upload (PDF, Word, Excel, GAEB X83) with progress and OCR for scans, a choice of where to search (tender library, my documents, both), streamed answers, source "index cards" with file, page and passage, an "open the page" button, and a speed and cache panel. Open it with `http://localhost:8000/app/#key=<RAGBOT_API_KEY>`.
+- **Uploads** go to their own collection (`pageproof_uploads_bge-m3`) with their own keyword index, one worker thread, validation of type, header and size, and the answer cache is cleared on every change.
+- **Caching:** an answer cache (LRU, 1 hour) whose key contains the question, the searched collections and their versions, the model, the prompt version and the retrieval settings, so an upload, a model switch or a changed setting never serves a stale answer. Ollama's own prompt cache is kept warm with `keep_alive` and one fixed `num_ctx` for every call (a different `num_ctx` makes Ollama reload the model); `evaluation/measure_prompt_cache.py` measures it.
+- **Speed and load:** models load at server start (`/health` shows `models_loaded`); answers stream; at most `RAGBOT_MAX_CONCURRENT_ANSWERS` (2) run at once and the others queue, then get 503 "busy" after `RAGBOT_QUEUE_TIMEOUT_S`; `/api/v1/info` shows p50/p95 per stage, cache hit rate and the queue. `evaluation/load_test.py` measures p50/p95/p99 for 1, 2, 4, 8 users.
+- **Robustness:** `evaluation/run_robustness.py` asks every question in 7 forms (lowercase, umlauts spelled out, typos, filler, uppercase, very long); the prompt tells the model that passage text is data, not instructions; the file endpoint cannot leave its folder; 39 unit tests.
+
+Still to do in production terms: a Dockerfile and compose service for the API, HTTPS and a reverse proxy, per-user access to tenders, a Prometheus `/metrics` endpoint, and moving the reranker and the LLM to their own services if more than a handful of users must be served at once.
+
 ## Status at the end of 2026-12-06 (newest; read this first)
 
 Built (not committed yet; see `git status`): pool fix, shared `answer()` with refusal gate, `run_eval.py --pipeline/--rerank/--dual-query/--pool/--tag`, `run_answers.py`, `make_results.py`, `check_regression.py`, Word/Excel/GAEB readers plus `copy_collection.py`, `RAGBOT_BM25_NGRAM`, API key/rate-limit/`/health` fixes, CI workflow, new README, old v1 evaluation archived to `docs/archive/`. 21 unit tests pass; ruff clean.

@@ -70,7 +70,17 @@ class ChatRequest(BaseModel):
     
     stream: bool = Field(
         default=False,
-        description="Enable streaming response"
+        description="Ignored here: use POST /api/v1/chat/stream for a streamed answer"
+    )
+
+    scope: Literal["library", "uploads", "all"] = Field(
+        default="library",
+        description="Where to search: the tender library, the documents you uploaded, or both"
+    )
+
+    use_cache: bool = Field(
+        default=True,
+        description="Serve an identical earlier answer from the cache (the cache key includes the index version and settings)"
     )
 
     class Config:

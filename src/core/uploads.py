@@ -1,0 +1,190 @@
+"""Documents uploaded in the web app: validate, read (OCR for scans), embed and store in their own collection.
+
+Uploads never touch the tender library: they go to `CFG.uploads_collection`, with their own keyword index, and a
+question chooses where to search (library, uploads or both). One worker thread processes uploads one after the other,
+because the GPU is shared with answering. Every change clears the answer cache.
+"""
+from __future__ import annotations
+
+import hashlib
+import logging
+import re
+import shutil
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List
+
+from qdrant_client.http import models as qmodels
+
+from .config import CFG
+from .formats import SUFFIXES as OTHER_SUFFIXES
+from .hybrid_search import rebuild_bm25_index
+from .prepare import prepare_record
+
+logger = logging.getLogger(__name__)
+
+ALLOWED = {".pdf"} | (OTHER_SUFFIXES - {".docm"})           # .docm (macro Word) is not readable by python-docx
+ZIP_BASED = {".docx", ".xlsx", ".xlsm"}
+DOC_ID = re.compile(r"^[0-9a-f]{12}$")
+
+
+class UploadError(ValueError):
+    """The upload is refused; the message is safe to show to the user."""
+
+
+def safe_name(filename: str) -> str:
+    name = re.sub(r"[^\w.\- ]", "_", Path(filename or "").name).strip(" .")[:120]
+    return name or "document"
+
+
+def validate(filename: str, head: bytes, size: int) -> str:
+    """Check name, type and size before anything is written. Returns the cleaned file name."""
+    name = safe_name(filename)
+    suffix = Path(name).suffix.lower()
+    if suffix not in ALLOWED:
+        raise UploadError(f"File type {suffix or '(none)'} is not supported. Allowed: {', '.join(sorted(ALLOWED))}")
+    if size <= 0:
+        raise UploadError("The file is empty.")
+    if size > CFG.upload_max_mb * 1024 * 1024:
+        raise UploadError(f"The file is larger than {CFG.upload_max_mb} MB.")
+    if suffix == ".pdf" and not head.startswith(b"%PDF"):
+        raise UploadError("This does not look like a PDF file.")
+    if suffix in ZIP_BASED and not head.startswith(b"PK"):
+        raise UploadError(f"This does not look like a {suffix} file.")
+    if suffix == ".x83" and b"<" not in head[:200]:
+        raise UploadError("This does not look like a GAEB X83 (XML) file.")
+    return name
+
+
+class UploadManager:
+    def __init__(self) -> None:
+        self.jobs: Dict[str, Dict[str, Any]] = {}
+        self._lock = threading.Lock()
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="upload")
+
+    # ---------- public API ----------
+    def submit(self, filename: str, data: bytes) -> Dict[str, Any]:
+        name = validate(filename, data[:512], len(data))
+        if len(self.list_documents()) >= CFG.upload_max_documents:
+            raise UploadError(f"At most {CFG.upload_max_documents} uploaded documents. Delete one first.")
+        job = {"id": uuid.uuid4().hex[:12], "filename": name, "status": "queued", "stage": "waiting", "progress": 0.0,
+               "chunks": 0, "ocr_pages": 0, "error": None, "doc_id": None, "created": time.time()}
+        with self._lock:
+            self.jobs[job["id"]] = job
+            for old in sorted(self.jobs.values(), key=lambda j: j["created"])[:-50]:   # keep the last 50 jobs
+                self.jobs.pop(old["id"], None)
+        self._pool.submit(self._process, job, data)
+        return dict(job)
+
+    def job(self, job_id: str) -> Dict[str, Any] | None:
+        with self._lock:
+            return dict(self.jobs[job_id]) if job_id in self.jobs else None
+
+    def list_documents(self) -> List[Dict[str, Any]]:
+        from .search import _client
+        client = _client()
+        if not client.collection_exists(CFG.uploads_collection):
+            return []
+        docs: Dict[str, Dict[str, Any]] = {}
+        offset = None
+        while True:
+            points, offset = client.scroll(CFG.uploads_collection, limit=500, offset=offset, with_payload=True, with_vectors=False)
+            for p in points:
+                pl = p.payload or {}
+                d = docs.setdefault(pl.get("upload_id", "?"), {"id": pl.get("upload_id"), "name": pl.get("title"), "chunks": 0,
+                                                              "pages": 0, "uploaded_at": pl.get("uploaded_at")})
+                d["chunks"] += 1
+                d["pages"] = max(d["pages"], int(pl.get("page_end") or 0))
+            if offset is None:
+                break
+        return sorted(docs.values(), key=lambda d: d.get("uploaded_at") or "", reverse=True)
+
+    def delete(self, doc_id: str) -> bool:
+        from .qa import CACHE
+        from .search import _client
+        if not DOC_ID.match(doc_id):
+            raise UploadError("Invalid document id.")
+        client = _client()
+        if not client.collection_exists(CFG.uploads_collection):
+            return False
+        client.delete(CFG.uploads_collection, points_selector=qmodels.FilterSelector(filter=qmodels.Filter(
+            must=[qmodels.FieldCondition(key="upload_id", match=qmodels.MatchValue(value=doc_id))])), wait=True)
+        shutil.rmtree(CFG.uploads_dir / doc_id, ignore_errors=True)
+        self._rebuild_keywords()
+        CACHE.clear()
+        return True
+
+    # ---------- the worker ----------
+    def _update(self, job: Dict[str, Any], **fields: Any) -> None:
+        with self._lock:
+            job.update(fields)
+
+    def _process(self, job: Dict[str, Any], data: bytes) -> None:
+        try:
+            self._index(job, data)
+        except Exception as e:  # noqa: BLE001
+            logger.exception("upload failed")
+            self._update(job, status="failed", stage="failed", error=str(e) if isinstance(e, UploadError) else f"{type(e).__name__}: {e}")
+
+    def _index(self, job: Dict[str, Any], data: bytes) -> None:
+        from .qa import CACHE
+        from .search import _client, _embedder
+
+        doc_id = hashlib.sha1(data).hexdigest()[:12]
+        folder = CFG.uploads_dir / doc_id
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / job["filename"]
+        path.write_bytes(data)
+        self._update(job, status="running", stage="reading (OCR runs on scanned pages)", progress=0.05, doc_id=doc_id)
+
+        rec = prepare_record(path, CFG.uploads_dir, CFG.chunk_size, CFG.chunk_overlap)
+        if rec["error"]:
+            raise UploadError(f"The file could not be read: {rec['error']}")
+        chunks = rec["chunks"]
+        if not chunks:
+            raise UploadError("No readable text was found in this file.")
+        self._update(job, stage="embedding", progress=0.2, chunks=len(chunks), ocr_pages=rec["ocr_pages"])
+
+        client = _client()
+        if not client.collection_exists(CFG.uploads_collection):
+            client.create_collection(CFG.uploads_collection, vectors_config=qmodels.VectorParams(
+                size=int(CFG.embed_dim), distance=qmodels.Distance.COSINE))
+        embedder = _embedder()
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        batch = max(8, int(CFG.embed_batch_size))
+        for i in range(0, len(chunks), batch):
+            part = chunks[i:i + batch]
+            vecs = embedder.encode([CFG.embed_doc_prefix + (c["text"] or "") for c in part], batch_size=int(CFG.embed_batch_size),
+                                   normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False)
+            client.upsert(CFG.uploads_collection, wait=True, points=[qmodels.PointStruct(
+                id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{rec['rel_path']}|{rec['doc_hash']}|{c['chunk_idx']}")),
+                vector=[float(x) for x in v],
+                payload={"dtad_id": "", "upload_id": doc_id, "title": job["filename"], "kind": "upload", "uploaded_at": now,
+                         "source_path": str(path), "rel_path": rec["rel_path"], "chunk_idx": c["chunk_idx"],
+                         "page_start": c["page_start"], "page_end": c["page_end"], "doc_hash": rec["doc_hash"],
+                         "text": (c["text"] or "")[:1500]}) for c, v in zip(part, vecs)])
+            self._update(job, progress=0.2 + 0.7 * min(1.0, (i + batch) / len(chunks)))
+
+        self._update(job, stage="building the keyword index", progress=0.95)
+        self._rebuild_keywords()
+        CACHE.clear()
+        self._update(job, status="ready", stage="ready", progress=1.0)
+
+    def _rebuild_keywords(self) -> None:
+        from .search import _client
+        client = _client()
+        docs, offset = [], None
+        if client.collection_exists(CFG.uploads_collection):
+            while True:
+                points, offset = client.scroll(CFG.uploads_collection, limit=500, offset=offset, with_payload=["text"], with_vectors=False)
+                docs += [{"id": str(p.id), "text": (p.payload or {}).get("text", ""), "metadata": {}} for p in points]
+                if offset is None:
+                    break
+        rebuild_bm25_index(CFG.uploads_collection, [d for d in docs if d["text"]])
+
+
+UPLOADS = UploadManager()

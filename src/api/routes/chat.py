@@ -1,75 +1,80 @@
-"""
-Chat API routes - RAG-powered question answering
-Combines retrieval with LLM generation
-"""
+"""Chat routes: a full JSON answer, or the same answer streamed as server-sent events."""
+from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status, Depends
+import json
+import logging
+import time
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
+
+from src.api.common import answer_slot, collections_for, source_dict
 from src.api.models.requests import ChatRequest
 from src.api.models.responses import ChatResponse, Document, ErrorResponse
-from src.api.security import verify_api_key, check_rate_limit
-import time
-import logging
+from src.api.security import check_rate_limit, verify_api_key
+from src.core.qa import STATS, answer, answer_stream
 
 logger = logging.getLogger(__name__)
-
 router = APIRouter()
 
-@router.post(
-    "/chat",
-    response_model=ChatResponse,
-    responses={
-        200: {"description": "Answer generated successfully"},
-        400: {"model": ErrorResponse, "description": "Invalid request"},
-        401: {"model": ErrorResponse, "description": "Invalid API key"},
-        429: {"model": ErrorResponse, "description": "Rate limit exceeded"},
-        500: {"model": ErrorResponse, "description": "Internal server error"}
-    },
-    summary="Ask a question",
-    description="Ask a question and get an AI-generated answer based on tender documents",
-    dependencies=[Depends(verify_api_key), Depends(check_rate_limit)]
-)
+ERRORS = {401: {"model": ErrorResponse, "description": "Invalid API key"},
+          429: {"model": ErrorResponse, "description": "Rate limit exceeded"},
+          503: {"model": ErrorResponse, "description": "Busy, or the API key is not configured"}}
+
+
+@router.post("/chat", response_model=ChatResponse, responses=ERRORS, summary="Ask a question",
+             description="Answer from the documents with sources, or say it is not in the documents",
+             dependencies=[Depends(verify_api_key), Depends(check_rate_limit)])
 def chat(request: ChatRequest):  # plain def: FastAPI runs it in a thread, so a slow answer does not block other requests
-    """
-    Ask a question and get an answer from the documents, with sources, or "not found in the documents".
-
-    - **query**: User question (1-1000 characters)
-    - **top_k**: Number of sources to return (1-20, default: 5)
-    """
-    start_time = time.time()
+    start = time.time()
     try:
-        from src.core.qa import answer
-
-        logger.info(f"Chat request: query='{request.query}', top_k={request.top_k}")
-        result = answer(request.query, limit=request.top_k)   # the same pipeline as the UI and the evaluation
-        sources = [
-            Document(id=str(hit.payload.get("id") or hit.payload.get("doc_id") or "unknown"),
-                     content=hit.text, score=hit.score, metadata=hit.payload)
-            for hit in result.hits
-        ]
-        process_time = time.time() - start_time
-        logger.info(f"Chat completed: {len(sources)} sources, refused={result.refused}, {process_time:.3f}s")
-        return ChatResponse(
-            query=request.query,
-            answer=result.text,
-            sources=sources,
-            confidence=result.hits[0].rerank_score if result.hits else None,
-            refused=result.refused,
-            timings={k: round(v, 3) for k, v in result.timings.items()},
-            process_time=process_time,
-        )
+        with answer_slot():
+            result = answer(request.query, limit=request.top_k, collections=collections_for(request.scope), use_cache=request.use_cache)
+        STATS.add(result.timings, result.cached, result.refused)
+        sources = [Document(id=str(h.payload.get("id") or h.payload.get("doc_id") or "unknown"), content=h.text, score=h.score,
+                            metadata=h.payload) for h in result.hits]
+        return ChatResponse(query=request.query, answer=result.text, sources=sources,
+                            confidence=result.hits[0].rerank_score if result.hits else None, refused=result.refused,
+                            cached=result.cached, timings={k: round(v, 3) for k, v in result.timings.items()},
+                            process_time=time.time() - start)
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Chat error: {e}", exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Chat failed: {str(e)}"
-        )
+        logger.error("Chat error: %s", e, exc_info=True)
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, f"Chat failed: {e}")
+
+
+def _event(name: str, data: dict) -> str:
+    return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+@router.post("/chat/stream", responses=ERRORS, summary="Ask a question, streamed",
+             description="Server-sent events: `sources` (as soon as retrieval is done), then `token` pieces, then `done` with timings",
+             dependencies=[Depends(verify_api_key), Depends(check_rate_limit)])
+def chat_stream(request: ChatRequest):
+    def events():
+        try:
+            with answer_slot():
+                for ev in answer_stream(request.query, limit=request.top_k, collections=collections_for(request.scope),
+                                        use_cache=request.use_cache):
+                    if ev["type"] == "sources":
+                        yield _event("sources", {"sources": [source_dict(h) for h in ev["hits"]]})
+                    elif ev["type"] == "token":
+                        yield _event("token", {"text": ev["text"]})
+                    else:
+                        a = ev["answer"]
+                        STATS.add(a.timings, a.cached, a.refused)
+                        yield _event("done", {"refused": a.refused, "reason": a.reason, "cached": a.cached,
+                                              "timings": {k: round(v, 3) for k, v in a.timings.items()}})
+        except HTTPException as e:
+            yield _event("error", {"status": e.status_code, "detail": e.detail})
+        except Exception as e:  # noqa: BLE001
+            logger.error("Stream error: %s", e, exc_info=True)
+            yield _event("error", {"status": 500, "detail": f"Chat failed: {e}"})
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.get("/chat/health", summary="QA engine health check")
-async def chat_health():
-    """Check that the QA module imports (models load on the first real request)."""
-    try:
-        from src.core import qa  # noqa: F401
-        return {"status": "healthy"}
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"QA engine unhealthy: {e}")
+def chat_health():
+    return {"status": "healthy"}

@@ -10,5 +10,20 @@ services:
       timeout: 5s
       retries: 10
       start_period: 45s   # ↑ was 15s; Windows spins slower
+  api:
+    build: .
+    profiles: ["api"]          # docker compose --profile api up -d --build   (Qdrant alone: docker compose up -d)
+    ports: ["8000:8000"]
+    environment:
+      RAGBOT_API_KEY: ${RAGBOT_API_KEY:?set RAGBOT_API_KEY in your shell or an .env file}
+      RAGBOT_QDRANT_URL: http://qdrant:6333
+      OLLAMA_HOST: http://host.docker.internal:11434
+    volumes:
+      - ./data:/app/data        # extracted tenders, keyword indexes and uploads stay on your machine
+      - hf_cache:/models
+    depends_on:
+      qdrant:
+        condition: service_healthy
 volumes:
   qdrant_storage:
+  hf_cache:

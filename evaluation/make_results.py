@@ -25,12 +25,19 @@ def main() -> None:
     verified = sum(bool(q.get("verified_by_user")) for q in questions)
     dropped = sum(bool(q.get("dropped")) for q in questions)
 
-    retrieval, answers = [], []
+    retrieval, answers, robustness, loads = [], [], [], []
     for f in sorted(RESULTS.glob("*.json")):
         data = json.loads(f.read_text(encoding="utf-8"))
         if "settings" not in data:      # older files without settings cannot be reproduced: left out
             continue
-        (answers if f.name.startswith("answers_") else retrieval).append((f.stem, data))
+        if f.name.startswith("answers_"):
+            answers.append((f.stem, data))
+        elif f.name.startswith("robustness_"):
+            robustness.append((f.stem, data))
+        elif f.name.startswith("load"):
+            loads.append((f.stem, data))
+        else:
+            retrieval.append((f.stem, data))
 
     lines = [
         "# Results",
@@ -78,6 +85,34 @@ def main() -> None:
         lines += ["", "Latency per stage (seconds, p50 / p95): " + ", ".join(
             f"{k} {v['p50']} / {v['p95']}" for k, v in d["summary"]["latency_s"].items())]
 
+    for name, d in robustness:
+        base = d["summary"]["original"]["mrr@10"]
+        ng = d["settings"].get("bm25_ngram")
+        lines += ["", f"## Robustness: the same question, written differently (`{name}`, {d['questions']} questions with a page, "
+                      f"keyword index: {'words plus ' + str(ng) + '-letter pieces' if ng else 'words only'})", "",
+                  "| Form of the question | Page @5 | Page MRR | Change in MRR |", "|---|---:|---:|---:|"]
+        for form, v in d["summary"].items():
+            lines.append(f"| {form} | {pct(v['page@5'])} | {v['mrr@10']:.2f} | {v['mrr@10'] - base:+.2f} |")
+        numbers.setdefault("robustness", {})[name] = d["summary"]
+
+    for name, d in loads:
+        st = d["settings"]
+        lines += ["", f"## Load: what happens with several users at once (`{name}`)", "",
+                  f"One laptop (8 GB GPU shared by the embedder, the reranker and Ollama), model {st['model']}, "
+                  f"at most {st['max_concurrent_answers']} answers computed at once, the answer cache off. "
+                  "First words = what the user waits for before the answer starts to appear.", "",
+                  "| Users | Requests | Answers/s | First words p50 | p95 | p99 | Whole answer p50 | p95 | p99 | 503 busy | Errors |",
+                  "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+        for lv in d["levels"]:
+            f, a = lv["first_words_s"], lv["answer_s"]
+            lines.append(f"| {lv['users']} | {lv['requests']} | {lv['requests_per_s']} | {f['p50']} s | {f['p95']} s | {f['p99']} s | "
+                         f"{a['p50']} s | {a['p95']} s | {a['p99']} s | {lv['busy_503']} | {lv['errors']} |")
+        if d.get("cached"):
+            c = d["cached"]
+            lines += ["", f"Repeated questions served from the answer cache: {c['requests']} requests from {c['users']} users, "
+                          f"whole answer p50 {c['answer_s']['p50']} s, p95 {c['answer_s']['p95']} s, {c['requests_per_s']} answers/s."]
+        numbers["load"] = d
+
     lines += ["", "## How to reproduce", "",
               "Every result file stores its settings and the git commit. Re-run the same command at that commit:", "",
               "```powershell",
@@ -85,6 +120,8 @@ def main() -> None:
               "python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev",
               "python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev --rerank on --tag rerank-on",
               "python evaluation/run_answers.py --split dev",
+              "python evaluation/run_robustness.py --split dev",
+              "python evaluation/load_test.py --key <RAGBOT_API_KEY> --users 1 2 4 8 --cache-pass --tag laptop",
               "python evaluation/make_results.py",
               "```", ""]
     (ROOT / "docs" / "RESULTS.md").write_text("\n".join(lines), encoding="utf-8")

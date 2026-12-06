@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageProof: ask your documents, get the page</title>
+<meta name="description" content="Ask questions about your documents in German or English and get the answer with file and page. Runs on your own machine.">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#thread">Skip to the conversation</a>
+
+<header class="topbar">
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M5 2h9l4 4v14H5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 2v4h4M8.5 11h6M8.5 14.5h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <span class="brand-name">PageProof</span>
+    <span class="brand-note">Answers with the source page</span>
+  </div>
+  <div class="topbar-right">
+    <span id="status" class="status" role="status" aria-live="polite">Connecting</span>
+    <details class="stats" id="stats">
+      <summary>Speed and cache</summary>
+      <div class="stats-panel" id="stats-body"><p class="muted">Ask a question to see timings.</p></div>
+    </details>
+    <button class="btn btn--quiet" id="key-btn" type="button">API key</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side">
+    <details class="side-details" id="side-details" open>
+      <summary class="side-summary">Documents</summary>
+      <section class="panel" aria-labelledby="docs-h">
+        <h2 id="docs-h">Your documents</h2>
+        <p class="muted">Add files to ask about them. Nothing leaves this computer.</p>
+        <div class="drop" id="drop">
+          <input class="visually-hidden" id="file-input" type="file" multiple accept=".pdf,.docx,.xlsx,.xlsm,.x83">
+          <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 20V6M8 12l6-6 6 6M5 22h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <p class="drop-title">Drop files here</p>
+          <label class="btn btn--quiet" for="file-input">Choose files</label>
+          <p class="muted drop-note">PDF, Word, Excel or GAEB X83, up to <span id="max-mb">50</span> MB. Scans are read with OCR.</p>
+        </div>
+        <ul class="jobs" id="jobs" aria-live="polite"></ul>
+        <div id="docs"><div class="skeleton" aria-hidden="true"></div></div>
+      </section>
+      <section class="panel" aria-labelledby="lib-h">
+        <h2 id="lib-h">Tender library</h2>
+        <p class="muted" id="library-info">Loading</p>
+      </section>
+    </details>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="notice" id="key-notice" hidden>
+      <h2>Enter your API key</h2>
+      <p>The server needs the key that was set as <code>RAGBOT_API_KEY</code>. It is kept in this browser only.</p>
+      <form id="key-form" class="inline-form">
+        <label class="visually-hidden" for="key-input">API key</label>
+        <input id="key-input" type="password" autocomplete="off" placeholder="API key" required>
+        <button class="btn" type="submit">Connect</button>
+      </form>
+    </div>
+
+    <div class="thread" id="thread" tabindex="-1">
+      <section class="intro" id="intro">
+        <h1>Ask your documents</h1>
+        <p class="lead">Write a question in German or English. You get the answer with the file and page it came from, or the plain statement that it is not in the documents.</p>
+        <div class="chips" id="examples" aria-label="Example questions">
+          <button type="button" class="chip">Bis wann ist der Bieter bei der Ausschreibung 20047433 an sein Angebot gebunden?</button>
+          <button type="button" class="chip">Which contracting authority issued tender 20047432?</button>
+          <button type="button" class="chip">Welche Nachweise müssen mit dem Angebot eingereicht werden?</button>
+        </div>
+      </section>
+      <noscript><p class="notice">This page needs JavaScript to talk to the server.</p></noscript>
+    </div>
+
+    <form class="composer" id="composer">
+      <fieldset class="seg" id="scope">
+        <legend class="visually-hidden">Where to search</legend>
+        <input type="radio" name="scope" id="scope-library" value="library" checked><label for="scope-library">Tender library</label>
+        <input type="radio" name="scope" id="scope-uploads" value="uploads"><label for="scope-uploads">My documents</label>
+        <input type="radio" name="scope" id="scope-all" value="all"><label for="scope-all">Both</label>
+      </fieldset>
+      <div class="composer-row">
+        <label class="visually-hidden" for="question">Your question</label>
+        <textarea id="question" rows="1" maxlength="1000" placeholder="Ask in German or English" required></textarea>
+        <button class="btn" id="send" type="submit">Ask</button>
+      </div>
+      <p class="muted hint">Enter sends, Shift and Enter adds a line. Answers can be wrong: check the page.</p>
+    </form>
+  </main>
+</div>
+
+<script src="app.js" defer></script>
+</body>
+</html>

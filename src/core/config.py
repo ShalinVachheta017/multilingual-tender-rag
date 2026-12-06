@@ -20,6 +20,7 @@ class AppConfig(BaseSettings):
     logs_dir:     Path = ROOT / "data" / "logs"
     chunks_dir:   Path = ROOT / "data" / "chunks"
     state_dir:    Path = ROOT / "data" / "state"
+    uploads_dir:  Path = ROOT / "data" / "uploads"     # documents uploaded in the web app, one folder each
 
     # If you ever change the filename, the UI/parse step will stay in sync via this:
     metadata_filename: str = "cleaned_metadata.xlsx"
@@ -51,6 +52,7 @@ class AppConfig(BaseSettings):
     embed_query_prefix:str  = ""
 
     qdrant_collection: str  = "tender_bge-m3_v1"
+    uploads_collection: str = "pageproof_uploads_bge-m3"   # documents uploaded in the web app; created on first upload
 
     # ─── Embedding-time knobs ──────────────────────────────────────────────
     embed_batch_size:   int = 32
@@ -86,6 +88,16 @@ class AppConfig(BaseSettings):
     max_context_chars: int    = 6000   # whole chunks, best first (about 4 chunks of 1,400 characters)
     llm_num_ctx:       int    = 4096   # Ollama context window in tokens; must hold the context above plus the answer
 
+    # ─── Serving: speed, caching, load ────────────────────────────────────
+    llm_keep_alive:        str  = "30m"   # Ollama keeps the model loaded between questions (no reload, no cold start)
+    cache_enabled:         bool = True    # answer cache; the key contains the index version, model and settings
+    cache_max_entries:     int  = 500
+    cache_ttl_s:           int  = 3600
+    max_concurrent_answers: int = 2       # the GPU and Ollama are shared: more requests wait in a queue
+    queue_timeout_s:       int  = 120     # waiting longer than this answers 503 "busy" instead of hanging
+    upload_max_mb:         int  = 50
+    upload_max_documents:  int  = 100
+
     # ─── Keyword search (BM25) ────────────────────────────────────────────
     bm25_ngram:        int    = 0      # 0 = words only; 5 = long words also as character 5-grams (German compounds)
 
@@ -100,11 +112,14 @@ class AppConfig(BaseSettings):
         """The saved, ready-to-embed chunks. One file per chunk size, shared by every embedding model."""
         return self.chunks_dir / f"chunks_s{self.chunk_size}_o{self.chunk_overlap}.jsonl"
 
-    @property
-    def bm25_path(self) -> Path:
+    def bm25_path_for(self, collection: str) -> Path:
         """Keyword index file. One per collection, so indexes of different experiments never mix."""
         suffix = f"_ng{self.bm25_ngram}" if self.bm25_ngram else ""
-        return self.state_dir / f"bm25_{self.qdrant_collection}{suffix}.pkl"
+        return self.state_dir / f"bm25_{collection}{suffix}.pkl"
+
+    @property
+    def bm25_path(self) -> Path:
+        return self.bm25_path_for(self.qdrant_collection)
 
     @property
     def top_k(self) -> int:

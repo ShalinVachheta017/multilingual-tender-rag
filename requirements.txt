@@ -24,12 +24,12 @@ Pillow>=10.0
 python-docx
 langdetect>=1.0.9
 
-# ---- LLM, API, UI ----
+# ---- LLM and API (the web app is plain HTML/JS served by the API) ----
 ollama>=0.3.0
 requests
+httpx   # the API tests use it (FastAPI TestClient)
 fastapi>=0.110
 uvicorn>=0.29
-streamlit>=1.36.0
 pydantic-settings
 
 # ---- Development ----

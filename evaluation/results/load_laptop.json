@@ -1,0 +1,113 @@
+{
+  "settings": {
+    "model": "qwen2.5:1.5b",
+    "embedder": "BAAI/bge-m3",
+    "reranker": "BAAI/bge-reranker-v2-m3",
+    "max_concurrent_answers": 2,
+    "per_user": 3,
+    "commit": "51c43161",
+    "machine_note": "one laptop, 8 GB GPU shared by embedder, reranker and Ollama"
+  },
+  "levels": [
+    {
+      "users": 1,
+      "requests": 3,
+      "ok": 3,
+      "busy_503": 0,
+      "errors": 0,
+      "seconds": 7.3,
+      "requests_per_s": 0.413,
+      "first_words_s": {
+        "p50": 2.304,
+        "p95": 2.693,
+        "p99": 2.693
+      },
+      "answer_s": {
+        "p50": 2.714,
+        "p95": 2.754,
+        "p99": 2.754,
+        "mean": 2.421
+      }
+    },
+    {
+      "users": 2,
+      "requests": 6,
+      "ok": 6,
+      "busy_503": 0,
+      "errors": 0,
+      "seconds": 14.1,
+      "requests_per_s": 0.427,
+      "first_words_s": {
+        "p50": 4.166,
+        "p95": 5.176,
+        "p99": 5.176
+      },
+      "answer_s": {
+        "p50": 4.318,
+        "p95": 5.47,
+        "p99": 5.47,
+        "mean": 4.414
+      }
+    },
+    {
+      "users": 4,
+      "requests": 12,
+      "ok": 12,
+      "busy_503": 0,
+      "errors": 0,
+      "seconds": 32.6,
+      "requests_per_s": 0.368,
+      "first_words_s": {
+        "p50": 11.066,
+        "p95": 12.213,
+        "p99": 12.213
+      },
+      "answer_s": {
+        "p50": 11.317,
+        "p95": 12.876,
+        "p99": 12.876,
+        "mean": 9.293
+      }
+    },
+    {
+      "users": 8,
+      "requests": 24,
+      "ok": 24,
+      "busy_503": 0,
+      "errors": 0,
+      "seconds": 67.3,
+      "requests_per_s": 0.357,
+      "first_words_s": {
+        "p50": 20.389,
+        "p95": 23.942,
+        "p99": 24.567
+      },
+      "answer_s": {
+        "p50": 20.805,
+        "p95": 24.091,
+        "p99": 24.606,
+        "mean": 18.84
+      }
+    }
+  ],
+  "cached": {
+    "users": 4,
+    "requests": 8,
+    "ok": 8,
+    "busy_503": 0,
+    "errors": 0,
+    "seconds": 0.5,
+    "requests_per_s": 14.958,
+    "first_words_s": {
+      "p50": 0.44,
+      "p95": 0.472,
+      "p99": 0.472
+    },
+    "answer_s": {
+      "p50": 0.441,
+      "p95": 0.473,
+      "p99": 0.473,
+      "mean": 0.252
+    }
+  }
+}

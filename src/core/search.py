@@ -43,19 +43,38 @@ def _embedder() -> SentenceTransformer:
                                trust_remote_code=CFG.embed_trust_remote_code, device=device)
 
 
-@lru_cache(maxsize=1)
-def _check_collection() -> None:
+@lru_cache(maxsize=16)
+def _check_collection(collection: str) -> None:
     """Fail early if the collection is missing or built with a different vector size.
 
     An exception is not cached, so this retries until Qdrant and the collection exist.
     """
-    info = _client().get_collection(CFG.qdrant_collection)  # raises if missing
+    info = _client().get_collection(collection)  # raises if missing
     size = info.config.params.vectors.size
     if size != CFG.embed_dim:
         raise RuntimeError(
-            f"Collection '{CFG.qdrant_collection}' has vector size {size}, "
+            f"Collection '{collection}' has vector size {size}, "
             f"but the embedding model gives {CFG.embed_dim}. Rebuild the index."
         )
+
+
+def collection_ready(collection: str) -> bool:
+    """True if the collection exists and holds points (an upload collection does not exist before the first upload)."""
+    try:
+        return bool(_client().get_collection(collection).points_count)
+    except Exception:
+        return False
+
+
+def index_version(collections) -> str:
+    """Changes whenever a collection gets or loses points: part of every cache key."""
+    parts = []
+    for name in sorted(collections):
+        try:
+            parts.append(f"{name}:{_client().get_collection(name).points_count}")
+        except Exception:
+            parts.append(f"{name}:missing")
+    return "|".join(parts)
 
 
 # ---------------------------------------------------------------------------
@@ -98,9 +117,11 @@ def embed_query(text: str) -> List[float]:
 # Search
 # ---------------------------------------------------------------------------
 
-def search_dense(query_text: str, limit: Optional[int] = None, min_score: Optional[float] = None):
+def search_dense(query_text: str, limit: Optional[int] = None, min_score: Optional[float] = None,
+                 collection: Optional[str] = None):
     """Vector search in Qdrant. A tender id in the query first tries a filter on that tender."""
-    _check_collection()
+    collection = collection or CFG.qdrant_collection
+    _check_collection(collection)
     limit = int(limit or CFG.topk_candidate)
     qv = embed_query(query_text)
 
@@ -108,7 +129,7 @@ def search_dense(query_text: str, limit: Optional[int] = None, min_score: Option
     if tender_id:
         try:
             res = _client().query_points(
-                collection_name=CFG.qdrant_collection,
+                collection_name=collection,
                 query=qv,
                 query_filter=qmodels.Filter(
                     must=[qmodels.FieldCondition(key="dtad_id", match=qmodels.MatchValue(value=tender_id))]
@@ -122,7 +143,7 @@ def search_dense(query_text: str, limit: Optional[int] = None, min_score: Option
             logger.warning("Tender-id filter failed, using normal search: %s", e)
 
     res = _client().query_points(
-        collection_name=CFG.qdrant_collection, query=qv, limit=limit, with_payload=True
+        collection_name=collection, query=qv, limit=limit, with_payload=True
     ).points
     threshold = CFG.min_score if min_score is None else float(min_score)
     if threshold > 0:
@@ -142,26 +163,27 @@ def rrf(result_sets: List[Sequence], k: int = 60) -> list:
     return sorted(items.values(), key=lambda item: scores[str(item.id)], reverse=True)
 
 
-def _search_bm25_hits(query_text: str, limit: int) -> List[ScoredHit]:
+def _search_bm25_hits(query_text: str, limit: int, collection: Optional[str] = None) -> List[ScoredHit]:
     """BM25 search, then fetch the matching points (text + payload) from Qdrant."""
     from .hybrid_search import search_bm25
 
-    bm25 = search_bm25(query_text, top_k=limit)  # [(point_id, bm25_score), ...] best first
+    collection = collection or CFG.qdrant_collection
+    bm25 = search_bm25(query_text, top_k=limit, collection=collection)  # [(point_id, bm25_score), ...] best first
     if not bm25:
         return []
     points = {str(p.id): p for p in _client().retrieve(
-        collection_name=CFG.qdrant_collection, ids=[pid for pid, _ in bm25], with_payload=True)}
+        collection_name=collection, ids=[pid for pid, _ in bm25], with_payload=True)}
     # Keep BM25's order (Qdrant's retrieve() does not).
     return [ScoredHit(id=pid, score=score, payload=points[str(pid)].payload or {})
             for pid, score in bm25 if str(pid) in points]
 
 
-def search_hybrid(query_text: str, limit: Optional[int] = None):
+def search_hybrid(query_text: str, limit: Optional[int] = None, collection: Optional[str] = None):
     """Dense + BM25, fused with RRF. If BM25 is unavailable, returns dense results only."""
     limit = int(limit or CFG.topk_candidate)
-    dense = search_dense(query_text, limit=limit)
+    dense = search_dense(query_text, limit=limit, collection=collection)
     try:
-        bm25 = _search_bm25_hits(query_text, limit)
+        bm25 = _search_bm25_hits(query_text, limit, collection)
     except Exception as e:
         logger.warning("BM25 failed, using dense only: %s", e)
         return dense[:limit]
