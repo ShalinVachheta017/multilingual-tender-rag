@@ -39,8 +39,10 @@ def _client() -> QdrantClient:
 def _embedder() -> SentenceTransformer:
     import torch
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    # half precision on the GPU: the index was built under fp16 autocast too, and it saves about 1 GB of the 8 GB
+    kwargs = {"model_kwargs": {"dtype": torch.float16}} if device == "cuda" else {}
     return SentenceTransformer(CFG.embed_model, revision=CFG.embed_revision,
-                               trust_remote_code=CFG.embed_trust_remote_code, device=device)
+                               trust_remote_code=CFG.embed_trust_remote_code, device=device, **kwargs)
 
 
 @lru_cache(maxsize=16)

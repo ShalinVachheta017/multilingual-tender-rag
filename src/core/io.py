@@ -17,8 +17,29 @@ import io
 
 from .config import CFG
 
+_LIGATURES = {"ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl", "ﬅ": "st", "ﬆ": "st"}
+_JUNK = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f­​‌‍﻿�-]")
+_PAGE_LINE = re.compile(r"^[ \t]*(?:Seite|Page)\s+\d+\s+(?:von|of)\s+\d+[ \t]*$", re.M | re.I)
+# a word split at the line end ("Bindefrist" = "Binde-\nfrist"); "Bau- und\nLieferleistungen" keeps its hyphen
+_SPLIT_WORD = re.compile(r"(?<=[a-zäöüß])-[ \t]*\n[ \t]*(?!(?:und|oder|bzw|sowie)\b)(?=[a-zäöüß])")
+
+
 def clean_text(x: str) -> str:
-    return (x or "").strip()
+    """Make extracted PDF text fit for search without changing what it says.
+
+    Joins words split at the line end, turns ligatures and odd spaces into plain letters and spaces, drops
+    control characters and symbol-font glyphs, shortens dot/underscore leaders and "Seite 1 von 3" lines.
+    Umlauts, ß, numbers, dates and ordinary punctuation are never touched.
+    """
+    t = (x or "").translate(str.maketrans(_LIGATURES))
+    t = re.sub(r"[      ]", " ", t)
+    t = _JUNK.sub("", t)
+    t = _SPLIT_WORD.sub("", t)
+    t = _PAGE_LINE.sub("", t)
+    t = re.sub(r"\.{4,}|_{3,}|-{4,}|={4,}|…{2,}", " ", t)
+    t = re.sub(r"[ \t]{2,}", " ", t)
+    t = re.sub(r"[ \t]+\n", "\n", t)
+    return re.sub(r"\n{3,}", "\n\n", t).strip()
 
 # ---- make sure the data folders exist ----
 CFG.logs_dir.mkdir(parents=True, exist_ok=True)

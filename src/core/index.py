@@ -16,7 +16,7 @@ from sentence_transformers import SentenceTransformer
 
 from .chunking import PageAwareChunker
 from .prepare import init_worker, prepare_record, read_records
-from .io import PDFLoader, ExcelMetadataJoiner
+from .io import PDFLoader, ExcelMetadataJoiner, clean_text
 from .config import CFG
 
 
@@ -257,6 +257,8 @@ class Indexer:
                     tqdm.write(f" Skipped (no text): {name}")
                     continue
 
+                for c in chunks:                      # clean the saved text here, so OCR never has to run again
+                    c["text"] = clean_text(c["text"])
                 source_path = base / rec["rel_path"]
                 meta = self.joiner.enrich(source_path, {"dtad_id": rec["tender_id"]})   # tender row from the Excel
                 payloads = [
