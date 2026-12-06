@@ -7,16 +7,16 @@ Generated on 2026-12-06 from the complete local Git object graph after refreshin
 ## Current checkpoint
 
 - Branch: `main`
-- HEAD: `b2b24e77`
+- HEAD: `34fb71f6`
 - Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **84**
+- Unique commits: **86**
 - Active commit dates: **22**
 - Latest commit date in the graph: `2026-12-06`
 - Product checkpoint: **Gate 0, restore a safe reproducible baseline**. See `NEXT_STEPS.md`.
 
 ### Refs included
 
-- `main -> b2b24e77`
+- `main -> 34fb71f6`
 - `origin -> 128626a8`
 - `origin/main -> 128626a8`
 - `archive/cleanup-qdrant-only -> 68994bb3`
@@ -34,7 +34,7 @@ Generated on 2026-12-06 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 49 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 51 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -1128,10 +1128,10 @@ Every unique commit appears once below. File operations come directly from Git n
 
 ### 2026-12-06
 
-**Current: PageProof 2.0.** Reviewed the whole repository and set the RAG 2.0 plan: four tasks plus a reliability pack (reproducible result files, failure-stage log, abstention test, citation check, CI gate, latency), found that the evaluation skips the reranker and that the candidate pool equals the final count, and found that only PDFs are indexed (GAEB, Word and Excel files are not). Plan and two-video outline are in NEXT_STEPS.md. Then built most of it: candidate pool fixed (search 100, rerank, then cut); one shared answer() for API, UI and evaluation, with a refusal gate on the reranker score and whole-chunk context packing (the UI had never answered from search hits because it compared an RRF score with 0.35); run_eval.py can measure the real pipeline with settings, git commit and latency in every result; new run_answers.py (answer match, citation check, abstention, failure stage, latency per stage), make_results.py (RESULTS.md and a numbers sheet) and check_regression.py; Word, Excel and GAEB .x83 readers (11,561 new chunks) and copy_collection.py for a _v2 index; BM25 character n-grams option for German compounds; no default API key, per-client rate limit, /health checks Qdrant; GitHub Actions CI (ruff + unit tests); README rewritten; v1 evaluation report archived; two Video A drafts rendered locally (not in Git). Renamed the project PageProof, with a horizontal 30 s video in the README. Moved everything from Streamlit to FastAPI: web app in ui/web (upload of PDF, Word, Excel and GAEB, streamed answers with source cards, scope selector, speed panel), uploads index, answer cache, request queue, API key and rate limit; measured load (about 0.4 answers per second on the shared 8 GB GPU, p95 about 24 s at 8 users), prompt-cache effect (small) and robustness (typos and very long questions hurt most). Audited the chunk text and found the only cleaning was strip(): 27% of chunks had words split at the line end, 27% dot or underscore leaders, 14% page-number lines, 3% symbol-font glyphs. Added clean_text (joins split words, fixes ligatures and odd spaces, drops control characters, leaders and page lines; 9% fewer characters, split words 8,597 to 1,249) applied when chunks are embedded, so OCR does not run again; the cleaned index is not built yet and needs the verified questions to measure. Query embedder now loads in half precision (about 1.1 GB instead of 2.2 GB of GPU memory).
+**Current: PageProof 2.0.** Reviewed the whole repository and set the RAG 2.0 plan: four tasks plus a reliability pack (reproducible result files, failure-stage log, abstention test, citation check, CI gate, latency), found that the evaluation skips the reranker and that the candidate pool equals the final count, and found that only PDFs are indexed (GAEB, Word and Excel files are not). Plan and two-video outline are in NEXT_STEPS.md. Then built most of it: candidate pool fixed (search 100, rerank, then cut); one shared answer() for API, UI and evaluation, with a refusal gate on the reranker score and whole-chunk context packing (the UI had never answered from search hits because it compared an RRF score with 0.35); run_eval.py can measure the real pipeline with settings, git commit and latency in every result; new run_answers.py (answer match, citation check, abstention, failure stage, latency per stage), make_results.py (RESULTS.md and a numbers sheet) and check_regression.py; Word, Excel and GAEB .x83 readers (11,561 new chunks) and copy_collection.py for a _v2 index; BM25 character n-grams option for German compounds; no default API key, per-client rate limit, /health checks Qdrant; GitHub Actions CI (ruff + unit tests); README rewritten; v1 evaluation report archived; two Video A drafts rendered locally (not in Git). Renamed the project PageProof, with a horizontal 30 s video in the README. Moved everything from Streamlit to FastAPI: web app in ui/web (upload of PDF, Word, Excel and GAEB, streamed answers with source cards, scope selector, speed panel), uploads index, answer cache, request queue, API key and rate limit; measured load (about 0.4 answers per second on the shared 8 GB GPU, p95 about 24 s at 8 users), prompt-cache effect (small) and robustness (typos and very long questions hurt most). Audited the chunk text and found the only cleaning was strip(): 27% of chunks had words split at the line end, 27% dot or underscore leaders, 14% page-number lines, 3% symbol-font glyphs. Added clean_text (joins split words, fixes ligatures and odd spaces, drops control characters, leaders and page lines; 9% fewer characters, split words 8,597 to 1,249) applied when chunks are embedded, so OCR does not run again; the cleaned index is not built yet and needs the verified questions to measure. Query embedder now loads in half precision (about 1.1 GB instead of 2.2 GB of GPU memory). Gentle GPU mode for indexing: half-precision embedder, batch 16, token cap 768, no cache flush per call, a 1 s rest per 64 chunks (640 real chunks: peak GPU memory 2.9 GB to 1.4 GB, average utilisation 61% to 51% at the same speed; without the rest 48 chunks/s at 89%). Repo check found and fixed: the reranker blend added the raw search score, which for a keyword-only hit is a BM25 score above 10, so keyword hits drowned the reranker (now a rank-based score: dev page recall@5 65% to 75%, MRR 0.38 to 0.46, German no longer hurt; scope 'all' also stopped refusing questions about uploaded files); Qdrant Docker healthcheck could never pass (no curl in the image); localhost replaced by 127.0.0.1 in the Qdrant and Ollama fallback URLs; Word, Excel and GAEB text was not cleaned; deprecated fitz import and autocast removed; live-server scripts that ran at import and needed a default API key moved out of tests/ to scripts/manual_checks; a flaky cache test on the 15 ms Windows clock fixed.
 
-- Commits: **6**
-- File events: added 35, modified 48, deleted 2, renamed 2
+- Commits: **8**
+- File events: added 36, modified 60, deleted 2, renamed 4
 - Areas touched: `.dockerignore`, `.github`, `.gitignore`, `docker-compose.yml`, `Dockerfile`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `requirements.txt`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `61b6fb7e` PageProof 2.0: shared answer pipeline, measurable evaluation, more file types
@@ -1250,7 +1250,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `b2b24e77` Text cleaning for extracted PDF text (split words, ligatures, leaders, page lines); query embedder in half precision
 
 - Full hash: `b2b24e7719d0fdcaa84c375f837e7efcfc5c4588`
-- Refs: `HEAD -> main`
 - Added (1):
   - `tests/unit/test_clean_text.py`
 - Modified (4):
@@ -1258,6 +1257,34 @@ Every unique commit appears once below. File operations come directly from Git n
   - `src/core/index.py`
   - `src/core/io.py`
   - `src/core/search.py`
+
+#### `55ddaf96` docs: refresh WORK_LOG
+
+- Full hash: `55ddaf961916f909b897a40dbef6c5a7f3944b54`
+- Modified (1):
+  - `WORK_LOG.md`
+
+#### `34fb71f6` Fix reranker blend (raw BM25 score swamped the reranker), gentle GPU mode for indexing, healthcheck, localhost URLs, cleaning for Word/Excel/GAEB, move live-server scripts out of tests
+
+- Full hash: `34fb71f646acc1ac639b0a284abc61e8f7a4e81e`
+- Refs: `HEAD -> main`
+- Added (1):
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rank-blend.json`
+- Modified (11):
+  - `docker-compose.yml`
+  - `docs/RESULTS.md`
+  - `docs/results_numbers.json`
+  - `scripts/project_tracking/build_progress_dashboard.py`
+  - `src/core/config.py`
+  - `src/core/index.py`
+  - `src/core/io.py`
+  - `src/core/prepare.py`
+  - `src/core/qa.py`
+  - `tests/unit/test_answer_logic.py`
+  - `tests/unit/test_serving.py`
+- Renamed (2):
+  - `tests/test_api.py` -> `scripts/manual_checks/check_api.py`
+  - `tests/test_multilingual.py` -> `scripts/manual_checks/check_multilingual.py`
 
 ## Rebuild
 
