@@ -325,7 +325,7 @@ async function documentsView(view) {
     list.replaceChildren(...documents.map((d) => {
       const remove = button("Delete", async () => {
         if (!remove.dataset.sure) { remove.dataset.sure = "1"; remove.textContent = "Really delete?"; setTimeout(() => { delete remove.dataset.sure; remove.textContent = "Delete"; }, 4000); return; }
-        try { await api(`/documents/${encodeURIComponent(d.id)}`, { method: "DELETE" }); } catch (e) { banner(e.message, true); }
+        try { await api(`/documents/${encodeURIComponent(d.id)}`, { method: "DELETE" }); closeDocument(); } catch (e) { banner(e.message, true); }
         load();
       });
       return el("li", {}, el("div", {}, el("strong", { textContent: d.name }), el("p", { className: "muted", textContent: d.pages === 1 ? "1 page" : `${d.pages} pages` })), remove);
