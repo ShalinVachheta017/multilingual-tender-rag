@@ -14,6 +14,7 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
+from .across import across
 from .cache import AnswerCache, LatencyStats
 from .citations import Source, build_sources, cite, render_sources, resolve
 from .config import CFG
@@ -22,6 +23,7 @@ from .guard import asks_for_outcome, without_links
 from .llm import UNAVAILABLE, ask_json, client, llm_options
 from .retrieval import Hit, _reranker, _resolve_collections, language_of, retrieve_candidates
 from .search import detect_tender_id, detect_tender_ids, index_version
+from .tenders import tenders
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +36,7 @@ class Answer:
     text: str
     hits: List[Hit]
     refused: bool
-    reason: str = ""                                          # why it refused: "no_hits", "outcome", "low_rerank_score" or "model"
+    reason: str = ""                                          # why it refused: "no_hits", "outcome", "low_rerank_score" or "model"; "table": answered from the tender list
     timings: Dict[str, float] = field(default_factory=dict)   # seconds per stage
     cached: bool = False                                      # True when it came from the answer cache
     citations: List[Dict[str, Any]] = field(default_factory=list)   # file, page and the quoted words, see citations.py
@@ -172,6 +174,16 @@ def _from_facts(question: str, hits: List[Hit], timings: Dict[str, float], cfg=C
     return _finish(text, question, sources, hits, timings)
 
 
+def _across_tenders(question: str, names: Sequence[str], cfg, started: float) -> Optional[Answer]:
+    """Filters and counts over the whole library ("Which tenders in Leipzig close in April?"), by code. None for any other question."""
+    if not cfg.use_facts or cfg.qdrant_collection not in names:
+        return None
+    found = across(question, tenders(), language_of(question))
+    if found is None:
+        return None
+    return Answer(found["text"], [], False, "table", {"total": time.perf_counter() - started}, citations=found["citations"], verified=bool(found["citations"]))
+
+
 def answer(question: str, cfg=CFG, limit: Optional[int] = None, model: Optional[str] = None,
            collections: Optional[Sequence[str]] = None, use_cache: bool = False) -> Answer:
     """The whole pipeline: retrieve, decide whether the evidence is good enough, then answer with a citation or refuse.
@@ -180,6 +192,8 @@ def answer(question: str, cfg=CFG, limit: Optional[int] = None, model: Optional[
     """
     started = time.perf_counter()
     names = _resolve_collections(collections, cfg)
+    if result := _across_tenders(question, names, cfg, started):
+        return result
     key = answer_key(question, cfg, limit, model, names) if use_cache and cfg.cache_enabled else None
     if key and (hit := CACHE.get(key)):
         return _from_cache(hit, started)
@@ -209,6 +223,11 @@ def answer_stream(question: str, cfg=CFG, limit: Optional[int] = None, model: Op
     """
     started = time.perf_counter()
     names = _resolve_collections(collections, cfg)
+    if result := _across_tenders(question, names, cfg, started):
+        yield {"type": "sources", "hits": []}
+        yield {"type": "token", "text": result.text}
+        yield {"type": "done", "answer": result}
+        return
     key = answer_key(question, cfg, limit, model, names) if use_cache and cfg.cache_enabled else None
     if key and (hit := CACHE.get(key)):
         result = _from_cache(hit, started)

@@ -27,6 +27,7 @@ LIBRARY = dict([
     ("Which tenders in Leipzig have a submission deadline in May 2023?", "en", []),                # its binding period ends in May
     ("Which tenders in Leipzig have a binding period ending in May 2023?", "en", ["20040001"]),
     ("Which tenders are due before 3 May 2023?", "en", ["20040001", "20040005"]),
+    ("Which tenders in Leipzig close in April?", "en", ["20040001"]),
     ("Which tenders are due by 03.05.2023?", "en", ["20040001", "20040005", "20040002"]),
     ("Welche Ausschreibungen enden nach dem 03.05.2023?", "de", ["20040004"]),
     ("Which tenders are due between 1 May 2023 and 2 June 2023?", "en", ["20040002", "20040004"]),
@@ -59,3 +60,16 @@ def test_the_answer_says_what_is_missing_and_where_a_date_stands():
     assert [(c["tender_id"], c["rel_path"], c["quote"]) for c in found["citations"]] == [("20040001", "20040001/a/form.pdf", "Frist 19.04.2023")]
     assert "federal state" in across("Which tenders are in Bavaria?", LIBRARY)["text"]
     assert across("How many tenders require a site visit?", LIBRARY)["text"].startswith("I cannot count this")
+
+
+def test_the_pipeline_answers_a_filter_without_search_or_model(monkeypatch):
+    pytest.importorskip("qdrant_client")
+    pytest.importorskip("sentence_transformers")
+    from src.core import qa
+    monkeypatch.setattr(qa, "tenders", lambda: LIBRARY)
+    monkeypatch.setattr(qa, "_resolve_collections", lambda c, cfg: list(c or [cfg.qdrant_collection]))
+    monkeypatch.setattr(qa, "retrieve_candidates", lambda *a, **k: pytest.fail("no search needed"))
+    question = "Which tenders in Leipzig have a submission deadline in April 2023?"
+    assert qa.answer(question).reason == "table" and qa.answer(question).verified
+    assert [e["type"] for e in qa.answer_stream(question)] == ["sources", "token", "done"]
+    assert qa._across_tenders(question, [qa.CFG.uploads_collection], qa.CFG, 0.0) is None      # the list knows nothing about uploads

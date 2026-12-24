@@ -66,7 +66,7 @@ TRADES = [(re.compile(rf"\b(?:{asked})\b", re.I), re.compile(written, re.I)) for
 _STOP = set("""
     which what list show find me how many are there is do does have has having with a an the of in at on to by for from and all any that whose their its it please
     tender tenders call calls bids bid offers offer about work works contract contracts
-    submission deadline deadlines date dates due end ends ending fall falls binding period bid validity opening published publish earliest first soonest latest last
+    submission deadline deadlines date dates due close closes closing end ends ending fall falls binding period bid validity opening published publish earliest first soonest latest last
     before after until till since between located there was were been must be submitted near day
     welche welcher welches welchen wie viele wieviele zeig zeige mir liste nenne finde gibt es sind ist die der das den dem des ein eine einen einem einer mit für zu zum zur bei von vom
     im am an auf aus und alle haben hat deren dessen bitte ausschreibung ausschreibungen angebote angebot auftrag aufträge arbeiten leistungen über betreffen
