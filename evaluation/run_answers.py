@@ -90,6 +90,23 @@ def answer_matches(expected: str | list[str], got: str, share: float = 0.6) -> b
     return any(_matches_one(e, got, share) for e in ([expected] if isinstance(expected, str) else expected))
 
 
+LATER = re.compile(r"später|zuletzt|länger|\blater\b|\blast\b|\blonger\b", re.I)
+
+
+def names_the_later_one(expected: str, got: str) -> bool:
+    """For "which one ends later?": listing both dates is no answer, the right tender must be named as the later one.
+
+    The expected answer starts with that tender's id."""
+    winner, ids = re.search(r"\d{8}", expected)[0], list(re.finditer(r"(?<!\d)\d{8}(?!\d)", got))
+    if {m[0] for m in ids} == {winner}:
+        return True
+    word = LATER.search(got)
+    if not word or not ids:
+        return False
+    before = [m[0] for m in ids if m.start() < word.start()]
+    return (before[-1] if before else ids[0][0]) == winner
+
+
 def citation_correct(text: str, files: list[str], pages: list[int]) -> bool:
     for name, spans in CITATION.findall(text):
         for start, end in PAGES.findall(spans):
@@ -103,6 +120,13 @@ def invented_citation(text: str, hits) -> bool:
     """True when the answer cites a file that was not in the prompt (a small model copies or makes up names)."""
     known = {PureWindowsPath((h.payload or {}).get("rel_path") or h.source or "").name for h in hits}
     return any(Path(name.strip()).name not in known for name, _ in CITATION.findall(text))
+
+
+def is_right(q: dict, expected: list[str], got: str) -> bool:
+    if len(set(q["required_tender_ids"])) > 1 and re.search(r"später|later", q["question"], re.I):
+        winner_date = re.search(r"\d{2}\.\d{2}\.\d{4}", q["expected_answer"])
+        return names_the_later_one(q["expected_answer"], got) and (not winner_date or winner_date[0] in normalise(got))
+    return answer_matches(expected, got)
 
 
 def pair_answers(questions: list[dict]) -> dict[str, list[str]]:
@@ -165,7 +189,7 @@ def main() -> None:
             "evidence_in_prompt": any(evidence_match(h, files, pages) for h in prompt_hits) if files else None,
             "refused": res.refused, "refusal_reason": res.reason,
             "language_ok": language_of(re.sub(r"\[[^\]]*\]", " ", res.text)) == q.get("language"),   # rough on very short answers
-            "answer_match": (not res.refused) and answer_matches(expected[q["id"]], res.text) if q["answerable"] else None,
+            "answer_match": (not res.refused) and is_right(q, expected[q["id"]], res.text) if q["answerable"] else None,
             "citation_correct": citation_correct(res.text, files, pages) if files and not res.refused else None,
             "verified": res.verified if not res.refused else None,
             "citations": [{k: c[k] for k in ("label", "quote", "quoted_by_model")} for c in res.citations],

@@ -70,6 +70,16 @@ def test_answer_scoring_accepts_right_answers_and_rejects_wrong_ones():
     assert not answer_matches(pair, "300.000,00 € für Personenschäden")
 
 
+def test_a_comparison_must_name_the_later_tender():
+    from run_answers import is_right
+    q = {"question": "Which binding period ends later?", "required_tender_ids": ["20040001", "20040002"],
+         "expected_answer": "20040002 (binding period until 15.06.2023); the other ends on 24.05.2023."}
+    assert not is_right(q, [], "20040001 ends on 24.05.2023 and 20040002 ends on 15.06.2023.")
+    assert is_right(q, [], "20040002 ends later, on 15.06.2023 [a.pdf:p1].") and is_right(q, [], "20040002 (15.06.2023)")
+    assert is_right(q, [], "20040001 ends on 24.05.2023, while 20040002 ends later on 15.06.2023.")
+    assert not is_right(q, [], "20040001 ends later than 20040002, which ends on 15.06.2023.")
+
+
 def test_a_citation_of_an_unknown_file_is_noticed_and_the_prompt_suggests_none():
     from run_answers import invented_citation
     hits = [hit("Text", page=1)]
@@ -134,3 +144,19 @@ def test_a_database_outage_is_an_error_not_a_refusal(monkeypatch):
     monkeypatch.setattr(search, "_client", lambda: Down())
     with pytest.raises(ConnectionError):
         qa.answer("Bis wann gilt die Bindefrist?")
+
+
+def test_a_pure_deadline_question_is_answered_from_the_stored_facts():
+    from src.core.facts import direct_answer
+    ids = ["20040001", "20040002"]
+    facts = [{"tender_id": i, "field": "binding", "value": v} for i, v in zip(ids, ["30.05.2023", "02.06.2023"])]
+    later = direct_answer("Which binding period ends later: 20040001 or 20040002?", ids, facts, "en")
+    assert later.startswith("20040002") and "02.06.2023 [2] (later date)" in later and "30.05.2023 [1] (earlier date)" in later
+    assert direct_answer("Which binding period ends earlier: 20040001 or 20040002?", ids, facts, "en").startswith("20040001")
+    assert direct_answer("Welche Bindefrist endet später: 20040001 oder 20040002?", ids, facts[:1], "de") == ""       # one date missing
+    # a title may hold any word; the question itself may not ask for anything but the date
+    assert direct_answer("Bis wann ist der Bieter bei „Dach- und Fachwerk“ (20040001) gebunden?", ids[:1], facts, "de") == "Die Bindefrist endet am 30.05.2023 [1]."
+    for more in ("Which documents are needed by the submission deadline of 20040001?", "Wann ist die Besichtigung vor Ablauf der Bindefrist von 20040001?"):
+        assert direct_answer(more, ids[:1], facts, "de") == ""
+    two = [facts[0], {**facts[0], "value": "31.05.2023"}]
+    assert "different dates" in direct_answer("When does the binding period of 20040001 end?", ids[:1], two, "en")

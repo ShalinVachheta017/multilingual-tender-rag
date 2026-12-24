@@ -171,6 +171,6 @@ def _fact_hits(question: str, tender_ids: List[str], collection: str) -> List[Hi
     for f in facts.facts_for(question, tender_ids, collection):
         label = facts.FIELDS[f["field"]]["label"]
         hits.append(Hit(text=f"{label} {f['value']}\n{f['quote']}", score=1.0, page=f["page_start"], source=f["rel_path"],
-                        payload={"fact": f["field"], "dtad_id": f["tender_id"], "rel_path": f["rel_path"], "collection": collection,
+                        payload={"fact": f["field"], "value": f["value"], "dtad_id": f["tender_id"], "rel_path": f["rel_path"], "collection": collection,
                                  "page_start": f["page_start"], "page_end": f["page_end"], "text": f["quote"]}))
     return hits
