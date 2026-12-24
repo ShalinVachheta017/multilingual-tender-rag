@@ -223,7 +223,8 @@ function showAnswer(box, data, sources, turn, question) {
   box.dataset.state = data.refused ? "refused" : "done";
   if (data.refused) {
     box.replaceChildren(el("p", { className: "answer-text", textContent: "Not found in the documents." }),
-      el("p", { className: "muted", textContent: "PageProof only answers when it finds the passage. Try other words, ask in German, or look at the passages it read." }), otherPlaces(sources) || "");
+      el("p", { className: "muted", textContent: data.reason === "outcome" ? "Tender documents are written before the contract is awarded, so they do not say how the tender ended."
+        : "PageProof only answers when it finds the passage. Try other words, ask in German, or look at the passages it read." }), otherPlaces(sources) || "");
     return;
   }
   const copy = button("Copy answer", async () => {

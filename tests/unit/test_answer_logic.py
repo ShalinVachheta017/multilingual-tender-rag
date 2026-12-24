@@ -181,3 +181,13 @@ def test_an_english_question_is_reranked_in_german(monkeypatch):
     retrieval.retrieve_candidates("How deep is the joint in the asphalt layer?", CFG)
     retrieval.retrieve_candidates("Wie tief ist die Fuge in der Schicht?", CFG)
     assert asked == ["Wie tief ist die Fuge im Asphalt?", "Wie tief ist die Fuge in der Schicht?"]
+
+
+def test_an_outcome_question_is_refused_for_the_library_but_not_for_uploads():
+    from src.core import retrieval
+    from src.core.config import CFG
+    q = "Which company was awarded the contract?"
+    library = retrieval.Hit("Seite", 1.0, {"collection": CFG.qdrant_collection}, rerank_score=0.9)
+    upload = retrieval.Hit("Zuschlag: Bau GmbH", 1.0, {"collection": CFG.uploads_collection}, rerank_score=0.9)
+    assert qa._refusal_reason(q, [library], CFG) == "outcome"
+    assert qa._refusal_reason(q, [library, upload], CFG) == ""

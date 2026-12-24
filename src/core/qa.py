@@ -18,7 +18,7 @@ from .cache import AnswerCache, LatencyStats
 from .citations import Source, build_sources, cite, render_sources, resolve
 from .config import CFG
 from .facts import direct_answer, facts_path, table_values
-from .guard import without_links
+from .guard import asks_for_outcome, without_links
 from .llm import UNAVAILABLE, ask_json, llm_options
 from .retrieval import Hit, _reranker, _resolve_collections, language_of, retrieve_candidates
 from .search import detect_tender_id, detect_tender_ids, index_version
@@ -34,7 +34,7 @@ class Answer:
     text: str
     hits: List[Hit]
     refused: bool
-    reason: str = ""                                          # why it refused: "no_hits", "low_rerank_score" or "model"
+    reason: str = ""                                          # why it refused: "no_hits", "outcome", "low_rerank_score" or "model"
     timings: Dict[str, float] = field(default_factory=dict)   # seconds per stage
     cached: bool = False                                      # True when it came from the answer cache
     citations: List[Dict[str, Any]] = field(default_factory=list)   # file, page and the quoted words, see citations.py
@@ -111,6 +111,9 @@ def _refusal_reason(question: str, hits: List[Hit], cfg) -> str:
     """"" when the evidence is good enough to answer, else why the system refuses without asking the model."""
     if not hits:
         return "no_hits"
+    # Uploads may hold an award notice, so this only counts when every passage comes from the library of calls for bids.
+    if asks_for_outcome(question) and all(h.payload.get("collection") == cfg.qdrant_collection for h in hits):
+        return "outcome"
     top = hits[0].rerank_score
     # A question naming a tender gets that tender's facts card, which the reranker cannot see (it scores page text),
     # so the cut-off only applies to open questions; the model itself must still refuse when the answer is missing.
