@@ -70,6 +70,14 @@ def test_answer_scoring_accepts_right_answers_and_rejects_wrong_ones():
     assert not answer_matches(pair, "300.000,00 € für Personenschäden")
 
 
+def test_other_wordings_count_only_when_every_part_is_there():
+    from run_answers import is_right
+    q = {"question": "Which region and procedure?", "required_tender_ids": ["1"], "expected_answer": "", "also_accept": ["Leipzig, public"]}
+    expected = ["04277 Leipzig (Connewitz); Öffentliche Ausschreibung"]
+    assert is_right(q, expected, "It is in Leipzig and uses a public procedure.")
+    assert not is_right(q, expected, "It is in Leipzig.") and not is_right(q, expected, "It is in Dresden, a public procedure.")
+
+
 def test_a_comparison_must_name_the_later_tender():
     from run_answers import is_right
     q = {"question": "Which binding period ends later?", "required_tender_ids": ["20040001", "20040002"],

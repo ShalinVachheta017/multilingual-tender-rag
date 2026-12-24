@@ -62,14 +62,14 @@ Default setting: hybrid search, reranker, German translation of English question
 | Questions (answerable / trick) | 28 / 4 |
 | Right tender in the top 5 | 100% |
 | Right page in the top 5 | 80% |
-| Answer correct | 64% |
+| Answer correct | 75% |
 | Right page cited in the answer | 58% |
 | Trick questions refused | 100% |
 | Answerable questions refused by mistake | 4% |
 | Time to answer, median / slowest 5% | 4.519 s / 6.549 s |
 <!-- results:end -->
 
-The right tender is always found on the dev questions and the right page usually is; the weak spot is the 4B local model, which often answers wrong with the right page in front of it. The 8 deadline questions among the 28 are answered by code from the stored dates, all 8 correctly; the model gets 10 of the other 20 right. That part was built on these dev questions, so only the sealed test split will show how well it holds. The app's note "Quote found in the source" means the quoted words are really there, not that the answer is right: 9 of the 10 wrong answers carry a real quote. The automatic answer check is strict: it also fails a correct title translated into English. With 20 to 30 questions per split, one question moves a score by 3 to 5 points: read the numbers as signals, not as proof.
+The right tender is always found on the dev questions and the right page usually is; the weak spot is the 4B local model, which often answers wrong with the right page in front of it. The 8 deadline questions among the 28 are answered by code from the stored dates, all 8 correctly; the model gets 13 of the other 20 right, as many as before that change. That part was built on these dev questions, so only the sealed test split will show how well it holds. The app's note "Quote found in the source" means the quoted words are really there, not that the answer is right: 6 of the 7 wrong answers carry a real quote. The automatic answer check compares words, numbers and dates. For two dev question pairs, other correct wordings (a translated title, a place without its postcode) were added after reading the answers; this raised the score from 18 to 21 of 28 without any change to the system. The sealed test questions have no such additions. With 20 to 30 questions per split, one question moves a score by 3 to 5 points: read the numbers as signals, not as proof.
 
 See **[docs/RESULTS.md](docs/RESULTS.md)** for retrieval (tender and page recall@k, MRR, by language and by question type), answers (answer match, citation correctness, false refusals, refusals on unanswerable questions), the first failing stage of every miss, and latency per stage (p50/p95).
 

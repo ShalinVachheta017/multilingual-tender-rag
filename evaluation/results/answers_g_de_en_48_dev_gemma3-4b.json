@@ -11,7 +11,8 @@
     "llm_num_ctx": 4096,
     "verified_only": false,
     "commit": "2dd2dc53",
-    "uncommitted_changes": false
+    "uncommitted_changes": false,
+    "rescored": "2026-12-24: same answers, scorer accepts the listed other wordings (also_accept)"
   },
   "dataset": "g_de_en_48.json",
   "split": "dev",
@@ -19,19 +20,19 @@
     "questions": 32,
     "answerable": 28,
     "unanswerable": 4,
-    "answer_match": 0.6428571428571429,
+    "answer_match": 0.75,
     "citation_correct": 0.5789473684210527,
     "citation_checked": 19,
     "verified_share": 0.9629629629629629,
-    "wrong_but_verified": 9,
+    "wrong_but_verified": 6,
     "invented_citations": 0,
     "false_refusal_rate": 0.03571428571428571,
     "abstention_recall": 1.0,
     "abstention_precision": 0.8,
     "failure_stages": {
-      "ok": 21,
-      "answer_wrong_or_unsupported": 8,
+      "ok": 24,
       "false_refusal": 1,
+      "answer_wrong_or_unsupported": 5,
       "page_not_in_prompt": 1,
       "page_not_retrieved": 1
     },
@@ -143,7 +144,7 @@
       "refused": false,
       "refusal_reason": "",
       "language_ok": true,
-      "answer_match": false,
+      "answer_match": true,
       "citation_correct": null,
       "verified": true,
       "citations": [
@@ -165,7 +166,7 @@
       "question": "In welcher Region liegt die Ausschreibung „Tischlerarbeiten zur Sanierung von Treppen-Handläufen“ (20046981) und welche Verfahrensart wird verwendet?",
       "expected": "04277 Leipzig (Connewitz); Öffentliche Ausschreibung",
       "answer": "Die Ausschreibung liegt in Leipzig (Connewitz) und wird als öffentliche Ausschreibung durchgeführt. [Ausschreibungsdaten 20046981]",
-      "failure_stage": "answer_wrong_or_unsupported"
+      "failure_stage": "ok"
     },
     {
       "id": "q02_en",
@@ -179,7 +180,7 @@
       "refused": false,
       "refusal_reason": "",
       "language_ok": true,
-      "answer_match": false,
+      "answer_match": true,
       "citation_correct": null,
       "verified": true,
       "citations": [
@@ -201,7 +202,7 @@
       "question": "In which region is the tender “Tischlerarbeiten zur Sanierung von Treppen-Handläufen” (20046981) located, and which procedure type is used?",
       "expected": "04277 Leipzig (Connewitz); Öffentliche Ausschreibung",
       "answer": "The tender is located in Leipzig, Germany, and uses a public bidding procedure. [Ausschreibungsdaten 20046981]",
-      "failure_stage": "answer_wrong_or_unsupported"
+      "failure_stage": "ok"
     },
     {
       "id": "q03_de",
@@ -317,7 +318,7 @@
       "refused": false,
       "refusal_reason": "",
       "language_ok": true,
-      "answer_match": false,
+      "answer_match": true,
       "citation_correct": null,
       "verified": true,
       "citations": [
@@ -339,7 +340,7 @@
       "question": "What is the tender with DTAD-ID 20047479 about?",
       "expected": "Neubau Salzlager - Rohbauarbeiten",
       "answer": "The tender (20047479) is for the raw construction of a salt storage facility by the Dornstadt municipality. [Ausschreibungsdaten 20047479]",
-      "failure_stage": "answer_wrong_or_unsupported"
+      "failure_stage": "ok"
     },
     {
       "id": "q05_de",

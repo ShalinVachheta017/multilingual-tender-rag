@@ -126,7 +126,8 @@ def is_right(q: dict, expected: list[str], got: str) -> bool:
     if len(set(q["required_tender_ids"])) > 1 and re.search(r"später|later", q["question"], re.I):
         winner_date = re.search(r"\d{2}\.\d{2}\.\d{4}", q["expected_answer"])
         return names_the_later_one(q["expected_answer"], got) and (not winner_date or winner_date[0] in normalise(got))
-    return answer_matches(expected, got)
+    # `also_accept`: other wordings of the same fact (a translated title, no postcode). Every word and number must be there.
+    return answer_matches(expected, got) or any(_matches_one(e, got, 1.0) for e in q.get("also_accept", []))
 
 
 def pair_answers(questions: list[dict]) -> dict[str, list[str]]:

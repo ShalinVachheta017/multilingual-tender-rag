@@ -6,18 +6,18 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 
 ## Current checkpoint
 
-- Branch: `feature/checked-citations`
-- HEAD: `2dd2dc53`
+- Branch: `main`
+- HEAD: `a076f549`
 - Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **99**
+- Unique commits: **104**
 - Active commit dates: **23**
 - Latest commit date in the graph: `2026-12-24`
 - Product checkpoint: **Gate 0, restore a safe reproducible baseline**. See `NEXT_STEPS.md`.
 
 ### Refs included
 
-- `feature/checked-citations -> 2dd2dc53`
-- `main -> 97353f77`
+- `feature/checked-citations -> 86954e09`
+- `main -> a076f549`
 - `origin -> e3b78456`
 - `origin/main -> e3b78456`
 - `archive/cleanup-qdrant-only -> 68994bb3`
@@ -30,9 +30,13 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 - ` M WORK_LOG.md`
 - ` M docs/RESULTS.md`
 - ` M docs/results_numbers.json`
+- ` M evaluation/datasets/g_de_en_48.json`
 - ` M evaluation/results/answers_g_de_en_48_dev_gemma3-4b.json`
 - ` M evaluation/results/answers_g_de_en_48_dev_qwen2.5-1.5b.json`
+- ` M evaluation/run_answers.py`
 - ` M scripts/project_tracking/build_progress_dashboard.py`
+- ` M src/core/config.py`
+- ` M tests/unit/test_answer_logic.py`
 
 ## Era overview
 
@@ -42,7 +46,7 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 64 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 69 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -1314,11 +1318,11 @@ Every unique commit appears once below. File operations come directly from Git n
 
 ### 2026-12-24
 
-**Current: PageProof 2.0.** 32 dev questions checked by hand; scorer, answer language and the 'database down looks like not found' bug fixed; gemma3:4b made the default. Clean-up of old code and documents. On the branch feature/checked-citations: file and page in a citation are written by code, a click opens the PDF with the passage marked, deadlines are read at indexing and answered by code, comparisons search each tender separately, qa.py split into retrieval, llm, citations and facts, a second model call checks the quote, planted links are removed. Dev result with the same scorer: 18 of 28 right (12 before), 4 of 4 trick questions refused, 1 wrongly refused, 4.5 s per answer (3.2 s before). All 6 extra right answers are deadline questions; the model itself still gets 10 of 20.
+**Current: PageProof 2.0.** 32 dev questions checked by hand; scorer, answer language and the 'database down looks like not found' bug fixed; gemma3:4b made the default. Clean-up of old code and documents. On the branch feature/checked-citations: file and page in a citation are written by code, a click opens the PDF with the passage marked, deadlines are read at indexing and answered by code, comparisons search each tender separately, qa.py split into retrieval, llm, citations and facts, a second model call checks the quote, planted links are removed. Dev result: 18 of 28 right (12 before); after the scorer accepted other correct wordings for two question pairs, 21 of 28 (15 before), 4 of 4 trick questions refused, 1 wrongly refused, 4.5 s per answer (3.2 s before). All 6 extra right answers are deadline questions; the model itself still gets 13 of 20. Cleaning empty lines and dots out of the passages was tried and dropped: no gain, weaker refusals.
 
-- Commits: **10**
-- File events: added 13, modified 75, deleted 3, renamed 2
-- Areas touched: `docker-compose.yml`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `scripts`, `src`, `tests`, `ui`
+- Commits: **15**
+- File events: added 13, modified 87, deleted 3, renamed 2
+- Areas touched: `docker-compose.yml`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `4274716b` Verified dev questions (32), measured results, gemma3:4b as default model, citation parser reads several pages, file name only in citations
 
@@ -1382,7 +1386,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `97353f77` Results of 24 Dec: right page in top 5 80%, right page cited 45%, no invented citations
 
 - Full hash: `97353f77941e3b129874c2ea9a25f47208214f81`
-- Refs: `main`
 - Modified (7):
   - `NEXT_STEPS.md`
   - `README.md`
@@ -1456,7 +1459,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `2dd2dc53` Answers in a fixed JSON form, a second call checks that the quote answers the question; planted links never reach the reader; deadline questions wired to the stored facts
 
 - Full hash: `2dd2dc53eceb1dbb57de2ed2c33bfb349b1fc88e`
-- Refs: `HEAD -> feature/checked-citations`
 - Added (3):
   - `evaluation/run_injection.py`
   - `src/core/guard.py`
@@ -1471,6 +1473,45 @@ Every unique commit appears once below. File operations come directly from Git n
   - `tests/unit/test_answer_logic.py`
   - `tests/unit/test_citations.py`
   - `tests/unit/test_serving.py`
+  - `ui/web/app.js`
+
+#### `45fe92bd` Results of the new version on the 32 dev questions, README, plan and work log
+
+- Full hash: `45fe92bd0ec68e28ee009938b0baaf3ec0554f9c`
+- Modified (8):
+  - `NEXT_STEPS.md`
+  - `README.md`
+  - `WORK_LOG.md`
+  - `docs/RESULTS.md`
+  - `docs/results_numbers.json`
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-4b.json`
+  - `evaluation/results/answers_g_de_en_48_dev_qwen2.5-1.5b.json`
+  - `scripts/project_tracking/build_progress_dashboard.py`
+
+#### `64781fe5` README: do not recommend qwen2.5:1.5b any more
+
+- Full hash: `64781fe5e0d5dad0e4e1f713823189637978ebb1`
+- Modified (1):
+  - `README.md`
+
+#### `86954e09` Model notes in the settings match the new results
+
+- Full hash: `86954e09bbad83d33aab504beccff80ed63c162f`
+- Refs: `feature/checked-citations`
+- Modified (1):
+  - `src/core/config.py`
+
+#### `d30082cd` Merge feature/checked-citations: checked citations, highlighting in the PDF, deadlines answered by code
+
+- Full hash: `d30082cd83e7a1ca07c6e8fa0e706a4560249380`
+- Merge commit; Git reports no direct file list for this merge in the default history view.
+
+#### `a076f549` A citation opens the right tender's file when two tenders use the same file name; merge ticked in the plan
+
+- Full hash: `a076f5496f0a69dc04d3bb20da153a0ca110eaa2`
+- Refs: `HEAD -> main`
+- Modified (2):
+  - `NEXT_STEPS.md`
   - `ui/web/app.js`
 
 ## Rebuild

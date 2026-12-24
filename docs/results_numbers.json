@@ -352,25 +352,26 @@
         "llm_num_ctx": 4096,
         "verified_only": false,
         "commit": "2dd2dc53",
-        "uncommitted_changes": false
+        "uncommitted_changes": false,
+        "rescored": "2026-12-24: same answers, scorer accepts the listed other wordings (also_accept)"
       },
       "summary": {
         "questions": 32,
         "answerable": 28,
         "unanswerable": 4,
-        "answer_match": 0.6428571428571429,
+        "answer_match": 0.75,
         "citation_correct": 0.5789473684210527,
         "citation_checked": 19,
         "verified_share": 0.9629629629629629,
-        "wrong_but_verified": 9,
+        "wrong_but_verified": 6,
         "invented_citations": 0,
         "false_refusal_rate": 0.03571428571428571,
         "abstention_recall": 1.0,
         "abstention_precision": 0.8,
         "failure_stages": {
-          "ok": 21,
-          "answer_wrong_or_unsupported": 8,
+          "ok": 24,
           "false_refusal": 1,
+          "answer_wrong_or_unsupported": 5,
           "page_not_in_prompt": 1,
           "page_not_retrieved": 1
         },
@@ -411,7 +412,8 @@
         "llm_num_ctx": 4096,
         "verified_only": false,
         "commit": "2dd2dc53",
-        "uncommitted_changes": true
+        "uncommitted_changes": true,
+        "rescored": "2026-12-24: same answers, scorer accepts the listed other wordings (also_accept)"
       },
       "summary": {
         "questions": 32,

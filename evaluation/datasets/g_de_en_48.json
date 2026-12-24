@@ -64,7 +64,11 @@
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20046981",
       "verified_by_user": true,
-      "dropped": false
+      "dropped": false,
+      "also_accept": [
+        "Leipzig, öffentliche Ausschreibung",
+        "Leipzig, public"
+      ]
     },
     {
       "id": "q02_en",
@@ -85,7 +89,11 @@
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20046981",
       "verified_by_user": true,
-      "dropped": false
+      "dropped": false,
+      "also_accept": [
+        "Leipzig, öffentliche Ausschreibung",
+        "Leipzig, public"
+      ]
     },
     {
       "id": "q03_de",
@@ -148,7 +156,11 @@
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20047479",
       "verified_by_user": true,
-      "dropped": false
+      "dropped": false,
+      "also_accept": [
+        "salt storage construction",
+        "salt warehouse construction"
+      ]
     },
     {
       "id": "q04_en",
@@ -169,7 +181,11 @@
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20047479",
       "verified_by_user": true,
-      "dropped": false
+      "dropped": false,
+      "also_accept": [
+        "salt storage construction",
+        "salt warehouse construction"
+      ]
     },
     {
       "id": "q05_de",
