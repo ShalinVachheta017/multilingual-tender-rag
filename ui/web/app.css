@@ -62,12 +62,13 @@ textarea { width: 100%; resize: none; line-height: 1.45; }
 @media (max-width: 67.99rem) { .viewer { position: fixed; inset: 0; z-index: 30; } }
 .viewer-head, .viewer-foot { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .viewer-foot { justify-content: center; border: 0; border-top: 1px solid var(--line); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-#page-count { min-width: 8.5em; text-align: center; }
+#page-count { min-width: 7em; text-align: center; }
 .viewer-name { flex: 1; min-width: 0; display: grid; font-size: 0.92rem; }
 .viewer-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .viewer-name span { color: var(--muted); font-size: 0.85rem; }
 .viewer-body { overflow: auto; padding: 16px; }
 .viewer-body img { display: block; width: 100%; height: auto; background: #fff; box-shadow: var(--shadow); }
+.viewer-body.zoomed img { width: 200%; }
 .viewer-body p { padding: 24px; text-align: center; color: var(--ink-2); }
 
 /* tender list */
@@ -92,6 +93,7 @@ li + li > .tender { border-top: 1px solid var(--line); }
 .tender-date { font-variant-numeric: tabular-nums; }
 .tender-date[data-none] { color: var(--muted); font-size: 0.9rem; }
 .tender-date b { display: none; }
+[role=status].muted:empty { display: none; }
 .empty { padding: 32px 20px; text-align: center; color: var(--ink-2); }
 
 /* one tender */

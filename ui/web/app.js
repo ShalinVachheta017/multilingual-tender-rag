@@ -154,7 +154,7 @@ function proof(data) {
   const quoted = data.citations.filter((c) => c.quote);
   if (!data.verified) box.append(el("p", { className: "proof-none", textContent: "No exact proof found. Please read the source before you rely on this." }));
   for (const c of quoted.slice(0, 3)) {
-    box.append(el("q", { lang: "de" }, el("mark", { textContent: c.quote })),
+    box.append(el("q", { lang: "de" }, el(data.verified ? "mark" : "span", { textContent: c.quote.replace(/[.\s]{4,}/g, " … ") })),
       el("p", { className: "muted", textContent: c.rel_path ? `${data.verified ? "Word for word in" : "Closest passage in"} ${c.rel_path.split("/").pop()}${c.page_start ? `, page ${c.page_start}` : ""}` : "From the tender notice" }));
   }
   return box;
@@ -235,6 +235,7 @@ function showAnswer(box, data, sources, turn, question) {
     otherPlaces(sources) || "");
   const first = citations.find((c) => c.rel_path && c.quote);
   if (first && wide.matches && turn.isConnected) openDocument(first, first.page_start || 1, first.quote, first.page_end);     // the proof appears beside the answer
+  requestAnimationFrame(() => turn.scrollIntoView({ block: "start" }));       // opening the document narrows the text and moves it
 }
 
 function askArea(key, context, placeholder, ideas) {
@@ -272,7 +273,7 @@ async function tendersView(view) {
     const found = tenders.filter((t) => (!finder.kind || t.kind === finder.kind) && words.every((w) => plain(`${t.title} ${t.issuer} ${t.place} ${t.id}`).includes(w)));
     if (finder.sort === "title") found.sort((a, b) => a.title.localeCompare(b.title, "de"));
     else found.sort((a, b) => (day(a.dates[finder.sort]?.value) || "9").localeCompare(day(b.dates[finder.sort]?.value) || "9"));
-    status.textContent = found.length === tenders.length ? `${found.length} tenders` : `${found.length} of ${tenders.length} tenders`;
+    status.textContent = found.length === tenders.length ? "" : `${found.length} of ${tenders.length} tenders`;
     rows.replaceChildren(...found.map((t) => el("li", {}, el("a", { className: "tender", href: `#/tender/${t.id}` },
       el("span", {}, el("span", { className: "tender-title", lang: "de", textContent: t.title }), el("span", { className: "tender-sub", lang: "de", textContent: [t.issuer, t.place].filter(Boolean).join(", ") })),
       dateCell(t, "submission", "Submit by"), dateCell(t, "binding", "Bid valid until")))));
@@ -305,7 +306,7 @@ async function tenderView(view, id) {
     el("p", { className: "about", lang: "de", textContent: [t.issuer, t.place, t.procedure, `Nr. ${t.id}`].filter(Boolean).join(" · ") }),
     el("dl", { className: "facts" }, fact("submission", "Submit by"), fact("opening", "Bids opened"), fact("binding", "Bid valid until")), files,
     el("h2", { textContent: "Ask about this tender" }),
-    ...askArea(t.id, { scope: "library", tender: t.id }, "For example: Which documents must be submitted with the bid?",
+    ...askArea(t.id, { scope: "library", tender: t.id }, "Ask about this tender",
       ["Which documents must be submitted with the bid?", "What work has to be done?", "When does the work start and end?", "Is there a penalty for delay?"]));
 }
 
@@ -357,7 +358,7 @@ function upload(file, jobs, onReady) {
     try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
     if (xhr.status !== 202) { fail(xhr.status === 401 ? "an access key is needed." : body.detail || `error ${xhr.status}`); return; }
     for (;;) {
-      await new Promise((r) => setTimeout(r, 800));
+      await new Promise((r) => setTimeout(r, 1200));
       let job;
       try { job = await api(`/documents/jobs/${body.id}`); } catch (e) { fail(e.message); return; }
       bar.value = Math.max(0.2, job.progress); stage.textContent = job.stage;
@@ -402,6 +403,10 @@ $("key-form").addEventListener("submit", (e) => {
 $("viewer-close").addEventListener("click", closeDocument);
 $("viewer-open").addEventListener("click", () => openFile(shown.doc, shown.page));
 $("page-prev").addEventListener("click", () => openDocument(shown.doc, shown.page - 1));
+$("page-zoom").addEventListener("click", () => {
+  const on = $("viewer-body").classList.toggle("zoomed");
+  $("page-zoom").textContent = on ? "Zoom out" : "Zoom in";
+});
 $("page-next").addEventListener("click", () => openDocument(shown.doc, shown.page + 1));
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewer").hidden && !$("settings").open) closeDocument(); });
 addEventListener("hashchange", route);
