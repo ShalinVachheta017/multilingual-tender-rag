@@ -12,6 +12,7 @@ import calendar
 import re
 import unicodedata
 from collections import Counter
+from dataclasses import dataclass, field as dataclass_field
 from datetime import date
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -171,6 +172,77 @@ def across(question: str, library: Dict[str, Tender], lang: str = "en", today: O
     return found
 
 
+@dataclass
+class _Subject:
+    """What the question asks for besides the dates."""
+    kinds: List[str]
+    trades: List[Tuple[str, re.Pattern]]     # (words in the question, pattern in the table)
+    by_word: set                             # only these also match the issuer: "Bundesvereinigung" is no "reinigung"
+    towns: List[str]
+    no_town: List[str]                       # written like a place, but no tender is there
+
+    def in_title(self, tender: Tender) -> bool:
+        return all(p.search(_fold(tender["title"])) for _, p in self.trades)
+
+    def fits(self, tender: Tender) -> bool:
+        wanted = {_fold(_TOWNS.get(w.lower(), w)) for w in self.towns}
+        return ((not self.kinds or tender["kind"] == self.kinds[0]) and (not wanted or bool(wanted & _towns(tender)))
+                and all(p.search(_fold(f"{tender['title']} | {tender['trades']}{' | ' + tender['issuer'] if w in self.by_word else ''}"))
+                        for w, p in self.trades))
+
+
+@dataclass
+class _Dates:
+    """The dates the question asks for, and the ones that were found."""
+    field: str
+    start: date
+    end: date
+    order: str                               # "first", "last" or ""
+    found: Dict[str, Tuple[date, str]] = dataclass_field(default_factory=dict)
+    undated: int = 0
+
+    @property
+    def asked(self) -> bool:
+        return bool(self.order) or self.start > date.min or self.end < date.max
+
+    def choose(self, tenders: List[Tender]) -> List[Tender]:
+        """The tenders with a date in the period, in order; for "first" and "last" only those on that day."""
+        for t in tenders:
+            stored = _dated(t, self.field)
+            self.undated += not stored
+            if hits := [d for d in stored if self.start <= d[0] <= self.end]:
+                self.found[t["id"]] = min(hits) if self.order != "last" else max(hits)
+        chosen = sorted((t for t in tenders if t["id"] in self.found), key=lambda t: self.found[t["id"]][0], reverse=self.order == "last")
+        if self.order and chosen:
+            chosen = [t for t in chosen if self.found[t["id"]][0] == self.found[chosen[0]["id"]][0]]
+        return chosen
+
+
+def _read_subject(rest: str, library: Dict[str, Tender]) -> Optional[_Subject]:
+    """Kinds, trades and towns in the question. None when one word is a condition this code does not know."""
+    kinds = [k for k, asked in KINDS.items() if asked.search(rest)]
+    for k in kinds:
+        rest = KINDS[k].sub(" ", rest)
+    found = _Subject(kinds, [], set(), [], [])
+    for asked, written in TRADES:
+        if m := asked.search(rest):
+            found.trades.append((m[0], written))
+            rest = asked.sub(" ", rest)
+    known = {w for t in library.values() for w in _towns(t)}
+    for word in (w for w in re.findall(r"[^\W_]+", rest) if _fold(w) not in _STOP_FOLDED):
+        w = _fold(_TOWNS.get(word.lower(), word))
+        if w in known:
+            found.towns.append(word)
+        elif re.search(rf"\b(?:in|from|aus)\s+{re.escape(word)}\b", rest) and word[0].isupper():
+            found.no_town.append(word)
+        elif len(_stem(w)) >= 4 and any(_stem(w) in _fold(f"{t['title']} {t['trades']} {t['issuer']}") for t in library.values()):
+            found.trades.append((word, re.compile(re.escape(_stem(w)))))
+            found.by_word.add(word)
+        else:
+            return None
+    return found
+
+
 def _filter(question: str, library: Dict[str, Tender], lang: str, today: Optional[date]) -> Optional[Dict[str, Any]]:
     """The filtered list, or None when it is another question or one word is not understood."""
     if re.search(r'\b\d{8}\b|[„“”"«»]', question) or not (_ASKS.search(question) and _MANY.search(question)) or not library:
@@ -188,55 +260,16 @@ def _filter(question: str, library: Dict[str, Tender], lang: str, today: Optiona
     if _TODAY.search(rest):
         start, rest = max(start, today or date.today()), _TODAY.sub(" ", rest)
     order = "first" if _EARLIEST.search(rest) else "last" if _LATEST.search(rest) else ""
-    by_date = bool(order) or start > date.min or end < date.max
-
-    kinds = [k for k, asked in KINDS.items() if asked.search(rest)]
-    for k in kinds:
-        rest = KINDS[k].sub(" ", rest)
-    trades: List[Tuple[str, re.Pattern]] = []                         # (words in the question, pattern in the table)
-    for asked, written in TRADES:
-        if m := asked.search(rest):
-            trades.append((m[0], written))
-            rest = asked.sub(" ", rest)
-
-    by_word = set()          # only these also match the issuer: "Bundesvereinigung" is no "reinigung"
-    towns, no_town, known = [], [], {w for t in library.values() for w in _towns(t)}
-    left = [w for w in re.findall(r"[^\W_]+", rest) if _fold(w) not in _STOP_FOLDED]
-    for word in left:
-        w = _fold(_TOWNS.get(word.lower(), word))
-        if w in known:
-            towns.append(word)
-        elif re.search(rf"\b(?:in|from|aus)\s+{re.escape(word)}\b", rest) and word[0].isupper():
-            no_town.append(word)
-        elif len(_stem(w)) >= 4 and any(_stem(w) in _fold(f"{t['title']} {t['trades']} {t['issuer']}") for t in library.values()):
-            trades.append((word, re.compile(re.escape(_stem(w)))))
-            by_word.add(word)
-        else:
-            return None                                               # a condition this code does not know, so no list
-    if len(kinds) > 1 or (len(trades) > 1 and re.search(r"\b(?:and|und)\b", question, re.I)):
+    dates, subject = _Dates(field, start, end, order), _read_subject(rest, library)
+    if subject is None or len(subject.kinds) > 1 or (len(subject.trades) > 1 and re.search(r"\b(?:and|und)\b", question, re.I)):
         return None
-    if no_town:
-        what = f"„{' '.join(no_town)}“" if lang == "de" else f"“{' '.join(no_town)}”"
+    if subject.no_town:
+        what = f"„{' '.join(subject.no_town)}“" if lang == "de" else f"“{' '.join(subject.no_town)}”"
         return _reply(f"Keine der {len(library)} Ausschreibungen nennt {what} als Ort. Gesucht wird nach Städten und Gemeinden, nicht nach Bundesländern."
                       if lang == "de" else f"None of the {len(library)} tenders names {what} as its place. You can filter by town, not by federal state.")
-
-    wanted = {_fold(_TOWNS.get(w.lower(), w)) for w in towns}
-    in_title = lambda t: all(p.search(_fold(t["title"])) for _, p in trades)  # noqa: E731
-    chosen = [t for t in library.values() if (not kinds or t["kind"] == kinds[0]) and (not wanted or wanted & _towns(t))
-              and all(p.search(_fold(f"{t['title']} | {t['trades']}{' | ' + t['issuer'] if w in by_word else ''}")) for w, p in trades)]
-    dates, undated = {}, 0
-    if by_date:
-        for t in chosen:
-            stored = _dated(t, field)
-            undated += not stored
-            if hits := [d for d in stored if start <= d[0] <= end]:
-                dates[t["id"]] = min(hits) if order != "last" else max(hits)
-        chosen = sorted((t for t in chosen if t["id"] in dates), key=lambda t: dates[t["id"]][0], reverse=order == "last")
-        if order and chosen:
-            chosen = [t for t in chosen if dates[t["id"]][0] == dates[chosen[0]["id"]][0]]
-    else:
-        chosen.sort(key=lambda t: not in_title(t))
-    return _write(chosen, dates, undated, field, start, end, order, by_date, kinds, towns, trades, by_word, in_title, bool(_COUNT.search(question)), lang)
+    chosen = [t for t in library.values() if subject.fits(t)]
+    chosen = dates.choose(chosen) if dates.asked else sorted(chosen, key=lambda t: not subject.in_title(t))
+    return _write(chosen, dates, subject, bool(_COUNT.search(question)), lang)
 
 
 _STOP_FOLDED = {_fold(w) for w in _STOP}
@@ -246,47 +279,55 @@ def _reply(text: str, citations: Optional[List[Dict[str, Any]]] = None, ids: Opt
     return {"text": text, "citations": citations or [], "ids": ids or []}
 
 
-def _write(chosen, dates, undated, field, start, end, order, by_date, kinds, towns, trades, by_word, in_title, count, lang) -> Dict[str, Any]:
-    """The answer says every condition that was used, so the reader can see how the question was understood."""
-    de = lang == "de"
+def _conditions(dates: _Dates, subject: _Subject, de: bool) -> List[str]:
+    """Every condition that was used, in words."""
     show = lambda d: d.strftime("%d.%m.%Y")  # noqa: E731
     used = []
-    if kinds:
-        used.append({"construction": "Bauauftrag", "services": "Dienstleistung", "supplies": "Lieferauftrag"}[kinds[0]] if de else kinds[0])
-    if towns:
-        used.append(("Ort " if de else "place ") + (" oder " if de else " or ").join(towns))
-    used += [(f"{'Titel, Kategorie oder Vergabestelle' if w in by_word else 'Titel oder Kategorie'} passt zu „{w}“" if de
-              else f"{'title, category or issuer' if w in by_word else 'title or category'} matches “{w}”") for w, _ in trades]
-    if by_date:
-        name = _FIELD[lang][field]
-        if order:
-            used.append({"first": "früheste ", "last": "späteste "}[order] + name if de else {"first": "earliest ", "last": "latest "}[order] + name)
-        if start > date.min and end < date.max:
-            used.append(f"{name} {show(start)} {'bis' if de else 'to'} {show(end)}")
-        elif start > date.min:
-            used.append(f"{name} {'ab' if de else 'from'} {show(start)}")
-        elif end < date.max:
-            used.append(f"{name} {'bis' if de else 'up to'} {show(end)}")
-    n = len(chosen)
+    if subject.kinds:
+        used.append({"construction": "Bauauftrag", "services": "Dienstleistung", "supplies": "Lieferauftrag"}[subject.kinds[0]] if de else subject.kinds[0])
+    if subject.towns:
+        used.append(("Ort " if de else "place ") + (" oder " if de else " or ").join(subject.towns))
+    used += [(f"{'Titel, Kategorie oder Vergabestelle' if w in subject.by_word else 'Titel oder Kategorie'} passt zu „{w}“" if de
+              else f"{'title, category or issuer' if w in subject.by_word else 'title or category'} matches “{w}”") for w, _ in subject.trades]
+    name = _FIELD["de" if de else "en"][dates.field]
+    if dates.order:
+        used.append({"first": "früheste ", "last": "späteste "}[dates.order] + name if de else {"first": "earliest ", "last": "latest "}[dates.order] + name)
+    if dates.start > date.min and dates.end < date.max:
+        used.append(f"{name} {show(dates.start)} {'bis' if de else 'to'} {show(dates.end)}")
+    elif dates.start > date.min:
+        used.append(f"{name} {'ab' if de else 'from'} {show(dates.start)}")
+    elif dates.end < date.max:
+        used.append(f"{name} {'bis' if de else 'up to'} {show(dates.end)}")
+    return used
+
+
+def _line(t: Tender, dates: _Dates, subject: _Subject, de: bool) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """One tender of the list, and the citation of its date when the date was read from a document."""
+    line, citation = f"• {t['id']}: {t['title']}, {t['place']}", None
+    if t["id"] in dates.found:
+        value, stored = dates.found[t["id"]][1], t["dates"].get(dates.field)
+        line += f", {value}"
+        if stored and stored["value"] == value:
+            label = f"{stored['rel_path'].rsplit('/', 1)[-1]}:p{stored['page_start']}"
+            line += f" [{label}]"
+            citation = {"label": label, "quote": stored["quote"], "quoted_by_model": False, "tender_id": t["id"], "rel_path": stored["rel_path"],
+                        "collection": t.get("collection"), "page_start": stored["page_start"], "page_end": stored["page_end"]}
+    elif subject.trades and not subject.in_title(t):
+        line += " (nicht im Titel)" if de else " (not in the title)"
+    return line, citation
+
+
+def _write(chosen: List[Tender], dates: _Dates, subject: _Subject, count: bool, lang: str) -> Dict[str, Any]:
+    """The answer says every condition that was used, so the reader can see how the question was understood."""
+    de, n, undated = lang == "de", len(chosen), dates.undated
+    used = _conditions(dates, subject, de)
     head = (f"{n if n else 'Keine'} Ausschreibung{'' if n == 1 else 'en'}" if de else f"{n if n else 'No'} tender{'' if n == 1 else 's'}") + (f" ({'; '.join(used)})" if used else "")
-    lines, citations = [head + (":" if n and (used or not count) else ".")], []
-    for t in chosen[:MAX_LISTED] if used or not count else []:        # "how many tenders are there?" needs the number only
-        line = f"• {t['id']}: {t['title']}, {t['place']}"
-        if t["id"] in dates:
-            line += f", {dates[t['id']][1]}"
-            stored = t["dates"].get(field)
-            if stored and stored["value"] == dates[t["id"]][1]:
-                label = f"{stored['rel_path'].rsplit('/', 1)[-1]}:p{stored['page_start']}"
-                line += f" [{label}]"
-                citations.append({"label": label, "quote": stored["quote"], "quoted_by_model": False, "tender_id": t["id"], "rel_path": stored["rel_path"],
-                                  "collection": t.get("collection"), "page_start": stored["page_start"], "page_end": stored["page_end"]})
-        elif trades and not in_title(t):
-            line += " (nicht im Titel)" if de else " (not in the title)"
-        lines.append(line)
+    listed = [_line(t, dates, subject, de) for t in chosen[:MAX_LISTED]] if used or not count else []     # "how many tenders are there?" needs the number only
+    lines = [head + (":" if n and (used or not count) else "."), *(line for line, _ in listed)]
     if len(lines) > 1 and n > MAX_LISTED:
         lines.append(f"… und {n - MAX_LISTED} weitere." if de else f"… and {n - MAX_LISTED} more.")
     if undated:
-        name = _FIELD[lang][field]
+        name = _FIELD[lang][dates.field]
         lines.append(f"Achtung: Bei {undated} weiteren passenden Ausschreibungen ist kein Datum gespeichert ({name}), sie können hier fehlen." if de
                      else f"Note: {undated} more matching tender{'' if undated == 1 else 's'} {'has' if undated == 1 else 'have'} no stored date ({name}) and may be missing here.")
-    return _reply("\n".join(lines), citations, [t["id"] for t in chosen])
+    return _reply("\n".join(lines), [c for _, c in listed if c], [t["id"] for t in chosen])
