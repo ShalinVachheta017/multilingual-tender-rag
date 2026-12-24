@@ -43,7 +43,7 @@ Correct, cited, or an honest refusal.
 - [x] Deadline questions answered by code from dates stored at indexing: 8 of 8 dev questions right, with the right page (24 Dec, branch)
 - [x] Trick questions refused 4 of 4 with the new answer format; the label now says only "Quote found in the source" (24 Dec, branch)
 - [x] Full run on the 32 dev questions: 18 of 28 right, 12 on main with the same scorer (24 Dec, branch)
-- [ ] YOU: approve the merge of `feature/checked-citations` into main
+- [x] `feature/checked-citations` merged into main, on this computer (24 Dec)
 - [x] Scorer accepts right answers in either language and format (24 Dec)
 
 ## Gate 4 - App and serving

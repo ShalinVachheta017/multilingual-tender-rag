@@ -169,6 +169,12 @@ function setupUploads() {
 /* ---------- conversation ---------- */
 const CITE = /\[([^\[\]]+?):p(\d+)(?:-(\d+))?\]/g;
 
+// Two tenders often hold a file with the same name: take the one whose tender id was named last before the link.
+function proofFor(citations, label, before) {
+  const named = (c) => (c.tender_id ? before.lastIndexOf(c.tender_id) : -1);
+  return citations.filter((c) => c.label === label && c.rel_path).sort((a, b) => named(b) - named(a))[0];
+}
+
 function renderAnswer(box, text, cards, citations = []) {
   box.replaceChildren();
   let last = 0;
@@ -176,7 +182,7 @@ function renderAnswer(box, text, cards, citations = []) {
     box.append(text.slice(last, m.index));
     const page = Number(m[2]);
     const chip = el("button", { className: "cite", type: "button", textContent: `${m[1]}, page ${page}` });
-    const proof = citations.find((c) => c.label === m[0].slice(1, -1) && c.rel_path);
+    const proof = proofFor(citations, m[0].slice(1, -1), text.slice(0, m.index));
     if (proof) chip.title = proof.quote ? `Open the page with this marked: ${proof.quote}` : "Open the page";
     chip.addEventListener("click", () => {
       if (proof) { openSource({ ...proof, file: m[1] }, page, proof.quote); return; }
