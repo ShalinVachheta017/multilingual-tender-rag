@@ -141,9 +141,11 @@ def resolve(model_text: str, question: str, sources: List[Source]) -> Resolved:
         citations.append({"label": s.label, "quote": own_quote, "quoted_by_model": s is proof, "tender_id": pl.get("dtad_id") or None,
                           "rel_path": pl.get("rel_path"), "collection": pl.get("collection"),
                           "page_start": pl.get("page_start"), "page_end": pl.get("page_end")})
-    # checked = the evidence was found by code: the model's quote stands in the source, or the answer's numbers do;
-    # and no number in the answer is missing from the sources it cites
-    verified = bool(cited) and not unknown and (proof is not None or bool(numbers))
+    # verified = the model's own quote stands in the source and no number in the answer is missing from the sources it cites.
+    # A number alone proves nothing ("06.04.2023" stands on every page), except in a stored key fact, where the line is the evidence.
+    # It says the quote is real, NOT that the answer is right: a real quote can still answer another question.
+    from_facts = bool(numbers) and all(s.hit is not None and s.hit.payload.get("fact") for s in cited)
+    verified = bool(cited) and not unknown and (proof is not None or from_facts)
 
     labels = {s.number: f"[{s.label}]" for s in cited}
     if moved:

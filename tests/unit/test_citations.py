@@ -46,18 +46,46 @@ def test_invented_sources_and_numbers_are_never_confirmed():
     assert not half.verified                                                                 # a true quote does not cover a wrong date
 
 
+def test_a_number_alone_does_not_verify_an_answer_unless_it_is_a_stored_fact():
+    assert not resolve("Der Preis beträgt 26.05.2023 [2]", QUESTION, SOURCES).verified       # the date is on the page, but nothing was quoted
+    stored = build_sources([hit("Bindefrist endet am 26.05.2023", fact="binding")], 6000)
+    assert resolve("Die Bindefrist endet am 26.05.2023 [1].", QUESTION, stored).verified
+
+
 def test_the_table_row_has_its_own_label():
     sources = build_sources([hit("Seite", dtad_id="20040001", titel="Neubau Salzlager")], 6000)
     r = resolve("Neubau Salzlager [1]\nZITAT: Neubau Salzlager", "Worum geht es?", sources)
     assert r.text == "Neubau Salzlager [Ausschreibungsdaten 20040001]" and r.verified
 
 
-def test_the_quote_line_is_not_streamed(monkeypatch):
+def test_an_answer_is_shown_only_when_its_quote_answers_the_question(monkeypatch):
     monkeypatch.setattr(qa, "retrieve_candidates", lambda *a, **k: [hit("Bindefrist endet am 26.05.2023")])
-    monkeypatch.setattr(qa, "stream_llm", lambda *a, **k: iter(["26.05.2023 [1]", "\nZI", "TAT: Bindefrist endet", " am 26.05.2023"]))
+    good = {"answer_is_in_sources": True, "quote": "Bindefrist endet am 26.05.2023", "source": 1, "answer": "26.05.2023"}
+
+    def model(reply, passes):
+        monkeypatch.setattr(qa, "ask_json", lambda prompt, schema, *a, **k: reply if schema is qa.REPLY else {"answers_the_question": passes})
+    model(good, True)
     events = list(qa.answer_stream(QUESTION, use_cache=False))
-    assert "ZI" not in "".join(e["text"] for e in events if e["type"] == "token")
-    assert events[-1]["answer"].text == "26.05.2023 [a.pdf:p1]" and events[-1]["answer"].verified
+    shown = "".join(e["text"] for e in events if e["type"] == "token")
+    assert shown == "26.05.2023 [a.pdf:p1]" == events[-1]["answer"].text and events[-1]["answer"].verified
+    for reply, passes in ((good, False), ({**good, "answer_is_in_sources": False}, True), ({**good, "answer": ""}, True), ({}, True)):
+        model(reply, passes)
+        assert qa.answer(QUESTION).refused
+
+
+def test_a_prompt_that_is_too_long_drops_the_weakest_passage(monkeypatch):
+    seen = []
+
+    def ask_json(prompt, schema, *a, **k):
+        if schema is qa.CHECK:
+            return {"answers_the_question": True}
+        seen.append(prompt.count("Seite"))
+        if len(seen) < 3:
+            raise RuntimeError("the prompt is longer than the context length currently available to the model")
+        return {"answer_is_in_sources": True, "quote": "Seite A", "source": 1, "answer": "A"}
+    monkeypatch.setattr(qa, "ask_json", ask_json)
+    sources = build_sources([hit("Seite A", page=1), hit("Seite B", page=2), hit("Seite C", page=3)], 6000)
+    assert qa.ask_model(QUESTION, sources, "m") == "A [1]\nZITAT: Seite A" and seen == [3, 2, 1]
 
 
 def test_key_dates_are_read_from_the_usual_wordings():

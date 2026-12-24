@@ -27,14 +27,14 @@ def test_context_takes_whole_chunks_best_first():
 
 def test_answer_refuses_on_weak_evidence_without_calling_the_llm(monkeypatch):
     monkeypatch.setattr(qa, "retrieve_candidates", lambda *a, **k: [hit("irrelevant", rerank=0.01)])
-    monkeypatch.setattr(qa, "ask_llm", lambda *a, **k: pytest.fail("the LLM must not be called"))
+    monkeypatch.setattr(qa, "ask_model", lambda *a, **k: pytest.fail("the LLM must not be called"))
     res = qa.answer("Bis wann gilt die Bindefrist?")
     assert res.refused and res.reason == "low_rerank_score" and res.text == qa.REFUSAL["de"]
 
 
 def test_answer_passes_strong_evidence_to_the_llm(monkeypatch):
     monkeypatch.setattr(qa, "retrieve_candidates", lambda *a, **k: [hit("Bindefrist endet am 03.06.2023", rerank=0.9)])
-    monkeypatch.setattr(qa, "ask_llm", lambda *a, **k: "Am 03.06.2023 [doc1.pdf:p1]")
+    monkeypatch.setattr(qa, "ask_model", lambda *a, **k: "Am 03.06.2023 [doc1.pdf:p1]")
     res = qa.answer("Bis wann gilt die Bindefrist?")
     assert not res.refused and "03.06.2023" in res.text
 
@@ -91,7 +91,7 @@ def test_an_english_question_with_a_german_title_is_english():
     question = "Which contracting authority issued the tender “Zimmer- und Holzbauarbeiten für eine Denkmalpflege” (20047432)?"
     assert {qa.language_of(question) for _ in range(5)} == {"en"}
     assert qa.language_of("Welche Vergabestelle schreibt „Tree Works“ aus?") == "de"
-    assert "Answer in English" in qa.build_prompt(question, build_sources([hit("Text")], 6000))
+    assert "in English" in qa.build_prompt(question, build_sources([hit("Text")], 6000))
 
 
 def test_api_refuses_when_no_key_is_configured(monkeypatch):

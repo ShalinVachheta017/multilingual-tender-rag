@@ -64,8 +64,8 @@ function renderStats(info) {
   const body = $("stats-body");
   const l = info.latency || {};
   const c = info.cache || {};
-  const rows = ["search", "rerank", "llm", "first_token", "total"].filter((k) => l[k]);
-  const label = { search: "Search", rerank: "Rerank", llm: "Answer model", first_token: "First words", total: "Whole answer" };
+  const rows = ["search", "rerank", "llm", "total"].filter((k) => l[k]);
+  const label = { search: "Search", rerank: "Rerank", llm: "Answer model", total: "Whole answer" };
   body.replaceChildren();
   if (!rows.length && !l.cached_total) {
     body.append(el("p", { className: "muted", textContent: "Ask a question to see timings." }));
@@ -210,7 +210,7 @@ async function openSource(s, page, quote) {
 
 function proofNote(data) {
   const quote = (data.citations || []).find((c) => c.quote)?.quote;
-  const note = el("div", { className: "proof" }, el("strong", { textContent: data.verified ? "Source checked" : "Not confirmed, please read the source" }));
+  const note = el("div", { className: "proof" }, el("strong", { textContent: data.verified ? "Quote found in the source" : "Quote not found, please read the source" }));
   note.dataset.ok = data.verified;
   if (quote) note.append(el("q", { textContent: quote }));
   return note;
@@ -281,6 +281,7 @@ async function ask(question) {
         cards = data.sources.map(sourceCard);
         grid.append(...cards);
         if (cards.length) sourcesBox.append(grid);
+        if (!text) answer.textContent = "Reading the passages and checking the answer";
       } else if (name === "token") {
         text += data.text;
         answer.dataset.state = "";
@@ -297,7 +298,6 @@ async function ask(question) {
         }
         const t = data.timings || {};
         meta.append(el("span", { textContent: data.cached ? `From cache, ${Math.round((t.total || 0) * 1000)} ms` : `Answered in ${fmtS(t.total)}` }));
-        if (!data.cached && t.first_token) meta.append(el("span", { textContent: `First words after ${fmtS(t.first_token)}` }));
         if (!data.cached && t.search != null) meta.append(el("span", { textContent: `Search ${fmtS(t.search)}, rerank ${fmtS(t.rerank)}` }));
       } else if (name === "error") {
         throw new Error(data.detail);
