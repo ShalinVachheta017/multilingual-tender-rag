@@ -119,7 +119,7 @@ python -m venv .venv312; .\.venv312\Scripts\activate
 pip install torch                       # CUDA build if you have an NVIDIA GPU
 pip install -r requirements.txt; pip install -e .
 docker compose up -d                    # Qdrant 1.20
-ollama pull gemma3:4b                   # or qwen2.5:1.5b on a small GPU (RAGBOT_LLM_MODEL)
+ollama pull gemma3:4b                   # another model: RAGBOT_LLM_MODEL (qwen2.5:1.5b is too small, it refuses most questions)
 
 # Index (put the tender zips and the metadata Excel into data/raw first)
 python scripts/data_processing/ingest.py                         # unzip: one folder per tender
@@ -148,7 +148,7 @@ $env:RAGBOT_API_KEY = "<choose-a-key>"; docker compose --profile api up -d --bui
 
 The image is 3 GB and uses CPU PyTorch, so it runs anywhere but is slower: about 27 s per answer on this laptop, against about 7 s with the GPU outside Docker. For a GPU image, start from a CUDA base image and install the CUDA build of PyTorch (see the [Dockerfile](Dockerfile)).
 
-Every setting can be changed with an environment variable `RAGBOT_<NAME>` (see [src/core/config.py](src/core/config.py)), for example `RAGBOT_LLM_MODEL=qwen2.5:1.5b` or `RAGBOT_QDRANT_COLLECTION=tender_bge-m3_v2`.
+Every setting can be changed with an environment variable `RAGBOT_<NAME>` (see [src/core/config.py](src/core/config.py)), for example `RAGBOT_USE_RERANK=false` or `RAGBOT_QDRANT_COLLECTION=tender_bge-m3_v2`.
 
 ---
 
