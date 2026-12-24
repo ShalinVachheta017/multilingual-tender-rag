@@ -6,10 +6,10 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 
 ## Current checkpoint
 
-- Branch: `main`
-- HEAD: `84430dc1`
+- Branch: `feature/v2.1-facts-and-context`
+- HEAD: `36ec2d34`
 - Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **107**
+- Unique commits: **120**
 - Active commit dates: **23**
 - Latest commit date in the graph: `2026-12-24`
 - Product checkpoint: **Gate 0, restore a safe reproducible baseline**. See `NEXT_STEPS.md`.
@@ -17,23 +17,18 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 ### Refs included
 
 - `feature/checked-citations -> 86954e09`
-- `main -> 84430dc1`
-- `origin -> e3b78456`
-- `origin/main -> e3b78456`
+- `feature/v2.1-facts-and-context -> 36ec2d34`
+- `feature/web-ui -> 768da1da`
+- `main -> e1a5b197`
+- `origin -> e1a5b197`
+- `origin/main -> e1a5b197`
 - `archive/cleanup-qdrant-only -> 68994bb3`
 - `v1-before-refactor -> 0e0a48d4`
+- `v2.0 -> 57fec4be`
 
 ### Working tree when regenerated
 
-- `MM .gitignore`
-- `MM NEXT_STEPS.md`
-- `M  README.md`
-- `MM WORK_LOG.md`
-- `D  docs/archive/NEXT_STEPS_until_2026-12-06.md`
-- `D  docs/archive/TENDER_RAG_REFERENCE.md`
-- `M  pyproject.toml`
-- `M  scripts/project_tracking/build_progress_dashboard.py`
-- `M  src/api/main.py`
+- ` M WORK_LOG.md`
 
 ## Era overview
 
@@ -43,7 +38,7 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 72 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 85 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -1308,7 +1303,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `e3b78456` docs: refresh WORK_LOG
 
 - Full hash: `e3b78456a4c0109164b75deb017fa28976f61fbf`
-- Refs: `origin/main, origin/HEAD`
 - Modified (2):
   - `WORK_LOG.md`
   - `scripts/project_tracking/build_progress_dashboard.py`
@@ -1317,9 +1311,9 @@ Every unique commit appears once below. File operations come directly from Git n
 
 **Current: PageProof 2.0.** 32 dev questions checked by hand; scorer, answer language and the 'database down looks like not found' bug fixed; gemma3:4b made the default. Clean-up of old code and documents. On the branch feature/checked-citations: file and page in a citation are written by code, a click opens the PDF with the passage marked, deadlines are read at indexing and answered by code, comparisons search each tender separately, qa.py split into retrieval, llm, citations and facts, a second model call checks the quote, planted links are removed. Dev result: 18 of 28 right (12 before); after the scorer accepted other correct wordings for two question pairs, 21 of 28 (15 before), 4 of 4 trick questions refused, 1 wrongly refused, 4.5 s per answer (3.2 s before). All 6 extra right answers are deadline questions; the model itself still gets 13 of 20. Cleaning empty lines and dots out of the passages was tried and dropped: no gain, weaker refusals. Checked the 16 test questions by hand and ran the sealed test once: 8 of 14 right, 2 of 2 trick questions refused, 2 wrongly refused, right page in the top 5 for 90%; deadlines by code 4 of 4, the model 4 of 10.
 
-- Commits: **18**
-- File events: added 15, modified 107, deleted 3, renamed 2
-- Areas touched: `docker-compose.yml`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
+- Commits: **31**
+- File events: added 24, modified 152, deleted 7, renamed 2
+- Areas touched: `.gitignore`, `docker-compose.yml`, `docs`, `evaluation`, `NEXT_STEPS.md`, `pyproject.toml`, `README.md`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `4274716b` Verified dev questions (32), measured results, gemma3:4b as default model, citation parser reads several pages, file name only in citations
 
@@ -1536,7 +1530,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `84430dc1` Sealed test, run once: 8 of 14 right, both trick questions refused; results, README, plan and work log
 
 - Full hash: `84430dc134388a40f68113c87ae802e39761451c`
-- Refs: `HEAD -> main`
 - Added (2):
   - `evaluation/results/answers_g_de_en_48_test_gemma3-4b.json`
   - `evaluation/results/g_de_en_48_test_tender_bge-m3_v1_rerank-on.json`
@@ -1548,6 +1541,138 @@ Every unique commit appears once below. File operations come directly from Git n
   - `docs/results_numbers.json`
   - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rerank-on.json`
   - `scripts/project_tracking/build_progress_dashboard.py`
+
+#### `e1a5b197` Version 2.0.0: README without the video until it is final, private planning notes no longer in the repository
+
+- Full hash: `e1a5b19704b5bea2c7baa7c74d6014d850c33ad4`
+- Refs: `tag: v2.0, origin/main, origin/HEAD, main`
+- Modified (7):
+  - `.gitignore`
+  - `NEXT_STEPS.md`
+  - `README.md`
+  - `WORK_LOG.md`
+  - `pyproject.toml`
+  - `scripts/project_tracking/build_progress_dashboard.py`
+  - `src/api/main.py`
+- Deleted (2):
+  - `docs/archive/NEXT_STEPS_until_2026-12-06.md`
+  - `docs/archive/TENDER_RAG_REFERENCE.md`
+
+#### `a2bc9053` Issuer, title, place and procedure answered by code from the tender table; English questions reranked with their German translation
+
+- Full hash: `a2bc90536ee11f48e0ffa2ab57a671df2ddf4cde`
+- Added (2):
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-4b_v21-code.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_v21-code.json`
+- Modified (5):
+  - `src/core/facts.py`
+  - `src/core/qa.py`
+  - `src/core/retrieval.py`
+  - `tests/unit/test_answer_logic.py`
+  - `tests/unit/test_citations.py`
+
+#### `d0dd4fef` Questions about how a tender ended (winner, excluded bidders, bids received, final cost) are refused by code for the tender library
+
+- Full hash: `d0dd4fef0ef1740307c3566660408f265c5cefec`
+- Modified (6):
+  - `evaluation/run_answers.py`
+  - `src/core/guard.py`
+  - `src/core/qa.py`
+  - `tests/unit/test_answer_logic.py`
+  - `tests/unit/test_guard.py`
+  - `ui/web/app.js`
+
+#### `1e777deb` Web app redesigned for people who work with tenders: tender list, tender page with key dates, proof shown beside the answer
+
+- Full hash: `1e777deb9bd4be7fd4bb1bfc5b8bcc7231a16c57`
+- Added (3):
+  - `src/api/routes/tenders.py`
+  - `src/core/tenders.py`
+  - `tests/unit/test_tenders.py`
+- Modified (6):
+  - `src/api/main.py`
+  - `src/api/routes/documents.py`
+  - `src/core/textmatch.py`
+  - `ui/web/app.css`
+  - `ui/web/app.js`
+  - `ui/web/index.html`
+- Deleted (2):
+  - `ui/web/base.css`
+  - `ui/web/tokens.css`
+
+#### `952945ed` Merge v2.1 work into the web app branch
+
+- Full hash: `952945ed4d4a9a8618860130dcdf0a878a36614a`
+- Merge commit; Git reports no direct file list for this merge in the default history view.
+
+#### `f865d5ef` Practice results of the current v2.1 code
+
+- Full hash: `f865d5efb7a3f814c182ea4b952be595b5425267`
+- Modified (1):
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-4b_v21-code.json`
+
+#### `78295a0f` Web app: zoom, yellow only for proven quotes, room for page turning in the rate limit
+
+- Full hash: `78295a0f7e4d908188d5c503945457836463bf79`
+- Modified (4):
+  - `src/api/security.py`
+  - `ui/web/app.css`
+  - `ui/web/app.js`
+  - `ui/web/index.html`
+
+#### `b864f0a1` Deleting a document also closes it
+
+- Full hash: `b864f0a1fae4a77314313c7487bf8218153b00ac`
+- Modified (1):
+  - `ui/web/app.js`
+
+#### `768da1da` Filters, counts and first or last deadline across all tenders, answered by code from the tender table (not yet called by the answer pipeline)
+
+- Full hash: `768da1dab406b2887b3a55fef542d7bcf61952e9`
+- Refs: `feature/web-ui`
+- Added (2):
+  - `src/core/across.py`
+  - `tests/unit/test_across.py`
+- Modified (2):
+  - `src/core/tenders.py`
+  - `ui/web/app.js`
+
+#### `62ad3f44` Keyword search stays inside the named tender, 5 passages in app and evaluation alike, time limit for the model, an outage is no longer scored
+
+- Full hash: `62ad3f44bd509202e5b4591829261b7be8dd9d9a`
+- Added (2):
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-4b_v21-fixes.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_v21-fixes.json`
+- Modified (9):
+  - `README.md`
+  - `evaluation/run_answers.py`
+  - `src/core/config.py`
+  - `src/core/hybrid_search.py`
+  - `src/core/llm.py`
+  - `src/core/qa.py`
+  - `src/core/retrieval.py`
+  - `src/core/search.py`
+  - `tests/unit/test_retrieval_basics.py`
+
+#### `8076e3b5` Merge branch 'feature/web-ui' into feature/v2.1-facts-and-context
+
+- Full hash: `8076e3b51ce7105d9453aedf7aad260cb5ca12bf`
+- Merge commit; Git reports no direct file list for this merge in the default history view.
+
+#### `b9b0d032` Filters and counts across all tenders connected to the answer pipeline
+
+- Full hash: `b9b0d0324aabb1052bb0a787550e665ffc6937aa`
+- Modified (3):
+  - `src/core/across.py`
+  - `src/core/qa.py`
+  - `tests/unit/test_across.py`
+
+#### `36ec2d34` Plan: version 2.1 built and parked, with its known limits
+
+- Full hash: `36ec2d34ff07d5bc9470fe33ed9a3a861fbf884c`
+- Refs: `HEAD -> feature/v2.1-facts-and-context`
+- Modified (1):
+  - `NEXT_STEPS.md`
 
 ## Rebuild
 
