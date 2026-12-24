@@ -17,7 +17,7 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence
 from .cache import AnswerCache, LatencyStats
 from .citations import Source, build_sources, cite, render_sources, resolve
 from .config import CFG
-from .facts import direct_answer, facts_path
+from .facts import direct_answer, facts_path, table_values
 from .guard import without_links
 from .llm import UNAVAILABLE, ask_json, llm_options
 from .retrieval import Hit, _reranker, _resolve_collections, language_of, retrieve_candidates
@@ -150,15 +150,22 @@ def _finish(text: str, question: str, sources: List[Source], hits: List[Hit], ti
     return Answer(without_links(done.text, question), hits, False, "", timings, citations=done.citations, verified=done.verified)
 
 
-def _from_facts(question: str, hits: List[Hit], timings: Dict[str, float]) -> Optional[Answer]:
-    """A pure deadline question is answered from the stored facts, by code. None when the model has to read the passages."""
+def _from_facts(question: str, hits: List[Hit], timings: Dict[str, float], cfg=CFG) -> Optional[Answer]:
+    """A question about a stored deadline or the tender's table row is answered by code. None when the model has to read the passages."""
+    if not cfg.use_facts:
+        return None
+    ids = detect_tender_ids(question)
     known = [h for h in hits if h.payload.get("fact")]
     rows = [{"tender_id": h.payload["dtad_id"], "field": h.payload["fact"], "value": h.payload["value"]} for h in known]
-    text = direct_answer(question, detect_tender_ids(question), rows, language_of(question)) if rows else ""
+    text = direct_answer(question, ids, rows, language_of(question)) if rows else ""
+    sources = [Source(n, cite(h)[1:-1], h.text, h) for n, h in enumerate(known, start=1)]
+    own = next((h for h in hits if len(ids) == 1 and h.payload.get("dtad_id") == ids[0]), None)
+    if not text and own and (values := table_values(question, own.payload)):
+        text = f"{'; '.join(values)} [1]\nZITAT: {' ... '.join(values)}"
+        sources = [replace(s, number=1) for s in build_sources([own], cfg.max_context_chars) if s.hit is None]
     if not text:
         return None
     timings["llm"] = 0.0
-    sources = [Source(n, cite(h)[1:-1], h.text, h) for n, h in enumerate(known, start=1)]
     return _finish(text, question, sources, hits, timings)
 
 
@@ -179,7 +186,7 @@ def answer(question: str, cfg=CFG, limit: Optional[int] = None, model: Optional[
     reason = _refusal_reason(question, hits, cfg)
     if reason:
         result = Answer(REFUSAL[language_of(question)], hits, True, reason, timings)
-    elif not (result := _from_facts(question, hits, timings)):
+    elif not (result := _from_facts(question, hits, timings, cfg)):
         t0 = time.perf_counter()
         sources = build_sources(hits, cfg.max_context_chars)
         text = ask_model(question, sources, model or cfg.llm_model, cfg)
@@ -214,7 +221,7 @@ def answer_stream(question: str, cfg=CFG, limit: Optional[int] = None, model: Op
     if reason:
         result = Answer(REFUSAL[language_of(question)], hits, True, reason, timings)
         yield {"type": "token", "text": result.text}
-    elif result := _from_facts(question, hits, timings):
+    elif result := _from_facts(question, hits, timings, cfg):
         yield {"type": "token", "text": result.text}
     else:
         # Not word by word: the text is shown only after the check, so a made-up answer never appears and disappears.

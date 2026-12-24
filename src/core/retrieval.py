@@ -140,7 +140,8 @@ def retrieve_candidates(user_text: str, cfg=CFG, limit: Optional[int] = None,
     t0 = time.perf_counter()
     is_id_lookup = bool(re.fullmatch(r"\d{8}", user_text.strip()))  # an exact id needs no reranking
     if cfg.use_rerank and not is_id_lookup:
-        found = [_rerank(user_text, hits, share) if hits else [] for hits in found]
+        # The documents are German: the reranker scored an English question near 0 on the right page (0.2 instead of 0.77 for q14).
+        found = [_rerank(queries[-1], hits, share) if hits else [] for hits in found]
     hits = [h for row in zip_longest(*found) for h in row if h is not None]   # the tenders take turns
     t["rerank"] = time.perf_counter() - t0
     # Route: a question about a stored deadline gets that line first.

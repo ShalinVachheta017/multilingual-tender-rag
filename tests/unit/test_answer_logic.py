@@ -168,3 +168,16 @@ def test_a_pure_deadline_question_is_answered_from_the_stored_facts():
         assert direct_answer(more, ids[:1], facts, "de") == ""
     two = [facts[0], {**facts[0], "value": "31.05.2023"}]
     assert "different dates" in direct_answer("When does the binding period of 20040001 end?", ids[:1], two, "en")
+
+
+def test_an_english_question_is_reranked_in_german(monkeypatch):
+    from src.core import retrieval
+    from src.core.config import CFG
+    asked = []
+    monkeypatch.setattr(retrieval, "_translate_to_de", lambda q: "Wie tief ist die Fuge im Asphalt?")
+    monkeypatch.setattr(retrieval, "_resolve_collections", lambda c, cfg: ["c"])
+    monkeypatch.setattr(retrieval, "_search_all", lambda *a: [retrieval.Hit("Fugentiefe 40 mm", 1.0, {})])
+    monkeypatch.setattr(retrieval, "_rerank", lambda q, hits, cfg: asked.append(q) or hits)
+    retrieval.retrieve_candidates("How deep is the joint in the asphalt layer?", CFG)
+    retrieval.retrieve_candidates("Wie tief ist die Fuge in der Schicht?", CFG)
+    assert asked == ["Wie tief ist die Fuge im Asphalt?", "Wie tief ist die Fuge in der Schicht?"]

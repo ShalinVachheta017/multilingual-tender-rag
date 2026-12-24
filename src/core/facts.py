@@ -133,3 +133,48 @@ def facts_for(question: str, tender_ids: Sequence[str], collection: str, per_fie
     store = load(collection)
     return [{**f, "tender_id": tid} for tid in tender_ids for field in asked_fields(_QUOTED.sub(" ", question))
             for f in by_support([f for f in store.get(tid, []) if f["field"] == field])[:per_field]]
+
+
+# ─── The tender's row in the metadata table: issuer, title, place, procedure ──────────────────────────────────────────
+
+_TABLE = {   # payload key: how a question asks for it (in the order of citations.META_FIELDS, so the quote follows the row)
+    "titel": re.compile(r"\bworum geht\b|\babout\b|\btitel\b|\btitle\b", re.I),
+    "vergabestelle_komplett": re.compile(r"\bvergabestelle\b|\bauftraggeber\b|\bcontracting authority\b|\bwho issued\b|\bwer schreibt\b", re.I),
+    "region": re.compile(r"\bregion\b|\bort\b|\bwo\b|\bwhere\b", re.I),
+    "verfahrensart": re.compile(r"\bverfahrensart\b|\bvergabeart\b|\bprocedure type\b|\btype of procedure\b", re.I),
+}
+_TABLE_WORDS = set("""
+    worum geht es titel title about vergabestelle auftraggeber contracting authority who issued wer schreibt aus region ort wo where located
+    verfahrensart vergabeart procedure type of used verwendet gilt wird liegt lautet hat has
+    welche welcher welches welchem what which wie is ist was the der die das den dem in im with mit for für bei zu tender ausschreibung vergabe
+    dtad id nummer number und and
+""".split())
+_ADDRESS = re.compile(r"[\s;,:-]*\b(?:Postanschrift|Adresse|Stra(?:ß|ss)e\b(?!\s*\d)|PLZ|Postleitzahl|Stadt/Ort|Ort\b|Land:|Telefon|Fax|E-Mail|Internet|URL|"
+                      r"Bereich/Abteilung|Kontaktstelle|Zu H)", re.I)
+
+
+_FORM_WORDS = re.compile(r"^\s*(?:Zur Angebotsabgabe/ Teilnahme auffordernde Stelle\s+)?(?:Kreiswappen\b|(?:Auftraggeber\b[\s:]*)?(?:Bezeichnung\b)?)[\s:]*")
+_STREET = re.compile(r"[\s;,:-]+(?:St\.\s+)?(?:(?:Am|An der|An den|Auf der|Im|In der|Zum|Zur)\s+[A-ZÄÖÜ][\w-]+|[A-ZÄÖÜ][\w-]*\s+(?:Straße|Str\.|Allee|Platz|Ring|Weg)|"
+                     r"[A-ZÄÖÜ][\w-]*(?:straße|str\.|strasse|gasse|platz|markt|damm|weg|allee|ring|ufer))\s*\d.*$", re.S)
+
+
+def issuer_name(entry: str) -> str:
+    """The authority without its address. Empty when the two cannot be told apart, so the model reads the entry instead."""
+    name = _ADDRESS.split(_FORM_WORDS.sub("", entry), maxsplit=1)[0]
+    name = _STREET.sub("", name).strip(" ;,:-")
+    return "" if re.search(r"\d|@|www\.", name) or len(name) > 120 else name
+
+
+def table_values(question: str, row: Dict[str, Any]) -> List[str]:
+    """The values a question about the tender's table row asks for, or [] when it asks anything else.
+
+    Strict on purpose: every word of the question must be a known one, so "Which e-mail has the Vergabestelle?" goes to the model.
+    """
+    bare = _QUOTED.sub(" ", question)
+    fields = [key for key, asked in _TABLE.items() if asked.search(bare)]
+    if not set(re.findall(r"[^\W\d_]+", bare.lower())) <= _TABLE_WORDS:
+        return []
+    if len(fields) != 1 and not (len(fields) > 1 and re.search(r"\b(?:und|and)\b", bare, re.I)):   # "where is the authority?" is neither field
+        return []
+    values = [issuer_name(str(row.get(k) or "")) if k == "vergabestelle_komplett" else str(row.get(k) or "").strip() for k in fields]
+    return values if all(values) else []
