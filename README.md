@@ -34,15 +34,17 @@ Ask a question in German or English about hundreds of tender documents (PDFs and
 2. **Read:** PDF text with PyMuPDF, Tesseract OCR (German) for scanned pages; Word, Excel and GAEB `.x83` bills of quantities are read as text too.
 3. **Chunk:** page-aware chunks, so every chunk knows its file and page range; tender metadata (id, title, region) is attached to every chunk.
 4. **Index:** embeddings into Qdrant (one collection per embedding model) plus a BM25 keyword index.
+5. **Key dates:** the binding period, the submission deadline and the bid opening are read once from the text and stored with their file, page and the line as written.
 
 ![Online pipeline](docs/img/pipeline_online.svg)
 
 **Per question:**
 
-1. **Hybrid search:** vector search (meaning) and BM25 (exact words, ids, numbers), fused with Reciprocal Rank Fusion. An English question is also searched in German. A tender id in the question filters to that tender.
+1. **Hybrid search:** vector search (meaning) and BM25 (exact words, ids, numbers), fused with Reciprocal Rank Fusion. An English question is also searched in German. A tender id in the question filters to that tender; a question comparing tenders searches each one separately.
 2. **Rerank:** a cross-encoder scores the best 100 candidates against the question and keeps the best.
 3. **Decide:** if the best page scores too low, refuse instead of guessing.
-4. **Answer:** a local LLM answers only from the selected pages and cites them as `[file:page]`.
+4. **Answer:** a question that only asks for a stored date is answered by code from that date, without the language model. For every other question a local LLM answers only from the selected, numbered passages and names the number it used.
+5. **Check:** code, not the model, turns that number into `[file:page]`, so a file that does not exist cannot be cited. It then looks the evidence up in the source. A click on the citation opens the PDF with the passage marked, also on scanned pages where OCR can find it.
 
 The web app, the REST API and the evaluation all call the same function (`answer()` in [src/core/qa.py](src/core/qa.py)), so what is measured is what users get.
 
@@ -121,6 +123,7 @@ ollama pull gemma3:4b                   # or qwen2.5:1.5b on a small GPU (RAGBOT
 python scripts/data_processing/ingest.py                         # unzip: one folder per tender
 python scripts/data_processing/prepare_chunks.py --workers 12    # read + OCR + chunk, once
 python scripts/data_processing/build_collections.py bge-m3       # embed into Qdrant + BM25 index
+python scripts/data_processing/extract_facts.py                  # key dates of every tender
 
 # Use it
 $env:RAGBOT_API_KEY = "<choose-a-key>"; uvicorn src.api.main:app
@@ -150,10 +153,10 @@ Every setting can be changed with an environment variable `RAGBOT_<NAME>` (see [
 ## Project layout
 
 ```text
-src/core/        config, reading and OCR, chunking, indexing, search, reranking, answer()
+src/core/        reading and OCR, chunking, search; retrieval.py, facts.py, llm.py, citations.py, and qa.py with answer()
 src/api/         FastAPI: /api/v1/chat (+ /chat/stream), /search, /documents (upload), /source, /info, /health
 ui/web/          the web app: HTML, CSS, JS (served by the API at /app/)
-scripts/         ingest, prepare_chunks, build_collections, copy_collection, build_bm25_index
+scripts/         ingest, prepare_chunks, build_collections, extract_facts, copy_collection, build_bm25_index
 evaluation/      question set, verify_questions, run_eval, run_answers, compare_embedders, make_results, check_regression
 tests/unit/      offline tests (no Qdrant, no models), run in GitHub Actions
 docs/            RESULTS.md, reference document, diagrams

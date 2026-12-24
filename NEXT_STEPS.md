@@ -39,7 +39,10 @@ Correct, cited, or an honest refusal.
 - [x] Citation check, refusal test on trick questions, first failing stage of every miss
 - [x] Answers come in the language of the question (24 Dec)
 - [x] No invented file names in citations: 8 of 32 before, 0 of 32 after (24 Dec)
-- [ ] CLAUDE: clear source label when the fact comes from the tender table (4 of 32 answers still show a made-up label instead of a file)
+- [x] File and page in a citation are written by code, not by the model; facts from the tender table have their own label (24 Dec, branch)
+- [x] Deadline questions answered by code from dates stored at indexing: 8 of 8 dev questions right, with the right page (24 Dec, branch)
+- [ ] CLAUDE: refusals back to 4 of 4 with the new answer format, and "source checked" only when the source supports the answer
+- [ ] CLAUDE: full run on the 32 dev questions, compared with main; merge the branch only if it is better
 - [x] Scorer accepts right answers in either language and format (24 Dec)
 
 ## Gate 4 - App and serving
@@ -50,6 +53,7 @@ Something a person can open and use.
 - [x] API key, rate limit, request queue, answer cache
 - [x] Load test with 1 to 8 users; time per stage (p50 and p95)
 - [x] Docker image for the API; database starts without an API key (24 Dec)
+- [ ] CLAUDE: citation opens the PDF with the passage marked (works in tests on 28 of 28 text quotes and 6 of 8 scan quotes; not yet tried in the browser)
 - [x] 30-second video on the README
 
 ## Gate 5 - Finish version 2.0
@@ -76,7 +80,7 @@ Check the 16 test questions (8 pairs, about an hour): `.venv312\Scripts\python.e
 ## After version 2.0 (not needed for the tag)
 
 - Confirm a second, hash-checked copy of `data/raw`: it is the only copy of the tenders
-- Exact page ranking, "which date is later" questions, questions that add up several pages
+- Exact page ranking, questions that add up several pages
 - User accounts with access per tender, HTTPS, secret storage
 - Tracing (Phoenix or Langfuse), metrics and alerts; evaluation gate inside CI
 - Qdrant snapshots, alias switching and rollback; timeouts and a sources-only mode when the model is down
