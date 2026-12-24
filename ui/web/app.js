@@ -1,173 +1,132 @@
 "use strict";
-/* PageProof web app: talks to the FastAPI server that serves it. No build step, no external requests. */
+/* PageProof web app: talks to the FastAPI server that serves it. No build step, no requests to other sites.
+   Views live in the address: #/ (tenders), #/tender/<id>, #/ask (all tenders), #/documents (uploads). */
 const API = "/api/v1";
 const $ = (id) => document.getElementById(id);
+/** Build an element. All text goes in as text, never as HTML: documents and file names are untrusted. */
 const el = (tag, props = {}, ...kids) => {
-  const node = Object.assign(document.createElement(tag), props);
-  for (const k of kids) node.append(k);
+  const { data, on, attrs, ...rest } = props;
+  const node = Object.assign(document.createElement(tag), rest);
+  Object.assign(node.dataset, data);
+  for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, v);
+  for (const [k, fn] of Object.entries(on || {})) node.addEventListener(k, fn);
+  node.append(...kids.filter((k) => k != null && k !== false));
   return node;
 };
-const fmtS = (s) => (s == null ? "" : s < 10 ? `${s.toFixed(1)} s` : `${Math.round(s)} s`);
-let turnCount = 0;
-let busy = false;
+const button = (text, onclick, className = "link") => el("button", { type: "button", className, textContent: text, on: { click: onclick } });
+const wide = matchMedia("(min-width: 68rem)");
+const seconds = (s) => `${s < 10 ? s.toFixed(1) : Math.round(s)} s`;
 
-/* ---------- key and requests ---------- */
-// A link like http://localhost:8000/app/#key=... stores the key and removes it from the address bar (a fragment is never sent to the server).
-const fromHash = new URLSearchParams(location.hash.slice(1)).get("key");
-if (fromHash) { localStorage.setItem("pageproof.key", fromHash); history.replaceState(null, "", location.pathname + location.search); }
-const getKey = () => localStorage.getItem("pageproof.key") || "";
-const headers = (extra = {}) => ({ "X-API-Key": getKey(), ...extra });
+/* ---------- access key and requests ---------- */
+// A link like http://localhost:8000/app/#key=... stores the key and removes it from the address (this part is never sent to the server).
+const linked = new URLSearchParams(location.hash.slice(1)).get("key");
+if (linked) { localStorage.setItem("pageproof.key", linked); history.replaceState(null, "", `${location.pathname}#/`); }
+const headers = (extra = {}) => ({ "X-API-Key": localStorage.getItem("pageproof.key") || "", ...extra });
 
-async function api(path, options = {}) {
-  const res = await fetch(API + path, { ...options, headers: headers(options.headers) });
-  if (res.status === 401 || res.status === 503 && !getKey()) { showKeyNotice(); throw new Error("API key needed"); }
-  if (!res.ok) {
-    let detail = res.statusText;
-    try { detail = (await res.json()).detail || detail; } catch { /* keep the status text */ }
-    throw new Error(detail);
+async function call(path, options = {}) {
+  let res;
+  try { res = await fetch(API + path, { ...options, headers: headers(options.headers) }); }
+  catch (e) { if (e.name === "AbortError") throw e; throw new Error("PageProof is not running. Start it and try again."); }
+  if (res.ok) return res;
+  const detail = (await res.json().catch(() => ({}))).detail;
+  if (res.status === 401 || /API_KEY is not set/.test(detail || "")) {
+    openSettings(res.status === 401 && localStorage.getItem("pageproof.key") ? "This key was not accepted. Please check it." : "Enter the access key to start. The person who runs PageProof has it.");
+    throw new Error("An access key is needed.");
   }
-  return res.json();
+  throw new Error(res.status === 429 ? "Too many requests at once. Wait a moment and try again." : typeof detail === "string" ? detail : `The server answered with error ${res.status}.`);
+}
+const api = async (path, options) => (await call(path, options)).json();
+
+/* ---------- server state and settings ---------- */
+let info = null;
+function banner(text, bad = false) {
+  $("banner").hidden = !text; $("banner").textContent = text || "";
+  if (bad) $("banner").dataset.bad = ""; else delete $("banner").dataset.bad;
 }
 
-function showKeyNotice(message) {
-  $("key-notice").hidden = false;
-  setStatus(message || "API key needed", "error");
+async function checkServer() {
+  try {
+    const health = await fetch("/health").then((r) => r.json());
+    if (health.status !== "healthy") banner("The document database is not running, so questions cannot be answered right now.", true);
+    else banner(health.models_loaded ? "" : "PageProof is starting. Questions can be answered in about a minute.");
+    return health.models_loaded === true;
+  } catch { banner("PageProof is not running. Start it, this page will reconnect by itself.", true); return false; }
+}
+async function watchServer() {
+  const ready = await checkServer();
+  setTimeout(watchServer, document.hidden || ready ? 30000 : 4000);
+}
+
+function openSettings(note) {
+  if (note) $("key-note").textContent = note;
+  if (!$("settings").open) $("settings").showModal();
   $("key-input").focus();
 }
 
-/* ---------- status, info, speed panel ---------- */
-function setStatus(text, state) {
-  const s = $("status");
-  s.textContent = text;
-  s.dataset.state = state || "";
+async function showTech() {
+  try { info = await api("/info"); } catch (e) { $("tech").replaceChildren(el("p", { className: "muted", textContent: e.message })); return; }
+  const l = info.latency || {}, names = { search: "Search", rerank: "Sort by relevance", llm: "Write and check the answer", total: "Whole answer", cached_total: "Repeated question" };
+  const cell = (tag, text) => el(tag, { textContent: text });
+  const rows = [["Answer model", info.model], ["Text passages, tenders", info.library.chunks.toLocaleString("en")], ["Text passages, my documents", info.uploads.chunks.toLocaleString("en")],
+    ...Object.keys(names).filter((k) => l[k]).map((k) => [`${names[k]}, typical time`, l[k].p50 < 0.1 ? `${Math.round(l[k].p50 * 1000)} ms` : seconds(l[k].p50)]),
+    ["Stored answers", String(info.cache?.entries || 0)]];
+  $("tech").replaceChildren(el("table", {}, el("tbody", {}, ...rows.map(([a, b]) => el("tr", {}, cell("td", a), cell("td", b))))),
+    button("Forget stored answers", async () => { await api("/cache/clear", { method: "POST" }); showTech(); }));
 }
 
-async function refreshInfo() {
+/* ---------- the document beside the answer ---------- */
+const shown = { doc: null, page: 1, pages: 1, url: "", request: null };
+
+async function openDocument(doc, page = 1, quote = "", pageEnd = 0) {
+  if (!/\.pdf$/i.test(doc.rel_path)) { openFile(doc); return; }
+  shown.request?.abort();
+  const request = shown.request = new AbortController();
+  if (shown.doc?.rel_path !== doc.rel_path) shown.pages = 0;
+  shown.doc = doc; shown.page = page || 1;
+  $("viewer").hidden = false;
+  $("viewer-file").textContent = doc.rel_path.split("/").pop(); $("viewer-file").title = doc.rel_path;
+  $("viewer-note").textContent = "Loading the page";
+  $("page-prev").disabled = $("page-next").disabled = true;
   try {
-    const info = await api("/info");
-    $("key-notice").hidden = true;
-    const health = await fetch("/health").then((r) => r.json()).catch(() => ({}));
-    setStatus(health.models_loaded ? `Ready, model ${info.model}` : "Loading models, the first answer may take a moment", health.models_loaded ? "ready" : "");
-    $("max-mb").textContent = info.uploads.max_mb;
-    $("library-info").textContent = info.library.chunks
-      ? `${info.library.chunks.toLocaleString("en")} text passages from the tender library are indexed.`
-      : "No tender library is indexed on this server.";
-    renderStats(info);
-    return info;
+    const query = new URLSearchParams({ collection: doc.collection, rel_path: doc.rel_path, page: shown.page });
+    if (quote) { query.set("quote", quote.slice(0, 2500)); query.set("page_end", pageEnd || shown.page); }
+    const res = await call(`/page?${query}`, { signal: request.signal });
+    const blob = await res.blob();
+    if (request.signal.aborted) return;
+    URL.revokeObjectURL(shown.url);
+    shown.url = URL.createObjectURL(blob);
+    shown.page = Number(res.headers.get("X-Page")); shown.pages = Number(res.headers.get("X-Pages"));
+    const top = res.headers.get("X-Highlight-Top"), body = $("viewer-body");
+    const img = el("img", { src: shown.url, alt: `Page ${shown.page} of ${$("viewer-file").textContent}` });
+    body.replaceChildren(img);
+    await img.decode().catch(() => {});
+    body.scrollTop = top ? Math.max(0, Number(top) * img.clientHeight - body.clientHeight / 3) : 0;
+    $("viewer-note").textContent = !quote ? "" : top ? "The passage is marked in yellow" : "The passage could not be marked. It should be on this page.";
   } catch (e) {
-    if (e.message !== "API key needed") setStatus("Server not reachable", "error");
-    return null;
+    if (e.name === "AbortError") return;
+    $("viewer-note").textContent = "";
+    $("viewer-body").replaceChildren(el("p", { textContent: e.message }));
   }
+  $("page-count").textContent = shown.pages ? `Page ${shown.page} of ${shown.pages}` : "";
+  $("page-prev").disabled = shown.page <= 1; $("page-next").disabled = shown.page >= shown.pages;
 }
-
-function renderStats(info) {
-  const body = $("stats-body");
-  const l = info.latency || {};
-  const c = info.cache || {};
-  const rows = ["search", "rerank", "llm", "total"].filter((k) => l[k]);
-  const label = { search: "Search", rerank: "Rerank", llm: "Answer model", total: "Whole answer" };
-  body.replaceChildren();
-  if (!rows.length && !l.cached_total) {
-    body.append(el("p", { className: "muted", textContent: "Ask a question to see timings." }));
-  } else {
-    const table = el("table");
-    table.append(el("tr", {}, el("th", { textContent: "Stage", scope: "col" }), el("th", { textContent: "Median", scope: "col" }), el("th", { textContent: "Slowest 5%", scope: "col" })));
-    for (const k of rows) table.append(el("tr", {}, el("td", { textContent: label[k] }), el("td", { textContent: fmtS(l[k].p50) }), el("td", { textContent: fmtS(l[k].p95) })));
-    if (l.cached_total) table.append(el("tr", {}, el("td", { textContent: "From cache" }), el("td", { textContent: `${(l.cached_total.p50 * 1000).toFixed(0)} ms` }), el("td", { textContent: `${(l.cached_total.p95 * 1000).toFixed(0)} ms` })));
-    body.append(table);
-  }
-  const rate = c.hit_rate == null ? "no repeats yet" : `${Math.round(c.hit_rate * 100)}% of questions`;
-  body.append(el("p", { className: "muted", textContent: `Answer cache: ${c.entries || 0} stored, ${rate}. Running now: ${l.active || 0}, waiting: ${l.waiting || 0}.` }));
-  const clear = el("button", { className: "link-btn", type: "button", textContent: "Empty the cache" });
-  clear.addEventListener("click", async () => { await api("/cache/clear", { method: "POST" }); refreshInfo(); });
-  body.append(clear);
+function closeDocument() {
+  shown.request?.abort(); shown.doc = null; $("viewer").hidden = true; $("viewer-body").replaceChildren();
 }
-
-/* ---------- documents ---------- */
-async function loadDocuments() {
-  const box = $("docs");
+/** The original file: a PDF opens in a new tab, anything else is downloaded. */
+async function openFile(doc, page = 1) {
+  const pdf = /\.pdf$/i.test(doc.rel_path), tab = pdf ? window.open("", "_blank") : null;
   try {
-    const { documents } = await api("/documents");
-    box.replaceChildren();
-    if (!documents.length) {
-      box.append(el("p", { className: "empty-line", textContent: "No documents yet. Add a file above to ask about it." }));
-      return;
-    }
-    const list = el("ul", { className: "doclist" });
-    for (const d of documents) {
-      const del = el("button", { className: "link-btn", type: "button", textContent: "Delete" });
-      let timer;
-      del.addEventListener("click", async () => {
-        if (del.dataset.armed !== "true") {
-          del.dataset.armed = "true"; del.textContent = "Confirm delete";
-          timer = setTimeout(() => { del.dataset.armed = "false"; del.textContent = "Delete"; }, 4000);
-          return;
-        }
-        clearTimeout(timer);
-        try { await api(`/documents/${d.id}`, { method: "DELETE" }); } catch (e) { setStatus(e.message, "error"); }
-        loadDocuments(); refreshInfo();
-      });
-      list.append(el("li", { className: "doc" },
-        el("div", {}, el("div", { className: "doc-name", textContent: d.name }), el("div", { className: "doc-meta", textContent: `${d.pages} ${d.pages === 1 ? "page" : "pages"}, ${d.chunks} passages` })),
-        del));
-    }
-    box.append(list);
-  } catch (e) {
-    box.replaceChildren(el("p", { className: "empty-line", textContent: e.message === "API key needed" ? "Enter the API key to see your documents." : `Could not load documents: ${e.message}` }));
-  }
+    const url = URL.createObjectURL(await (await call(`/source?${new URLSearchParams({ collection: doc.collection, rel_path: doc.rel_path })}`)).blob());
+    if (tab) tab.location = `${url}#page=${page}`; else el("a", { href: url, download: doc.rel_path.split("/").pop() }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { tab?.close(); banner(e.message, true); }
 }
 
-function addJob(name) {
-  const bar = el("progress", { max: 1, value: 0 });
-  const stage = el("span", { className: "job-stage muted", textContent: "uploading" });
-  const li = el("li", { className: "job" }, el("span", { className: "job-name", textContent: name }), bar, stage);
-  $("jobs").append(li);
-  return {
-    set(p, text) { bar.value = p; if (text) stage.textContent = text; },
-    fail(text) { li.dataset.state = "failed"; stage.textContent = text; bar.hidden = true; setTimeout(() => li.remove(), 8000); },
-    done() { li.remove(); },
-  };
-}
-
-function uploadFile(file) {
-  const job = addJob(file.name);
-  const xhr = new XMLHttpRequest();
-  xhr.open("POST", `${API}/documents?filename=${encodeURIComponent(file.name)}`);
-  xhr.setRequestHeader("X-API-Key", getKey());
-  xhr.setRequestHeader("Content-Type", "application/octet-stream");
-  xhr.upload.onprogress = (e) => e.lengthComputable && job.set(0.2 * (e.loaded / e.total), "uploading");
-  xhr.onerror = () => job.fail("Upload failed: server not reachable");
-  xhr.onload = () => {
-    let body = {};
-    try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
-    if (xhr.status === 401) { job.fail("API key needed"); showKeyNotice(); return; }
-    if (xhr.status !== 202) { job.fail(body.detail || `Upload failed (${xhr.status})`); return; }
-    poll(body.id, job);
-  };
-  xhr.send(file);
-}
-
-async function poll(id, job) {
-  for (;;) {
-    await new Promise((r) => setTimeout(r, 800));
-    let j;
-    try { j = await api(`/documents/jobs/${id}`); } catch (e) { job.fail(e.message); return; }
-    job.set(Math.max(0.2, j.progress), j.stage);
-    if (j.status === "ready") { job.done(); loadDocuments(); refreshInfo(); setStatus(`${j.filename} is ready`, "ready"); return; }
-    if (j.status === "failed") { job.fail(j.error || "Failed"); return; }
-  }
-}
-
-function setupUploads() {
-  const drop = $("drop"), input = $("file-input");
-  input.addEventListener("change", () => { [...input.files].forEach(uploadFile); input.value = ""; });
-  for (const ev of ["dragenter", "dragover"]) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.dataset.over = "true"; });
-  for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.dataset.over = "false"; });
-  drop.addEventListener("drop", (e) => [...e.dataTransfer.files].forEach(uploadFile));
-}
-
-/* ---------- conversation ---------- */
-const CITE = /\[([^\[\]]+?):p(\d+)(?:-(\d+))?\]/g;
+/* ---------- asking ---------- */
+const threads = new Map();          // one conversation per tender, one for all tenders, one for my documents; kept until the page is closed
+let busy = false;
+const CITE = /\s*\[([^\[\]]+?):p(\d+)(?:-(\d+))?\]|\s*\[(Ausschreibungsdaten) \d+\]|\s*\[([^\[\]]+\.(?:docx?|docm|xlsx?|xlsm|x83))\]/gi;
 
 // Two tenders often hold a file with the same name: take the one whose tender id was named last before the link.
 function proofFor(citations, label, before) {
@@ -175,78 +134,47 @@ function proofFor(citations, label, before) {
   return citations.filter((c) => c.label === label && c.rel_path).sort((a, b) => named(b) - named(a))[0];
 }
 
-function renderAnswer(box, text, cards, citations = []) {
-  box.replaceChildren();
+function answerText(text, citations) {
+  const box = el("p", { className: "answer-text" });
+  const isTender = new Set(citations.map((c) => c.tender_id)), known = (id) => isTender.has(id) || tenders?.some((t) => t.id === id);
+  const withLinks = (part) => part.split(/\b(\d{8})\b/).map((s, i) => (i % 2 && known(s) ? el("a", { href: `#/tender/${s}`, textContent: s }) : s));
   let last = 0;
   for (const m of text.matchAll(CITE)) {
-    box.append(text.slice(last, m.index));
-    const page = Number(m[2]);
-    const chip = el("button", { className: "cite", type: "button", textContent: `${m[1]}, page ${page}` });
-    const proof = proofFor(citations, m[0].slice(1, -1), text.slice(0, m.index));
-    if (proof) chip.title = proof.quote ? `Open the page with this marked: ${proof.quote}` : "Open the page";
-    chip.addEventListener("click", () => {
-      if (proof) { openSource({ ...proof, file: m[1] }, page, proof.quote); return; }
-      const target = cards.find((c) => c.dataset.file === m[1].trim() && Number(c.dataset.start) <= page && page <= Number(c.dataset.end)) || cards.find((c) => c.dataset.file === m[1].trim());
-      if (!target) return;
-      target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-      target.dataset.flash = "true"; setTimeout(() => delete target.dataset.flash, 1600);
-    });
-    box.append(chip);
+    box.append(...withLinks(text.slice(last, m.index)), " ");
+    const label = m[0].trim().slice(1, -1), c = proofFor(citations, label, text.slice(0, m.index));
+    if (m[4]) box.append(el("span", { className: "cite", textContent: "Tender notice" }));
+    else if (c) box.append(el("button", { type: "button", className: "cite", textContent: m[2] ? `Page ${m[2]}` : "Open file", title: m[1] || m[5], on: { click: () => openDocument(c, c.page_start || 1, c.quote, c.page_end) } }));
+    else box.append(el("span", { className: "cite", textContent: m[2] ? `${m[1]}, page ${m[2]}` : label }));
     last = m.index + m[0].length;
   }
-  box.append(text.slice(last));
+  box.append(...withLinks(text.slice(last)));
+  return box;
 }
 
-async function openSource(s, page, quote) {
-  const tab = window.open("", "_blank");
-  try {
-    const query = new URLSearchParams({ collection: s.collection, rel_path: s.rel_path });
-    if (quote && page) { query.set("quote", quote.slice(0, 2500)); query.set("page", page); query.set("page_end", s.page_end || page); }
-    const res = await fetch(`${API}/source?${query}`, { headers: headers() });
-    if (!res.ok) throw new Error("File not found");
-    const marked = Number(res.headers.get("X-Highlight-Page"));
-    if (quote && !marked) setStatus("The page opened, but the passage could not be marked on it", "");
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    if (s.file.toLowerCase().endsWith(".pdf") && tab) { tab.location = `${url}#page=${marked || page || 1}`; return; }
-    tab?.close();
-    el("a", { href: url, download: s.file }).click();
-  } catch (e) { tab?.close(); setStatus(e.message, "error"); }
-}
-
-function proofNote(data) {
-  const quote = (data.citations || []).find((c) => c.quote)?.quote;
-  const note = el("div", { className: "proof" }, el("strong", { textContent: data.verified ? "Quote found in the source" : "Quote not found, please read the source" }));
-  note.dataset.ok = data.verified;
-  if (quote) note.append(el("q", { textContent: quote }));
-  return note;
-}
-
-function sourceCard(s) {
-  const pages = s.page_start == null ? "" : s.page_end && s.page_end !== s.page_start ? `pages ${s.page_start} to ${s.page_end}` : `page ${s.page_start}`;
-  const card = el("article", { className: "card", id: "" });
-  Object.assign(card.dataset, { file: s.file, start: s.page_start ?? 0, end: s.page_end ?? s.page_start ?? 0 });
-  const text = el("p", { className: "card-text", textContent: s.text });
-  const more = el("button", { className: "link-btn", type: "button", textContent: "Show the passage" });
-  more.addEventListener("click", () => { const open = card.dataset.open !== "true"; card.dataset.open = open; more.textContent = open ? "Hide the passage" : "Show the passage"; });
-  const actions = el("div", { className: "card-actions" }, more);
-  if (s.rel_path && s.collection) {
-    const open = el("button", { className: "btn btn--quiet btn--small", type: "button", textContent: s.file.toLowerCase().endsWith(".pdf") ? "Open the page" : "Download" });
-    open.addEventListener("click", () => openSource(s, s.page_start, s.text));
-    actions.prepend(open);
+function proof(data) {
+  if (data.reason === "table") return el("p", { className: "muted", textContent: "Read from the tender list and the stored dates by the program, not written by the language model." });
+  const box = el("div", { className: "proof" });
+  const quoted = data.citations.filter((c) => c.quote);
+  if (!data.verified) box.append(el("p", { className: "proof-none", textContent: "No exact proof found. Please read the source before you rely on this." }));
+  for (const c of quoted.slice(0, 3)) {
+    box.append(el("q", { lang: "de" }, el(data.verified ? "mark" : "span", { textContent: c.quote.replace(/[.\s]{4,}/g, " … ") })),
+      el("p", { className: "muted", textContent: c.rel_path ? `${data.verified ? "Word for word in" : "Closest passage in"} ${c.rel_path.split("/").pop()}${c.page_start ? `, page ${c.page_start}` : ""}` : "From the tender notice" }));
   }
-  card.append(
-    pages ? el("span", { className: "tab", textContent: pages.replace("pages ", "p. ").replace("page ", "p. ") }) : "",
-    el("div", { className: "card-file", textContent: s.file }),
-    s.title && s.title !== s.file ? el("div", { className: "card-sub", textContent: s.title }) : "",
-    text, actions);
-  return card;
+  return box;
 }
 
-function parseSSE(buffer, onEvent) {
-  let idx;
-  while ((idx = buffer.indexOf("\n\n")) >= 0) {
-    const block = buffer.slice(0, idx); buffer = buffer.slice(idx + 2);
+function otherPlaces(sources) {
+  const list = sources.filter((s) => s.rel_path && s.collection);
+  if (!list.length) return null;
+  return el("details", { className: "places" }, el("summary", { textContent: `Passages that were read (${list.length})` }),
+    ...list.map((s) => el("div", { className: "place" }, el("strong", { textContent: `${s.file}${s.page_start ? `, page ${s.page_start}` : ""}` }),
+      el("p", { lang: "de", textContent: s.text }), button("Show in the document", () => openDocument(s, s.page_start || 1, s.text, s.page_end)))));
+}
+
+function parseEvents(buffer, onEvent) {
+  let end;
+  while ((end = buffer.indexOf("\n\n")) >= 0) {
+    const block = buffer.slice(0, end); buffer = buffer.slice(end + 2);
     let name = "message", data = "";
     for (const line of block.split("\n")) {
       if (line.startsWith("event:")) name = line.slice(6).trim();
@@ -257,106 +185,234 @@ function parseSSE(buffer, onEvent) {
   return buffer;
 }
 
-async function ask(question) {
+/** `context`: { scope, tender } - a question on a tender page carries that tender's number, so only its documents are searched. */
+async function ask(question, context, thread, form) {
   if (busy) return;
-  busy = true; $("send").disabled = true; $("send").setAttribute("aria-busy", "true");
-  $("intro")?.remove();
-  const scope = document.querySelector('input[name="scope"]:checked').value;
-  const turn = el("section", { className: "turn" });
-  turn.setAttribute("aria-label", `Question ${++turnCount}`);
-  const answer = el("div", { className: "answer", textContent: "Searching the documents", role: "status" });
-  answer.dataset.state = "waiting";
-  const meta = el("div", { className: "meta" });
-  const sourcesBox = el("div", { className: "sources" });
-  turn.append(el("h2", { className: "question", textContent: question }), answer, meta, sourcesBox);
-  $("thread").append(turn);
+  busy = true;
+  document.querySelectorAll(".ask button, .ideas button").forEach((b) => { b.disabled = true; });
+  const step = el("span", { textContent: "Searching the documents" });
+  const box = el("div", { className: "answer", data: { state: "waiting" }, attrs: { role: "status" } }, el("span", { className: "spinner", attrs: { "aria-hidden": "true" } }), step);
+  const turn = el("section", { className: "turn" }, el("h3", { textContent: question }), box);
+  thread.append(turn);
   turn.scrollIntoView({ behavior: "smooth", block: "start" });
-
-  let cards = [], text = "";
+  let sources = [], finished = false;
+  const query = context.tender && !question.includes(context.tender) ? `${question} (${context.tender})` : question;
   try {
-    const res = await fetch(`${API}/chat/stream`, { method: "POST", headers: headers({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ query: question, top_k: 5, scope }) });
-    if (res.status === 401) { showKeyNotice(); throw new Error("API key needed"); }
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
-    const reader = res.body.getReader(), decoder = new TextDecoder();
-    let buffer = "";
-    const handle = (name, data) => {
-      if (name === "sources") {
-        sourcesBox.replaceChildren(el("h3", { className: "sources-h", textContent: data.sources.length ? "Sources" : "No sources found" }));
-        const grid = el("div", { className: "cards" });
-        cards = data.sources.map(sourceCard);
-        grid.append(...cards);
-        if (cards.length) sourcesBox.append(grid);
-        if (!text) answer.textContent = "Reading the passages and checking the answer";
-      } else if (name === "token") {
-        text += data.text;
-        answer.dataset.state = "";
-        renderAnswer(answer, text, cards);
-        answer.append(el("span", { className: "cursor", ariaHidden: "true" }));
-      } else if (name === "done") {
-        answer.querySelector(".cursor")?.remove();
-        text = data.text ?? text;                       // the final text carries the checked citations
-        renderAnswer(answer, text, cards, data.citations);
-        if (!data.refused && data.verified != null) answer.append(proofNote(data));
-        if (data.refused) {
-          answer.dataset.state = "refused";
-          answer.append(el("p", { className: "refusal-note", textContent: data.reason === "outcome" ? "Tender documents are written before the contract is awarded, so they do not say how the tender ended." : data.reason === "model" ? "The model found nothing in the passages below that answers this." : "The best passages were too weak to answer from. Try another wording, or add the document." }));
-        }
-        const t = data.timings || {};
-        meta.append(el("span", { textContent: data.cached ? `From cache, ${Math.round((t.total || 0) * 1000)} ms` : `Answered in ${fmtS(t.total)}` }));
-        if (!data.cached && t.search != null) meta.append(el("span", { textContent: `Search ${fmtS(t.search)}, rerank ${fmtS(t.rerank)}` }));
-      } else if (name === "error") {
-        throw new Error(data.detail);
-      }
+    const res = await call("/chat/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, top_k: 5, scope: context.scope }) });
+    const onEvent = (name, data) => {
+      if (name === "sources") { sources = data.sources; step.textContent = `Reading ${sources.length} passages and checking the answer`; }
+      else if (name === "error") throw new Error(data.detail);
+      else if (name === "done") { finished = true; showAnswer(box, data, sources, turn, question); }
     };
-    for (;;) {
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    for (let buffer = ""; ;) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer = parseSSE(buffer + decoder.decode(value, { stream: true }), handle);
+      buffer = parseEvents(buffer + decoder.decode(value, { stream: true }), onEvent);
     }
+    if (!finished) throw new Error("The connection was lost before the answer was complete.");
   } catch (e) {
-    answer.dataset.state = "error";
-    answer.textContent = `This question could not be answered: ${e.message}`;
+    box.dataset.state = "error";
+    box.replaceChildren(el("p", { textContent: e.message }), button("Try again", () => { turn.remove(); ask(question, context, thread, form); }, "btn btn-quiet btn-small"));
   } finally {
-    busy = false; $("send").disabled = false; $("send").removeAttribute("aria-busy");
-    refreshInfo();
+    busy = false;
+    document.querySelectorAll(".ask button, .ideas button").forEach((b) => { b.disabled = false; });
   }
 }
 
-/* ---------- start ---------- */
-function setup() {
-  const params = new URLSearchParams(location.search);
-  const scope = params.get("scope");
-  if (["library", "uploads", "all"].includes(scope)) $(`scope-${scope}`).checked = true;      // state lives in the URL
-  document.querySelectorAll('input[name="scope"]').forEach((r) => r.addEventListener("change", () => {
-    const u = new URL(location); u.searchParams.set("scope", r.value); history.replaceState(null, "", u);
-  }));
-  const side = $("side-details");
-  side.open = matchMedia("(min-width: 60rem)").matches;
-
-  const q = $("question");
-  const grow = () => { q.style.height = "auto"; q.style.height = `${Math.min(q.scrollHeight, 144)}px`; };
-  q.addEventListener("input", grow);
-  q.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("composer").requestSubmit(); } });
-  $("composer").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const text = q.value.trim();
-    if (!text) return;
-    q.value = ""; grow(); ask(text);
+function showAnswer(box, data, sources, turn, question) {
+  const citations = data.citations || [];
+  if (data.text.startsWith("[LLM unavailable")) throw new Error("The answer model is not running, so this question could not be answered.");
+  box.dataset.state = data.refused ? "refused" : "done";
+  if (data.refused) {
+    box.replaceChildren(el("p", { className: "answer-text", textContent: "Not found in the documents." }),
+      el("p", { className: "muted", textContent: data.reason === "outcome" ? "Tender documents are written before the contract is awarded, so they do not say how the tender ended."
+        : "PageProof only answers when it finds the passage. Try other words, ask in German, or look at the passages it read." }), otherPlaces(sources) || "");
+    return;
+  }
+  const copy = button("Copy answer", async () => {
+    await navigator.clipboard.writeText(`${question}\n${data.text}`); copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy answer"; }, 1500);
   });
-  document.querySelectorAll("#examples .chip").forEach((c) => c.addEventListener("click", () => { q.value = c.textContent; grow(); q.focus(); }));
-
-  $("key-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    localStorage.setItem("pageproof.key", $("key-input").value.trim());
-    $("key-input").value = "";
-    if (await refreshInfo()) loadDocuments();
-  });
-  $("key-btn").addEventListener("click", () => { $("key-notice").hidden = false; $("key-input").focus(); });
-  $("stats").addEventListener("toggle", () => $("stats").open && refreshInfo());
-
-  setupUploads();
-  refreshInfo().then((info) => (info ? loadDocuments() : $("docs").replaceChildren()));
-  setInterval(() => { if (!document.hidden) refreshInfo(); }, 15000);
+  box.replaceChildren(answerText(data.text, citations), proof({ ...data, citations }),
+    el("div", { className: "answer-actions" }, copy, el("span", { className: "muted", textContent: data.cached ? "Answered before" : `Answered in ${seconds(data.timings?.total || 0)}` })),
+    otherPlaces(sources) || "");
+  const first = citations.find((c) => c.rel_path && c.quote);
+  if (first && data.reason !== "table" && wide.matches && turn.isConnected) openDocument(first, first.page_start || 1, first.quote, first.page_end);     // the proof appears beside the answer
+  requestAnimationFrame(() => turn.scrollIntoView({ block: "start" }));       // opening the document narrows the text and moves it
 }
-setup();
+
+function askArea(key, context, placeholder, ideas) {
+  if (!threads.has(key)) threads.set(key, el("div", { className: "thread" }));
+  const thread = threads.get(key);
+  const field = el("textarea", { rows: 1, maxLength: 900, placeholder, required: true, attrs: { "aria-label": "Your question" } });
+  const grow = () => { field.style.height = "auto"; field.style.height = `${Math.min(field.scrollHeight, 144)}px`; };
+  const form = el("form", { className: "ask", on: { submit: (e) => {
+    e.preventDefault();
+    const text = field.value.trim();
+    if (!text || busy) return;
+    field.value = ""; grow(); ask(text, context, thread, form);
+  } } }, el("div", { className: "ask-box" }, field, el("button", { className: "btn", type: "submit", textContent: "Ask", disabled: busy })),
+    el("p", { className: "muted", textContent: "German or English. Answers can be wrong: check the marked passage." }));
+  field.addEventListener("input", grow);
+  field.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+  const suggestions = el("div", { className: "ideas", attrs: { "aria-label": "Suggested questions" } }, ...ideas.map((q) => button(q, () => ask(q, context, thread, form), "")));
+  return [suggestions, thread, form];
+}
+
+/* ---------- views ---------- */
+let tenders = null;
+const finder = { text: "", kind: "", sort: "submission" };
+const day = (value) => (value ? value.split(".").reverse().join("") : "");
+const plain = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+
+async function tendersView(view) {
+  view.append(el("h1", { textContent: "Find a tender" }));
+  tenders ??= (await api("/tenders")).tenders;
+  const count = (kind) => tenders.filter((t) => !kind || t.kind === kind).length;
+  const status = el("p", { className: "muted", attrs: { role: "status" } }), rows = el("ul");
+  const dateCell = (t, field, label) => el("span", { className: "tender-date", data: t.dates[field] ? {} : { none: "" } }, el("b", { textContent: label }), t.dates[field]?.value || "Not found");
+  const draw = () => {
+    const words = plain(finder.text).split(/\s+/).filter(Boolean);
+    const found = tenders.filter((t) => (!finder.kind || t.kind === finder.kind) && words.every((w) => plain(`${t.title} ${t.issuer} ${t.place} ${t.id}`).includes(w)));
+    if (finder.sort === "title") found.sort((a, b) => a.title.localeCompare(b.title, "de"));
+    else found.sort((a, b) => (day(a.dates[finder.sort]?.value) || "9").localeCompare(day(b.dates[finder.sort]?.value) || "9"));
+    status.textContent = found.length === tenders.length ? "" : `${found.length} of ${tenders.length} tenders`;
+    rows.replaceChildren(...found.map((t) => el("li", {}, el("a", { className: "tender", href: `#/tender/${t.id}` },
+      el("span", {}, el("span", { className: "tender-title", lang: "de", textContent: t.title }), el("span", { className: "tender-sub", lang: "de", textContent: [t.issuer, t.place].filter(Boolean).join(", ") })),
+      dateCell(t, "submission", "Submit by"), dateCell(t, "binding", "Bid valid until")))));
+    if (!found.length) rows.append(el("li", { className: "empty", textContent: "No tender matches. Try fewer words, or choose All." }));
+  };
+  const kinds = el("fieldset", { className: "kinds", attrs: { style: "border:0;margin-inline:0;padding:0" } }, el("legend", { className: "sr", textContent: "Kind of tender" }),
+    ...[["", "All"], ["construction", "Construction"], ["services", "Services"], ["supplies", "Supplies"]].map(([value, label]) => el("label", {},
+      el("input", { type: "radio", name: "kind", value, checked: finder.kind === value, on: { change: () => { finder.kind = value; draw(); } } }), `${label} ${count(value)}`)));
+  const sort = el("select", { attrs: { "aria-label": "Sort by" }, on: { change: (e) => { finder.sort = e.target.value; draw(); } } },
+    ...[["submission", "Submission date first"], ["binding", "Bid validity first"], ["title", "Title A to Z"]].map(([v, t]) => el("option", { value: v, textContent: t, selected: finder.sort === v })));
+  view.append(el("div", { className: "finder" }, el("input", { type: "search", value: finder.text, placeholder: "Search by title, place, issuer or number", attrs: { "aria-label": "Search tenders" }, on: { input: (e) => { finder.text = e.target.value; draw(); } } }), sort),
+    kinds, status, el("div", { className: "list" }, el("div", { className: "list-head", attrs: { "aria-hidden": "true" } }, el("span", { textContent: "Tender" }), el("span", { textContent: "Submit by" }), el("span", { textContent: "Bid valid until" })), rows));
+  draw();
+}
+
+async function tenderView(view, id) {
+  const t = await api(`/tenders/${encodeURIComponent(id)}`);
+  document.title = `${t.title} | PageProof`;
+  const fact = (field, label) => {
+    const d = t.dates[field];
+    return el("div", { className: "fact" }, el("dt", { textContent: label }), el("dd", { textContent: d ? d.value : "Not found automatically", data: d ? {} : { none: "" } }),
+      d ? el("dd", { attrs: { style: "font-size:inherit;font-weight:400" } }, button("Show in the document", () => openDocument({ ...d, collection: t.collection }, d.page_start || 1, d.quote, d.page_end)),
+        d.others.length ? el("p", { className: "muted", textContent: `Other documents say ${d.others.join(", ")}` }) : null) : null);
+  };
+  const names = t.files.map((f) => f.name);
+  const files = el("details", { className: "files" }, el("summary", { textContent: `Files (${t.files.length})` }),
+    el("ul", {}, ...t.files.map((f) => el("li", {}, el("button", { type: "button", on: { click: () => openDocument({ ...f, collection: t.collection }) } }, f.name,
+      names.indexOf(f.name) !== names.lastIndexOf(f.name) ? el("small", { textContent: f.rel_path.split("/").slice(-2, -1)[0] }) : null)))));
+  view.append(el("a", { className: "back", href: "#/", textContent: "All tenders" }), el("h1", { lang: "de", textContent: t.title }),
+    el("p", { className: "about", lang: "de", textContent: [t.issuer, t.place, t.procedure, `Nr. ${t.id}`].filter(Boolean).join(" · ") }),
+    el("dl", { className: "facts" }, fact("submission", "Submit by"), fact("opening", "Bids opened"), fact("binding", "Bid valid until")), files,
+    el("h2", { textContent: "Ask about this tender" }),
+    ...askArea(t.id, { scope: "library", tender: t.id }, "Ask about this tender",
+      ["Which documents must be submitted with the bid?", "What work has to be done?", "When does the work start and end?", "Is there a penalty for delay?"]));
+}
+
+async function askView(view) {
+  if (!tenders) api("/tenders").then((r) => { tenders = r.tenders; }).catch(() => {});     // so that tender numbers in an answer become links
+  view.append(el("h1", { textContent: "Ask all tenders" }), el("p", { className: "about", textContent: "Filter and count tenders by town, trade, kind and date, or search all documents. If you know the tender, open it: the answers are better there." }),
+    ...askArea("all", { scope: "library" }, "What do you want to know?", ["Which tenders are in Leipzig?", "How many tenders are there for roofing work?", "Welche Ausschreibungen haben eine Angebotsfrist im Mai 2023?"]));
+}
+
+async function documentsView(view) {
+  const list = el("ul", { className: "docs" }), jobs = el("ul", { className: "docs", attrs: { "aria-live": "polite" }, hidden: true });
+  const area = askArea("uploads", { scope: "uploads" }, "Ask about your documents", []), h2 = el("h2", { textContent: "Ask about your documents" });
+  const load = async () => {
+    const { documents } = await api("/documents");
+    const any = documents.length > 0;
+    list.hidden = !any; [h2, ...area].forEach((n) => { n.hidden = !any; });
+    list.replaceChildren(...documents.map((d) => {
+      const remove = button("Delete", async () => {
+        if (!remove.dataset.sure) { remove.dataset.sure = "1"; remove.textContent = "Really delete?"; setTimeout(() => { delete remove.dataset.sure; remove.textContent = "Delete"; }, 4000); return; }
+        try { await api(`/documents/${encodeURIComponent(d.id)}`, { method: "DELETE" }); closeDocument(); } catch (e) { banner(e.message, true); }
+        load();
+      });
+      return el("li", {}, el("div", {}, el("strong", { textContent: d.name }), el("p", { className: "muted", textContent: d.pages === 1 ? "1 page" : `${d.pages} pages` })), remove);
+    }));
+  };
+  const input = el("input", { type: "file", multiple: true, className: "sr", id: "file-input", accept: ".pdf,.docx,.xlsx,.xlsm,.x83", on: { change: () => { [...input.files].forEach(send); input.value = ""; } } });
+  const send = (file) => upload(file, jobs, load);
+  const drop = el("div", { className: "drop", on: {
+    dragover: (e) => { e.preventDefault(); drop.dataset.over = ""; }, dragleave: () => { delete drop.dataset.over; },
+    drop: (e) => { e.preventDefault(); delete drop.dataset.over; [...e.dataTransfer.files].forEach(send); } } },
+    input, el("strong", { textContent: "Drop files here" }), el("label", { className: "btn", htmlFor: "file-input", textContent: "Choose files" }),
+    el("p", { className: "muted", textContent: "PDF, Word, Excel or GAEB X83. Scanned pages are read too, which takes a little longer." }));
+  view.append(el("h1", { textContent: "My documents" }), el("p", { className: "about", textContent: "Add your own files and ask about them. They stay on this computer." }), drop, jobs, list, h2, ...area);
+  await load();
+}
+
+function upload(file, jobs, onReady) {
+  const bar = el("progress", { max: 1, value: 0, attrs: { "aria-label": `Progress of ${file.name}` } }), stage = el("p", { className: "muted", textContent: "Uploading" });
+  const item = el("li", {}, el("div", {}, el("strong", { textContent: file.name }), bar, stage));
+  jobs.append(item); jobs.hidden = false;
+  const close = () => { item.remove(); jobs.hidden = !jobs.children.length; };
+  const fail = (text) => { bar.remove(); stage.textContent = `Not added: ${text}`; item.append(button("Dismiss", close)); };
+  const xhr = new XMLHttpRequest();         // fetch cannot report upload progress
+  xhr.open("POST", `${API}/documents?filename=${encodeURIComponent(file.name)}`);
+  for (const [k, v] of Object.entries(headers({ "Content-Type": "application/octet-stream" }))) xhr.setRequestHeader(k, v);
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.value = 0.2 * (e.loaded / e.total); };
+  xhr.onerror = () => fail("PageProof is not running.");
+  xhr.onload = async () => {
+    let body = {};
+    try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+    if (xhr.status !== 202) { fail(xhr.status === 401 ? "an access key is needed." : body.detail || `error ${xhr.status}`); return; }
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 1200));
+      let job;
+      try { job = await api(`/documents/jobs/${body.id}`); } catch (e) { fail(e.message); return; }
+      bar.value = Math.max(0.2, job.progress); stage.textContent = job.stage;
+      if (job.status === "failed") { fail(job.error || "it could not be read."); return; }
+      if (job.status === "ready") { close(); if (jobs.isConnected) onReady(); return; }
+    }
+  };
+  xhr.send(file);
+}
+
+let drawing = 0;
+async function route() {
+  const [, name = "", id = ""] = location.hash.split("/");
+  const mine = ++drawing;
+  closeDocument();
+  document.title = "PageProof";
+  document.querySelectorAll("[data-nav]").forEach((a) => {
+    if (a.dataset.nav === (name === "tender" || !name ? "tenders" : name)) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  const page = el("div");                    // drawn off screen, then swapped in, so a slow answer never lands on another view
+  try {
+    if (name === "tender") await tenderView(page, id);
+    else if (name === "ask") await askView(page);
+    else if (name === "documents") await documentsView(page);
+    else await tendersView(page);
+  } catch (e) {
+    page.append(el("div", { className: "list empty" }, el("p", { textContent: e.message }), button("Try again", route, "btn btn-quiet btn-small")));
+  }
+  if (mine !== drawing) return;
+  $("view").replaceChildren(...page.childNodes);
+  scrollTo(0, 0);
+}
+
+/* ---------- start ---------- */
+$("settings-btn").addEventListener("click", () => openSettings());
+$("settings").querySelector(".tech").addEventListener("toggle", (e) => { if (e.target.open) showTech(); });
+$("key-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  localStorage.setItem("pageproof.key", $("key-input").value.trim()); $("key-input").value = "";
+  $("settings").close(); route();
+});
+$("viewer-close").addEventListener("click", closeDocument);
+$("viewer-open").addEventListener("click", () => openFile(shown.doc, shown.page));
+$("page-prev").addEventListener("click", () => openDocument(shown.doc, shown.page - 1));
+$("page-zoom").addEventListener("click", () => {
+  const on = $("viewer-body").classList.toggle("zoomed");
+  $("page-zoom").textContent = on ? "Zoom out" : "Zoom in";
+});
+$("page-next").addEventListener("click", () => openDocument(shown.doc, shown.page + 1));
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewer").hidden && !$("settings").open) closeDocument(); });
+addEventListener("hashchange", route);
+route();
+watchServer();

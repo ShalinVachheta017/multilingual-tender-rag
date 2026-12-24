@@ -96,10 +96,11 @@ def root():
 
 
 # Include routers
-from src.api.routes import chat, documents, search  # noqa: E402
+from src.api.routes import chat, documents, search, tenders  # noqa: E402
 app.include_router(search.router, prefix="/api/v1", tags=["Search"])
 app.include_router(chat.router, prefix="/api/v1", tags=["Chat"])
 app.include_router(documents.router, prefix="/api/v1", tags=["Documents"])
+app.include_router(tenders.router, prefix="/api/v1", tags=["Tenders"])
 
 # The web app: plain HTML, CSS and JavaScript, no build step
 WEB = Path(__file__).resolve().parents[2] / "ui" / "web"

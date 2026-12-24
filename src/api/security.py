@@ -10,7 +10,7 @@ from fastapi import HTTPException, Request, Security, status
 from fastapi.security import APIKeyHeader
 
 API_KEY_NAME = "X-API-Key"
-REQUESTS_PER_MINUTE = 60
+REQUESTS_PER_MINUTE = 240   # turning pages and upload progress are requests too; answers are limited by the queue in common.py
 
 api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=True)
 

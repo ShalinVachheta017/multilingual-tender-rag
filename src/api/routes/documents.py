@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, Response
@@ -12,7 +12,7 @@ from src.api.security import check_rate_limit, verify_api_key
 from src.core.config import CFG
 from src.core.qa import CACHE
 from src.core.search import _client
-from src.core.textmatch import highlight_pdf
+from src.core.textmatch import highlight_pdf, render_page
 from src.core.uploads import UPLOADS, UploadError
 
 logger = logging.getLogger(__name__)
@@ -60,15 +60,20 @@ def delete_document(doc_id: str):
     return {"deleted": doc_id}
 
 
-@router.get("/source", summary="Open a source file", description="The original file of a source. With `quote` and `page` a PDF comes back with the quote marked in yellow; "
-                         "the X-Highlight-Page header says on which page (0: the quote was not found, nothing is marked)")
-def source(collection: str, rel_path: str, quote: str = Query("", max_length=2500), page: int = Query(0, ge=0), page_end: int = Query(0, ge=0)):
+def _stored_file(collection: str, rel_path: str) -> Path:
     base = {CFG.qdrant_collection: CFG.extract_dir, CFG.uploads_collection: CFG.uploads_dir}.get(collection)
     if base is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown collection.")
     path = (base / rel_path).resolve()
     if not path.is_relative_to(base.resolve()) or not path.is_file():   # no ../ escapes, only real files under the base folder
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found.")
+    return path
+
+
+@router.get("/source", summary="Open a source file", description="The original file of a source. With `quote` and `page` a PDF comes back with the quote marked in yellow; "
+                         "the X-Highlight-Page header says on which page (0: the quote was not found, nothing is marked)")
+def source(collection: str, rel_path: str, quote: str = Query("", max_length=2500), page: int = Query(0, ge=0), page_end: int = Query(0, ge=0)):
+    path = _stored_file(collection, rel_path)
     media = "application/pdf" if path.suffix.lower() == ".pdf" else "application/octet-stream"
     if quote and page and media == "application/pdf":
         try:
@@ -77,6 +82,21 @@ def source(collection: str, rel_path: str, quote: str = Query("", max_length=250
         except Exception as e:  # noqa: BLE001   the highlight is an extra: the reader still gets the original file
             logger.warning("Highlighting failed for %s: %s", rel_path, e)
     return FileResponse(path, media_type=media, filename=path.name, content_disposition_type="inline")
+
+
+@router.get("/page", summary="One page of a PDF as a picture", description="With `quote` the passage is marked in yellow and the page it stands on is shown. "
+                       "Headers: X-Page, X-Pages, X-Highlight-Top (0 to 1, how far down the page the mark starts; empty when nothing is marked)")
+def page_image(collection: str, rel_path: str, page: int = Query(1, ge=1), page_end: int = Query(0, ge=0), quote: str = Query("", max_length=2500)):
+    path = _stored_file(collection, rel_path)
+    if path.suffix.lower() != ".pdf":
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Only PDF pages can be shown here.")
+    try:
+        png, shown, pages, top = render_page(path, page, quote, page_end)
+    except Exception as e:  # noqa: BLE001   a damaged file must not look like a server fault
+        logger.warning("Page %s of %s could not be drawn: %s", page, rel_path, e)
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "This page could not be shown. Open the file instead.")
+    return Response(png, media_type="image/png", headers={"X-Page": str(shown), "X-Pages": str(pages), "X-Highlight-Top": "" if top is None else f"{top:.3f}",
+                                                          "Cache-Control": "private, max-age=600"})
 
 
 @router.get("/info", summary="What the server is running and how it is doing")
