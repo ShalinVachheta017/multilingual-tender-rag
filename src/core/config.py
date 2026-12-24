@@ -26,14 +26,11 @@ class AppConfig(BaseSettings):
     metadata_filename: str = "cleaned_metadata.xlsx"
 
     # ─── Models / Vector DB ────────────────────────────────────────────────
-    # Answer model (runs in Ollama). Compare these three later, one at a time:
-    #   ollama pull qwen2.5:1.5b   ->  1.0 GB, Apache 2.0  (baseline, the one active now)
-    #   ollama pull granite4.1:3b  ->  2.1 GB
-    #   ollama pull gemma3:4b      ->  3.4 GB
-    # To switch without editing code:  set RAGBOT_LLM_MODEL=gemma3:4b
-    llm_model:         str  = "qwen2.5:1.5b"
-    # llm_model:       str  = "granite4.1:3b"
-    # llm_model:       str  = "gemma3:4b"
+    # Answer model (runs in Ollama). Measured on the 32 verified dev questions (docs/RESULTS.md, 8 Dec 2026):
+    #   gemma3:4b     3.4 GB  answer 43%, right page cited 33%, refused 4/4 trick questions, p50 6.7 s  (default)
+    #   qwen2.5:1.5b  1.0 GB  answer 36%, never cites, refused 2/4, p50 1.8 s  (use on a small GPU)
+    # To switch without editing code:  set RAGBOT_LLM_MODEL=qwen2.5:1.5b
+    llm_model:         str  = "gemma3:4b"
     qdrant_url: str = "http://127.0.0.1:6333"   # not "localhost": on Windows that adds a fixed delay to new connections
 
 

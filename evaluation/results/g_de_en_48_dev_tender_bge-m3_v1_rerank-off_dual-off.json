@@ -8,12 +8,12 @@
     "reranker_model": "BAAI/bge-reranker-v2-m3",
     "dual_query": false,
     "llm_for_translation": null,
-    "commit": "51c43161",
-    "uncommitted_changes": false
+    "commit": "e3b78456",
+    "uncommitted_changes": true
   },
   "latency": {
-    "p50_s": 0.221,
-    "p95_s": 0.297
+    "p50_s": 0.244,
+    "p95_s": 0.327
   },
   "collection": "tender_bge-m3_v1",
   "dataset": "g_de_en_48.json",
@@ -29,7 +29,7 @@
       "tender_recall@10": 1.0,
       "evidence_recall@10": 0.8,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.41624999999999995
+      "evidence_mrr@10": 0.41380952380952385
     },
     "de": {
       "questions": 14,
@@ -41,7 +41,7 @@
       "tender_recall@10": 1.0,
       "evidence_recall@10": 0.9,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.5408333333333333
+      "evidence_mrr@10": 0.5383333333333333
     },
     "en": {
       "questions": 14,
@@ -53,7 +53,7 @@
       "tender_recall@10": 1.0,
       "evidence_recall@10": 0.7,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.29166666666666663
+      "evidence_mrr@10": 0.28928571428571426
     }
   },
   "slices": {
@@ -103,7 +103,7 @@
       "tender_recall@10": 1.0,
       "evidence_recall@10": 1.0,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.4479166666666667
+      "evidence_mrr@10": 0.4357142857142857
     },
     "category=single_fact": {
       "questions": 14,
@@ -139,7 +139,7 @@
       "tender_recall@10": 1.0,
       "evidence_recall@10": 1.0,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.4479166666666667
+      "evidence_mrr@10": 0.4357142857142857
     }
   },
   "rows": [
@@ -384,7 +384,7 @@
       "ocr": true,
       "has_evidence": true,
       "tender_rank": 1,
-      "evidence_rank": 8
+      "evidence_rank": 10
     },
     {
       "id": "q16_en",
@@ -393,7 +393,7 @@
       "ocr": true,
       "has_evidence": true,
       "tender_rank": 1,
-      "evidence_rank": 6
+      "evidence_rank": 7
     }
   ]
 }

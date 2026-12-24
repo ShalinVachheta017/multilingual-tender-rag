@@ -21,7 +21,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20047432",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q01_en",
@@ -41,7 +42,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20047432",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q02_de",
@@ -61,7 +63,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20046981",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q02_en",
@@ -81,7 +84,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20046981",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q03_de",
@@ -101,7 +105,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20046940",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q03_en",
@@ -121,7 +126,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20046940",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q04_de",
@@ -141,7 +147,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20047479",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q04_en",
@@ -161,7 +168,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20047479",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q05_de",
@@ -185,7 +193,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "211_101901032.pdf S.1: 'Bindefrist endet am 03.06.2023'",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q05_en",
@@ -209,7 +218,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "211_101901032.pdf S.1: 'Bindefrist endet am 03.06.2023'",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q06_de",
@@ -233,7 +243,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Bekanntmachung_Umfrage_Hort.pdf S.5: 'Bindefrist endet am 30.05.2023'",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q06_en",
@@ -257,7 +268,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Bekanntmachung_Umfrage_Hort.pdf S.5: 'Bindefrist endet am 30.05.2023'",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q07_de",
@@ -281,7 +293,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "211--Aufforderung-zur-Abgabe-eines-Angebots.pdf S.1: 'Bindefrist endet am 26.05.2023'",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q07_en",
@@ -305,7 +318,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "211--Aufforderung-zur-Abgabe-eines-Angebots.pdf S.1: 'Bindefrist endet am 26.05.2023'",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q08_de",
@@ -332,7 +346,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "beide Dokumente nötig (Bindefrist je Ausschreibung)",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q08_en",
@@ -359,7 +374,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "beide Dokumente nötig (Bindefrist je Ausschreibung)",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q09_de",
@@ -379,7 +395,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Die Vergabeunterlagen enthalten die Ausschreibung, nicht das Ergebnis. Bitte prüfen.",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q09_en",
@@ -399,7 +416,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Die Vergabeunterlagen enthalten die Ausschreibung, nicht das Ergebnis. Bitte prüfen.",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q10_de",
@@ -419,7 +437,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Die Vergabeunterlagen enthalten keine Angaben zu eingegangenen Angeboten. Bitte prüfen.",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q10_en",
@@ -439,16 +458,17 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Die Vergabeunterlagen enthalten keine Angaben zu eingegangenen Angeboten. Bitte prüfen.",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q11_de",
       "pair_id": "q11",
       "split": "dev",
-      "question": "Wie hoch ist die Menge an Steinsatz aus Wasserbausteinen CP 90/250 in Beton für die Errichtung von 3 RRB im GWG Görlitz-Markersdorf (Ausschussungsnummer 20047003)?",
+      "question": "Wie groß ist die Gesamtmenge an Steinsatz aus Wasserbausteinen CP 90/250 in Beton für alle 3 RRB im GWG Görlitz-Markersdorf (Ausschreibungsnummer 20047003)?",
       "language": "de",
       "category": "single_fact",
-      "expected_answer": "60,000 m",
+      "expected_answer": "42 m² (RRB 1: 10 m², RRB 2: 25 m², RRB 3: 7 m²)",
       "required_tender_ids": [
         "20047003"
       ],
@@ -463,8 +483,9 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Angebotsaufforderung.pdf S.79: erforderlich ist!) Die abgeleiteten Wassermengen sowie die Betriebsstunden sind zu erfassen und zu dokumentieren! 60,000 m ......................... ...........",
-      "verified_by_user": false,
-      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it."
+      "verified_by_user": true,
+      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it.",
+      "dropped": false
     },
     {
       "id": "q11_en",
@@ -473,7 +494,7 @@
       "question": "What is the quantity of stone insert made of water blocks CP 90/250 in concrete for the construction of 3 RRB in GWG Görlitz-Markersdorf (Procurement number 20047003)?",
       "language": "en",
       "category": "single_fact",
-      "expected_answer": "60,000 m",
+      "expected_answer": "42 m² (RRB 1: 10 m², RRB 2: 25 m², RRB 3: 7 m²)",
       "required_tender_ids": [
         "20047003"
       ],
@@ -488,8 +509,9 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Angebotsaufforderung.pdf S.79: erforderlich ist!) Die abgeleiteten Wassermengen sowie die Betriebsstunden sind zu erfassen und zu dokumentieren! 60,000 m ......................... ...........",
-      "verified_by_user": false,
-      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it."
+      "verified_by_user": true,
+      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it.",
+      "dropped": false
     },
     {
       "id": "q12_de",
@@ -513,8 +535,9 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "LV.pdf S.21: le: Edelstahl 1.4305 Mantel: Edelstahl 1.4057 Wellenabdichtung: einfachwirkende, hochwertige Gleitringdichtung 1 Stück elektronischer Drucktransmitter zur Abgan",
-      "verified_by_user": false,
-      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it."
+      "verified_by_user": true,
+      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it.",
+      "dropped": false
     },
     {
       "id": "q12_en",
@@ -538,8 +561,9 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "LV.pdf S.21: le: Edelstahl 1.4305 Mantel: Edelstahl 1.4057 Wellenabdichtung: einfachwirkende, hochwertige Gleitringdichtung 1 Stück elektronischer Drucktransmitter zur Abgan",
-      "verified_by_user": false,
-      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it."
+      "verified_by_user": true,
+      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it.",
+      "dropped": false
     },
     {
       "id": "q13_de",
@@ -563,7 +587,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Fragebogen zur Eignungspruefung.pdf S.1: Fragebogen zur Eignungsprüfung Bezeichnung Antwort Kriteriengewi chtung 1 Zulassung Angebote 1.1 Eignungs- und Angebotsprüfung A 1.1.1 Vorlage einer Berufs- ode",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q13_en",
@@ -587,7 +612,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Fragebogen zur Eignungspruefung.pdf S.1: Fragebogen zur Eignungsprüfung Bezeichnung Antwort Kriteriengewi chtung 1 Zulassung Angebote 1.1 Eignungs- und Angebotsprüfung A 1.1.1 Vorlage einer Berufs- ode",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q14_de",
@@ -611,7 +637,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "LV-Gehweg-Neunickritz-Langtext-geae..pdf S.40: altdeckschicht. Einzellängen bis 20,00 m. Fugenspalttiefe = 40 mm. Fugenspaltbreite = 20 mm. Mit heiß verarbeitbarer elastischer Fugenmasse Typ N1, einschließli",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q14_en",
@@ -635,7 +662,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "LV-Gehweg-Neunickritz-Langtext-geae..pdf S.40: altdeckschicht. Einzellängen bis 20,00 m. Fugenspalttiefe = 40 mm. Fugenspaltbreite = 20 mm. Mit heiß verarbeitbarer elastischer Fugenmasse Typ N1, einschließli",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q15_de",
@@ -659,8 +687,9 @@
       "ocr": true,
       "corpus_level": "full_L1",
       "evidence": "Verfahrens-, Angebots- und Vertragsbedingungen.pdf S.19 (gescannt, OCR): rforderlichen Mittel des / der Eignungsverleiher*in uneingeschränkt zur Verfügung stehen werden > und dass im Fall der wirtschaftlichen oder finanziellen Eignun",
-      "verified_by_user": false,
-      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it."
+      "verified_by_user": true,
+      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it.",
+      "dropped": false
     },
     {
       "id": "q15_en",
@@ -684,8 +713,9 @@
       "ocr": true,
       "corpus_level": "full_L1",
       "evidence": "Verfahrens-, Angebots- und Vertragsbedingungen.pdf S.19 (gescannt, OCR): rforderlichen Mittel des / der Eignungsverleiher*in uneingeschränkt zur Verfügung stehen werden > und dass im Fall der wirtschaftlichen oder finanziellen Eignun",
-      "verified_by_user": false,
-      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it."
+      "verified_by_user": true,
+      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it.",
+      "dropped": false
     },
     {
       "id": "q16_de",
@@ -694,7 +724,7 @@
       "question": "Wie hoch ist die maßgebende Betonbeton-Schnittfläche (As) für eine Seite der Lagerhalle laut Ausschreibung 20047431?",
       "language": "de",
       "category": "scanned_page",
-      "expected_answer": "14.46 cm2",
+      "expected_answer": "14,46 cm² je Meter Wand",
       "required_tender_ids": [
         "20047431"
       ],
@@ -709,7 +739,8 @@
       "ocr": true,
       "corpus_level": "full_L1",
       "evidence": "5429-18-Statik Betonkörper.pdf S.12 (gescannt, OCR): maß Acdey = 15 mm Biigel Cminob = 40 mm Betondeckung Cnomb = 55 mm -Langsbewehrung Cmin,| = 40 mm Betondeckung | Chom = 69 mm *1 Verlegemals Bügel Cub = 55 mm z",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q16_en",
@@ -718,7 +749,7 @@
       "question": "What is the specified concrete cross-sectional area (As) for one side of the warehouse according to bid 20047431?",
       "language": "en",
       "category": "scanned_page",
-      "expected_answer": "14.46 cm2",
+      "expected_answer": "14.46 cm² per metre of wall",
       "required_tender_ids": [
         "20047431"
       ],
@@ -733,7 +764,8 @@
       "ocr": true,
       "corpus_level": "full_L1",
       "evidence": "5429-18-Statik Betonkörper.pdf S.12 (gescannt, OCR): maß Acdey = 15 mm Biigel Cminob = 40 mm Betondeckung Cnomb = 55 mm -Langsbewehrung Cmin,| = 40 mm Betondeckung | Chom = 69 mm *1 Verlegemals Bügel Cub = 55 mm z",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q17_de",

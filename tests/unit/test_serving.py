@@ -31,7 +31,7 @@ def test_cache_key_changes_with_index_model_and_question(monkeypatch):
     cfg = qa.CFG
     base = qa.answer_key("Bis wann gilt die Frist?", cfg, 5, None, ["lib"])
     assert base == qa.answer_key("  bis WANN gilt   die Frist? ", cfg, 5, None, ["lib"])   # spacing and case do not matter
-    assert base != qa.answer_key("Bis wann gilt die Frist?", cfg, 5, "gemma3:4b", ["lib"])  # another model
+    assert base != qa.answer_key("Bis wann gilt die Frist?", cfg, 5, "qwen2.5:1.5b", ["lib"])  # another model
     assert base != qa.answer_key("Bis wann gilt die Frist?", cfg, 5, None, ["lib", "uploads"])  # another scope
     version["v"] = "lib:101"                                                                  # a document was added
     assert base != qa.answer_key("Bis wann gilt die Frist?", cfg, 5, None, ["lib"])

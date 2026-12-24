@@ -28,7 +28,8 @@ from src.core.config import CFG
 from src.core.qa import answer, context_hits
 
 HERE = Path(__file__).parent
-CITATION = re.compile(r"\[([^\[\]:]+?):p(\d+)(?:-(\d+))?\]")
+CITATION = re.compile(r"\[([^\[\]:]+?):(p[^\[\]]+)\]")     # [file.pdf:p3], [file.pdf:p3-4], [file.pdf:p19, p20; p79-80]
+PAGES = re.compile(r"p(\d+)(?:-(\d+))?")
 STOP = {"der", "die", "das", "und", "the", "and", "for", "ist", "sind", "von", "mit", "nicht", "eine", "einer", "den", "dem", "des"}
 
 
@@ -49,10 +50,11 @@ def answer_matches(expected: str, got: str, share: float = 0.6) -> bool:
 
 
 def citation_correct(text: str, files: list[str], pages: list[int]) -> bool:
-    for name, start, end in CITATION.findall(text):
-        lo, hi = int(start), int(end or start)
-        if any(Path(name.strip()).name == f and lo <= p <= hi for f, p in zip(files, pages)):
-            return True
+    for name, spans in CITATION.findall(text):
+        for start, end in PAGES.findall(spans):
+            lo, hi = int(start), int(end or start)
+            if any(Path(name.strip()).name == f and lo <= p <= hi for f, p in zip(files, pages)):
+                return True
     return False
 
 

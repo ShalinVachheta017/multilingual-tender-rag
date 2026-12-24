@@ -14,7 +14,7 @@ import re
 import time
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from pathlib import Path
+from pathlib import PureWindowsPath
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
 import requests
@@ -183,7 +183,8 @@ def retrieve_candidates(user_text: str, cfg=CFG, limit: Optional[int] = None,
 # ---------------------------------------------------------------------------
 
 def cite(hit: Hit) -> str:
-    name = Path(hit.source).name or "source"
+    # the stored path may be a Windows path; PureWindowsPath splits on \ and / on any OS (Linux Path would not)
+    name = PureWindowsPath(hit.payload.get("rel_path") or hit.source or "").name or "source"
     start, end = hit.payload.get("page_start"), hit.payload.get("page_end")
     if start is None:
         return f"[{name}]"

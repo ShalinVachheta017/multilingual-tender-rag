@@ -50,6 +50,8 @@ def test_answer_scoring():
     assert not answer_matches("Die Bindefrist endet am 03.06.2023.", "Die Bindefrist endet am 04.06.2023.")
     assert citation_correct("siehe [211_1.pdf:p1-2]", ["211_1.pdf"], [2])
     assert not citation_correct("siehe [211_1.pdf:p3]", ["211_1.pdf"], [2])
+    assert citation_correct("[A.pdf:p130-131; p79-80; p29-30]", ["A.pdf"], [79])   # several pages in one bracket
+    assert citation_correct("[A.pdf:p19, p20]", ["A.pdf"], [20])
 
 
 def test_api_refuses_when_no_key_is_configured(monkeypatch):
@@ -83,3 +85,9 @@ def test_rerank_blend_is_not_swamped_by_a_keyword_score(monkeypatch):
     vector_hit = qa.Hit(text="b", score=0.68, payload={}, page=1, source="y.pdf")
     out = qa._rerank("q", [keyword_hit, vector_hit], qa.CFG)
     assert out[0] is vector_hit
+
+
+def test_cite_shows_only_the_file_name_even_for_a_windows_path():
+    from src.core.qa import Hit, cite
+    hit = Hit(text="x", score=1.0, source="D:\\data\\extract\\20047433\\211.pdf", payload={"page_start": 1, "page_end": 1})
+    assert cite(hit) == "[211.pdf:p1]"
