@@ -41,7 +41,7 @@ def chat(request: ChatRequest):  # plain def: FastAPI runs it in a thread, so a 
         raise
     except Exception as e:
         logger.error("Chat error: %s", e, exc_info=True)
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, f"Chat failed: {e}")
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "The question could not be answered. Details are in the server log.")
 
 
 def _event(name: str, data: dict) -> str:
@@ -70,7 +70,7 @@ def chat_stream(request: ChatRequest):
             yield _event("error", {"status": e.status_code, "detail": e.detail})
         except Exception as e:  # noqa: BLE001
             logger.error("Stream error: %s", e, exc_info=True)
-            yield _event("error", {"status": 500, "detail": f"Chat failed: {e}"})
+            yield _event("error", {"status": 500, "detail": "The question could not be answered. Details are in the server log."})
 
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 

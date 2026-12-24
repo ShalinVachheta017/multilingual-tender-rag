@@ -1,8 +1,7 @@
-"""Step 2 of 3: build the Qdrant index from the PDFs in data/extract.
+"""Step 2 of 3: build the Qdrant index from the PDFs in data/extract_v1.
 
     python scripts/data_processing/embed.py --mode append     # keeps the collection (default, safe)
     python scripts/data_processing/embed.py --mode fresh      # DELETES the collection first
-    python scripts/data_processing/embed.py --mode ocr-only   # only PDFs that had no text before
     python scripts/data_processing/embed.py --tenders 20046891 20046893   # only these tenders (small test corpus)
     python scripts/data_processing/embed.py --from-chunks                 # embed saved chunks (see prepare_chunks.py)
 
@@ -32,8 +31,8 @@ def qdrant_is_ready(url: str, timeout_s: float = 3.0) -> bool:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Build or update the Qdrant index for the tender RAG system.")
-    p.add_argument("--mode", choices=["append", "fresh", "ocr-only"], default="append",
-                   help="append: keep the collection; fresh: delete and recreate it; ocr-only: only PDFs without text")
+    p.add_argument("--mode", choices=["append", "fresh"], default="append",
+                   help="append: keep the collection; fresh: delete and recreate it")
     p.add_argument("--collection", default=CFG.qdrant_collection, help="target Qdrant collection")
     p.add_argument("--batch", type=int, default=CFG.embed_batch_size, help="embedding batch size")
     p.add_argument("--flush", type=int, default=CFG.embed_flush_chunks, help="points to buffer before each upsert")
@@ -71,21 +70,16 @@ def main(argv: list[str] | None = None) -> None:
     if not args.no_health_check and not qdrant_is_ready(CFG.qdrant_url):
         sys.exit(f"Qdrant is not ready at {CFG.qdrant_url}/readyz. Start it with: docker compose up -d")
 
-    if args.from_chunks and args.mode == "ocr-only":
-        sys.exit("--from-chunks cannot be combined with --mode ocr-only (the chunks are already OCR'd).")
     keep_awake()
     started = time.time()
     try:
-        if args.mode == "ocr-only":
-            Indexer(CFG, fresh=False).build_ocr_only(extract_dir=extract_dir, tenders=args.tenders)
+        if args.mode == "fresh":
+            print("mode fresh: the existing collection will be deleted and recreated")
+        indexer = Indexer(CFG, fresh=(args.mode == "fresh"), resume=not args.no_resume)
+        if args.from_chunks:
+            indexer.build_from_chunks(Path(args.chunks_file or CFG.chunks_path), extract_dir, tenders=args.tenders)
         else:
-            if args.mode == "fresh":
-                print("mode fresh: the existing collection will be deleted and recreated")
-            indexer = Indexer(CFG, fresh=(args.mode == "fresh"), resume=not args.no_resume)
-            if args.from_chunks:
-                indexer.build_from_chunks(Path(args.chunks_file or CFG.chunks_path), extract_dir, tenders=args.tenders)
-            else:
-                indexer.build(extract_dir=extract_dir, tenders=args.tenders, workers=args.workers)
+            indexer.build(extract_dir=extract_dir, tenders=args.tenders, workers=args.workers)
     except KeyboardInterrupt:
         sys.exit("Interrupted.")
     print(f"Done in {time.time() - started:.1f}s. Next: python scripts/deployment/build_bm25_index.py")

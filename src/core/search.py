@@ -166,7 +166,7 @@ def rrf(result_sets: List[Sequence], k: int = 60) -> list:
     return sorted(items.values(), key=lambda item: scores[str(item.id)], reverse=True)
 
 
-def _search_bm25_hits(query_text: str, limit: int, collection: Optional[str] = None) -> List[ScoredHit]:
+def search_keywords(query_text: str, limit: int, collection: Optional[str] = None) -> List[ScoredHit]:
     """BM25 search, then fetch the matching points (text + payload) from Qdrant."""
     from .hybrid_search import search_bm25
 
@@ -186,7 +186,7 @@ def search_hybrid(query_text: str, limit: Optional[int] = None, collection: Opti
     limit = int(limit or CFG.topk_candidate)
     dense = search_dense(query_text, limit=limit, collection=collection)
     try:
-        bm25 = _search_bm25_hits(query_text, limit, collection)
+        bm25 = search_keywords(query_text, limit, collection)
     except Exception as e:
         logger.warning("BM25 failed, using dense only: %s", e)
         return dense[:limit]

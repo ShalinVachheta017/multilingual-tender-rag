@@ -1,8 +1,7 @@
 # core/index.py
 from __future__ import annotations
 from pathlib import Path
-from typing import List, Dict, Optional
-import hashlib
+from typing import List, Optional
 import time
 from concurrent.futures import ProcessPoolExecutor
 from itertools import repeat
@@ -15,9 +14,8 @@ from qdrant_client import QdrantClient
 from qdrant_client.http import models as qmodels
 from sentence_transformers import SentenceTransformer
 
-from .chunking import PageAwareChunker
 from .prepare import init_worker, prepare_record, read_records
-from .io import PDFLoader, ExcelMetadataJoiner, clean_text
+from .io import ExcelMetadataJoiner, clean_text
 from .config import CFG
 
 
@@ -68,8 +66,6 @@ class Indexer:
         self._ensure_collection(self.effective_dim)
 
         # ---- helpers ----
-        self.loader = PDFLoader()  # swap to OCR mode in build_ocr_only()
-        self.chunker = PageAwareChunker(cfg.chunk_size, cfg.chunk_overlap)
         self.joiner = ExcelMetadataJoiner()
 
         # ---- text put in front of every chunk (empty for BGE-M3, "search_document: " for Jina) ----
@@ -179,22 +175,9 @@ class Indexer:
         return str(uuid5(NAMESPACE_URL, f"{rel_path}|{doc_hash}|{chunk_idx}"))
 
     @staticmethod
-    def _tender_id(pdf: Path, base: Path) -> str:
-        """The first folder under the extract dir is the tender id (see ZipIngestor)."""
-        parts = pdf.relative_to(base).parts
-        return parts[0] if len(parts) > 1 else ""
-
-    @staticmethod
     def _list_pdfs(base: Path, tenders: Optional[List[str]]) -> List[Path]:
         roots = [base / t for t in tenders] if tenders else [base]
         return sorted(p for r in roots for p in r.rglob("*.pdf") if p.is_file())   # a folder can be named "x.pdf"
-
-    def _hash_file(self, pdf_path: Path) -> str:
-        """Robust file hash (fallback to path string if read fails)."""
-        try:
-            return hashlib.sha1(pdf_path.read_bytes()).hexdigest()
-        except Exception:
-            return hashlib.sha1(str(pdf_path).encode("utf-8")).hexdigest()
 
     def _records_live(self, pdfs: List[Path], base: Path, workers: int):
         """Yield one record per PDF. Reading, OCR and chunking are the CPU part of the work.
@@ -318,122 +301,3 @@ class Indexer:
         tqdm.write("Indexing complete!")
         tqdm.write(f"Processed: {processed_files}/{total} files")
         tqdm.write(f"Total chunks upserted: {total_chunks}")
-
-    def build_ocr_only(self, extract_dir: Path | None = None, tenders: Optional[List[str]] = None):
-        """
-        Process only OCR-needing PDFs (does NOT recreate collection).
-        Heuristic: files with no extractable text via PDFLoader(use_ocr=False)
-        """
-        base = Path(extract_dir or self.cfg.extract_dir)
-        skipped_files: List[Path] = []
-        loader_no_ocr = PDFLoader(use_ocr=False)
-
-        for pdf in self._list_pdfs(base, tenders):
-            try:
-                pages = loader_no_ocr.load_pages(pdf)
-                if not pages or sum(len(p.text or "") for p in pages) == 0:
-                    skipped_files.append(pdf)
-            except Exception:
-                skipped_files.append(pdf)
-
-        tqdm.write(f"Found {len(skipped_files)} previously skipped files for OCR processing")
-        if not skipped_files:
-            tqdm.write("No skipped files found! All documents already processed.")
-            return
-
-        # Enable OCR for this processing
-        self.loader = PDFLoader(use_ocr=True)
-
-        BUFFER_SIZE = int(self.cfg.embed_flush_chunks)
-        points_buffer: List[qmodels.PointStruct] = []
-        new_chunks_count = 0
-        processed_files = 0
-
-        for i, pdf_path in enumerate(tqdm(skipped_files, desc="OCR PDFs", unit="file"), start=1):
-            try:
-
-                pages = self.loader.load_pages(pdf_path)
-                if not pages or sum(len(p.text or "") for p in pages) == 0:
-                    tqdm.write(f" Still no text after OCR: {pdf_path.name}")
-                    continue
-
-                chunks = self.chunker.split(pages)
-                if not chunks:
-                    tqdm.write(f" No chunks created: {pdf_path.name}")
-                    continue
-
-                h = self._hash_file(pdf_path)
-                tender_id = self._tender_id(pdf_path, base)
-
-                payloads: List[Dict] = []
-                texts: List[str] = []
-                for c in chunks:
-                    meta = self.joiner.enrich(c.source_path, {**c.meta, "dtad_id": tender_id})
-                    base_payload = c.payload()
-                    pl = {
-                        **base_payload,
-                        **meta,
-                        "source_path": str(base_payload.get("source_path") or c.source_path or ""),
-                        "doc_hash": h,
-                        "dtad_id": tender_id,
-                        "rel_path": pdf_path.relative_to(base).as_posix(),
-                        "text": (c.text or "")[:1500],
-                        "processed_with_ocr": True,
-                    }
-                    payloads.append(pl)
-                    texts.append(c.text or "")
-
-                vecs = self._embed(texts)
-
-                for v, pl in zip(vecs, payloads):
-                    cid = int(pl.get("chunk_idx", -1))
-                    points_buffer.append(
-                        qmodels.PointStruct(
-                            id=self._point_id(pl["rel_path"], pl["doc_hash"], cid),
-                            vector=v.tolist(),
-                            payload=pl,
-                        )
-                    )
-
-                if len(points_buffer) >= BUFFER_SIZE:
-                    self.client.upsert(
-                        collection_name=self.cfg.qdrant_collection,
-                        points=points_buffer,
-                        wait=False,
-                    )
-                    tqdm.write(f"Uploaded OCR batch: {len(points_buffer)} points")
-                    new_chunks_count += len(points_buffer)
-                    points_buffer.clear()
-
-                processed_files += 1
-                if self.device == "cuda":
-                    torch.cuda.empty_cache()
-
-                tqdm.write(f"Added {len(chunks)} OCR chunks from {pdf_path.name}")
-
-            except Exception as e:
-                tqdm.write(f"Error processing {pdf_path.name}: {e}")
-                continue
-
-        # Final batch upload
-        if points_buffer:
-            self.client.upsert(
-                collection_name=self.cfg.qdrant_collection,
-                points=points_buffer,
-                wait=False,
-            )
-            tqdm.write(f"Final OCR upload: {len(points_buffer)} points")
-            new_chunks_count += len(points_buffer)
-
-        # Basic OCR stats if PDFLoader tracks any
-        if hasattr(self.loader, "get_ocr_stats"):
-            ocr_stats = self.loader.get_ocr_stats()
-            tqdm.write("\nOCR Processing Complete!")
-            tqdm.write(f"Files processed: {processed_files}")
-            tqdm.write(f"New chunks added: {new_chunks_count}")
-            tqdm.write(f"OCR attempts: {ocr_stats.get('attempted', 'n/a')}")
-            tqdm.write(f"OCR successful: {ocr_stats.get('successful', 'n/a')}")
-            tqdm.write(f"OCR failed: {ocr_stats.get('failed', 'n/a')}")
-
-        if new_chunks_count > 0:
-            tqdm.write("Your German document RAG system now has enhanced coverage!")
