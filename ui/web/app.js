@@ -300,7 +300,7 @@ async function ask(question) {
         if (!data.refused && data.verified != null) answer.append(proofNote(data));
         if (data.refused) {
           answer.dataset.state = "refused";
-          answer.append(el("p", { className: "refusal-note", textContent: data.reason === "model" ? "The model found nothing in the passages below that answers this." : "The best passages were too weak to answer from. Try another wording, or add the document." }));
+          answer.append(el("p", { className: "refusal-note", textContent: data.reason === "outcome" ? "Tender documents are written before the contract is awarded, so they do not say how the tender ended." : data.reason === "model" ? "The model found nothing in the passages below that answers this." : "The best passages were too weak to answer from. Try another wording, or add the document." }));
         }
         const t = data.timings || {};
         meta.append(el("span", { textContent: data.cached ? `From cache, ${Math.round((t.total || 0) * 1000)} ms` : `Answered in ${fmtS(t.total)}` }));

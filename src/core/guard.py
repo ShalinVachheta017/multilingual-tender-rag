@@ -15,3 +15,38 @@ ASKS_FOR_LINK = re.compile(r"\b(?:links?|urls?|web\w*|internet\w*|homepage|onlin
 
 def without_links(text: str, question: str) -> str:
     return text if ASKS_FOR_LINK.search(question) else LINK.sub("(link removed)", text)
+
+
+# A call for bids is written before anyone has won, so the library cannot say how a tender ended (searched: no page names a winner).
+# The small model invents it anyway: it named a winner, an invoice sum or an excluded bidder in 10 of 22 such questions (24 Dec 2026).
+# Only what already happened: "When will the contract be awarded?" and "Why are bids excluded?" are answered from the documents.
+_BIDDER = r"(?:bidders?|compan\w+|firms?|contractors?|suppliers?|bieter\w*|firm\w+|unternehmen|auftragnehmer\w*)"
+_OUTCOME = re.compile("|".join([
+    # who won
+    rf"\bwho won\b|\b{_BIDDER}\b[^?]*\b(?:won|(?:was|were|has been|got) (?:awarded|chosen|selected))\b|\b(?:winning|successful) (?:bid|offer|compan|firm|contractor)\w*|\bwinner\b",
+    r"\b(?:who|whom)\b[^?]*\b(?:(?:was|were|has been|got)\b[^?]*\b(?:awarded|given)|(?:got|received|secured) the (?:contract|job|award))\b"
+    rf"|\b{_BIDDER}\b[^?]*\b(?:got|received|secured) the (?:contract|job|award)\b",
+    rf"\b(?:wer|{_BIDDER})\b[^?]*\b(?:gewonnen|gewann|(?:zuschlag|auftrag)[^?]*(?:erhalten|bekommen|erhielt|bekam)|(?:erhielt|bekam)[^?]*(?:zuschlag|auftrag))\b|\bgewinner\w*",
+    r"\ban (?:wen|welche\w*)\b[^?]*\b(?:wurde|ging|hat)\b[^?]*(?:vergeben|erteilt|ging|auftrag|zuschlag)|\bwem wurde\b[^?]*\b(?:erteilt|zugeschlagen)\b",
+    # who was excluded, how many took part
+    rf"\b{_BIDDER}\b[^?]*\b(?:was|were|has been|got) (?:excluded|disqualified|rejected)\b|\b{_BIDDER}\b[^?]*\b(?:wurden?|worden)\b[^?]*\b(?:ausgeschlossen|abgelehnt|nicht berücksichtigt)\b"
+    rf"|\bwurden?\b[^?]*\b{_BIDDER}\b[^?]*\b(?:ausgeschlossen|abgelehnt)\b",
+    r"\bhow many (?:\w+ )?(?:bids?|bidders?|offers?|compan\w+|firms?)\b[^?]*\b(?:were (?:received|submitted)|came in|(?:did|have|has)\b[^?]*(?:receive|submit|bid|part)\w*|participated|took part|submitted)",
+    r"\bwie ?viele\b[^?]*\b(?:angebote|bieter|firmen|unternehmen)\b[^?]*\b(?:(?:sind|wurden|haben)\b[^?]*(?:eingegangen|eingereicht|abgegeben|teilgenommen|beteiligt)|gingen[^?]*ein)\b",
+    # what it cost in the end, when the work was accepted
+    r"\b(?:what was|how (?:much|high) was)\b[^?]*\bfinal (?:invoice|bill|account|cost|price)|\bhow much did\b[^?]*\b(?:cost|charge|invoice)\b[^?]*\b(?:in the end|finally|in total)|\bwhat did\b[^?]*\bcost in the end\b",
+    r"\b(?:wie hoch|welche\w*)\b[^?]*\b(?:war|fiel|betrug|waren)\b[^?]*\b(?:schlussrechnung\w*|endabrechnung|endkosten|tatsächlichen kosten)|\bwie (?:teuer|hoch) war\b[^?]*\bam ende\b|\b(?:am ende|letzt\w*|schließlich|tatsächlich) gekostet\b|\bwhat was the (?:lowest|cheapest|best) (?:bid|offer)\b"
+    r"|\bwar\b[^?]*\b(?:günstigste\w*|billigste\w*|erfolgreiche\w*) (?:bieter|angebot|firma|unternehmen)\b",
+    r"\b(?:when|on wh\w+ (?:day|date))\b[^?]*\b(?:was|were)\b[^?]*\b(?:works?|contract)\b[^?]*\b(?:accepted|approved|handed over|signed)\b",
+    r"\b(?:wann|an welchem (?:tag|datum))\b[^?]*\bwurden?\b[^?]*\b(?:\w*arbeit\w*|leistung\w*|vertrag|bauwerk)\b[^?]*\b(?:abgenommen|übergeben|unterschrieben|unterzeichnet)\b",
+]), re.IGNORECASE)
+# A rule or a plan, not something that happened: "What must the winning bidder submit?"
+_RULE_OR_PLAN = re.compile(r"\b(?:must|shall|should|will|may|can|could|ha(?:s|ve) to|needs?|muss|müssen|soll\w*|darf|dürfen|kann|können|wird|werden)\b", re.IGNORECASE)
+_TITLE = re.compile(r'[„“”"«»][^„“”"«»]*[„“”"«»]')
+
+
+def asks_for_outcome(question: str) -> bool:
+    """True when the question asks how a finished tender ended: winner, excluded bidders, bids received, final cost, acceptance."""
+    # ponytail: a word list for German and English; other wordings still reach the model
+    bare = _TITLE.sub(" ", question)
+    return bool(_OUTCOME.search(bare)) and not _RULE_OR_PLAN.search(bare)

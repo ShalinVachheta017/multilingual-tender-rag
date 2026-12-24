@@ -181,7 +181,7 @@ def main() -> None:
         res = answer(q["question"], model=args.model)
         total = time.perf_counter() - t0
         files, pages = q["required_files"], q["required_pages"]
-        prompt_hits = [] if res.reason in ("no_hits", "low_rerank_score") else context_hits(res.hits, CFG.max_context_chars)
+        prompt_hits = [] if res.reason in ("no_hits", "outcome", "low_rerank_score") else context_hits(res.hits, CFG.max_context_chars)
         row = {
             "id": q["id"], "language": q.get("language"), "category": q["category"], "answerable": q["answerable"],
             "has_evidence": bool(files),
