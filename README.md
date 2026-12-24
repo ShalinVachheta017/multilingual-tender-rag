@@ -62,14 +62,14 @@ Default setting: hybrid search, reranker, German translation of English question
 | Questions (answerable / trick) | 28 / 4 |
 | Right tender in the top 5 | 100% |
 | Right page in the top 5 | 80% |
-| Answer correct | 43% |
-| Right page cited in the answer | 45% |
+| Answer correct | 64% |
+| Right page cited in the answer | 58% |
 | Trick questions refused | 100% |
-| Answerable questions refused by mistake | 0% |
-| Time to answer, median / slowest 5% | 3.219 s / 6.301 s |
+| Answerable questions refused by mistake | 4% |
+| Time to answer, median / slowest 5% | 4.519 s / 6.549 s |
 <!-- results:end -->
 
-The right tender is always found on the dev questions and the right page usually is; the weak spot is the 4B local model, which often answers wrong with the right page in front of it. The automatic answer check is strict: it also fails a correct title translated into English. With 20 to 30 questions per split, one question moves a score by 3 to 5 points: read the numbers as signals, not as proof.
+The right tender is always found on the dev questions and the right page usually is; the weak spot is the 4B local model, which often answers wrong with the right page in front of it. The 8 deadline questions among the 28 are answered by code from the stored dates, all 8 correctly; the model gets 10 of the other 20 right. That part was built on these dev questions, so only the sealed test split will show how well it holds. The app's note "Quote found in the source" means the quoted words are really there, not that the answer is right: 9 of the 10 wrong answers carry a real quote. The automatic answer check is strict: it also fails a correct title translated into English. With 20 to 30 questions per split, one question moves a score by 3 to 5 points: read the numbers as signals, not as proof.
 
 See **[docs/RESULTS.md](docs/RESULTS.md)** for retrieval (tender and page recall@k, MRR, by language and by question type), answers (answer match, citation correctness, false refusals, refusals on unanswerable questions), the first failing stage of every miss, and latency per stage (p50/p95).
 
@@ -86,10 +86,12 @@ See **[docs/RESULTS.md](docs/RESULTS.md)** for retrieval (tender and page recall
 | The evaluation measured plain search, not the pipeline users get | code review | `run_eval.py --pipeline`, shared `answer()` |
 | The app compared a fusion score (about 0.03) with a 0.35 threshold, so it always fell back | code review | refusal decided on the reranker score, in one shared function |
 | Only PDFs were indexed; 73 of 105 tenders also carry GAEB bills of quantities | file-type inventory | Word, Excel and GAEB readers, collection `_v2` (page in the top 5 up, page ranking down on the dev set, so `_v1` stays the default) |
-| qwen2.5:1.5b never wrote a source in its answer and answered 2 of 4 trick questions | answer evaluation, 32 verified questions | default model gemma3:4b: similar answer score, but cites the right page in 45% of answers that have one and refuses 4 of 4 |
+| qwen2.5:1.5b never wrote a source in its answer and answered 2 of 4 trick questions | answer evaluation, 32 verified questions | default model gemma3:4b, which cited its sources and refused 4 of 4. With the later answer check, qwen2.5:1.5b refuses 17 of 28 answerable questions, gemma3:4b 1 of 28 |
 | English questions with a German tender title were taken for German (9 of 24), so they were not translated and got German answers | reading the answers | detect the language without the quoted title: right page in the top 5 from 70% to 80% |
 | 8 of 32 answers cited `datei.pdf`, a file that does not exist: the model copied the example from the prompt | reading the answers | example removed, invented file names are now counted: 0 of 32 |
 | With the database down, every question got "not found in the documents" | an evaluation run scoring 0% | an outage is now an error, unit test added |
+| The model picked the wrong date from pages holding several, and could not say which of two deadlines is later | reading the wrong answers | deadlines read once at indexing and compared by code: 8 of 8 deadline questions right, 2 of 8 before |
+| A new prompt asking for a quote made the model answer 3 of 4 trick questions | full dev run before merging | fixed JSON reply that first asks "is it in the sources?", then a second call that checks the quote: 4 of 4 refused |
 | The citation check missed answers citing several pages in one bracket (`[file.pdf:p130-131; p79-80]`) | reading the answers behind a 0% score | parser reads every page in the bracket, unit test added |
 
 ---
