@@ -133,6 +133,8 @@ python scripts/data_processing/extract_facts.py                  # key dates of 
 $env:RAGBOT_API_KEY = "<choose-a-key>"; uvicorn src.api.main:app
 #   web app:   http://localhost:8000/app/#key=<choose-a-key>      (upload documents, ask, open the source page)
 #   REST docs: http://localhost:8000/api/docs
+#   without a language model: $env:RAGBOT_USE_LLM = "false" before uvicorn. Ollama is never called: deadlines, issuer, place,
+#   filters and counts are still answered by code, every other question shows the best matching pages to read
 
 # Measure it
 python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev --pipeline

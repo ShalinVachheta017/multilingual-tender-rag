@@ -191,3 +191,19 @@ def test_an_outcome_question_is_refused_for_the_library_but_not_for_uploads():
     upload = retrieval.Hit("Zuschlag: Bau GmbH", 1.0, {"collection": CFG.uploads_collection}, rerank_score=0.9)
     assert qa._refusal_reason(q, [library], CFG) == "outcome"
     assert qa._refusal_reason(q, [library, upload], CFG) == ""
+
+
+def test_without_the_model_the_best_page_is_shown_and_ollama_is_never_called(monkeypatch):
+    from src.core import llm, retrieval
+    cfg = qa.CFG.model_copy(update={"use_llm": False})
+    for module in (qa, llm, retrieval):
+        monkeypatch.setattr(module, "client", lambda: pytest.fail("Ollama must not be called"))
+    monkeypatch.setattr(retrieval, "_resolve_collections", lambda c, cfg: ["c"])
+    monkeypatch.setattr(retrieval, "_search_all", lambda *a: [hit("Einleitung\nDie Fugentiefe beträgt 40 mm")])
+    monkeypatch.setattr(retrieval, "_rerank", lambda q, hits, cfg: hits)
+    monkeypatch.setattr(qa, "_resolve_collections", lambda c, cfg: ["c"])
+    for question in ("How deep is the joint?", "Wie groß ist die Fugentiefe?"):
+        a = qa.answer(question, cfg)
+        assert a.reason == "no_model" and "[doc1.pdf:p1]" in a.text and not a.verified and not a.refused
+        assert [e["type"] for e in qa.answer_stream(question, cfg, use_cache=False)] == ["sources", "token", "done"]
+    assert "Fugentiefe" in a.citations[0]["quote"]

@@ -92,6 +92,7 @@ class AppConfig(BaseSettings):
     llm_num_ctx:       int    = 4096   # Ollama context window in tokens; must hold the context above plus the answer
 
     # ─── Serving: speed, caching, load ────────────────────────────────────
+    use_llm:               bool = True    # False = Ollama is never called: code answers what it can, other questions get the best page to read
     llm_timeout_s:         int  = 120     # one model call; a cold start alone takes about a minute
     llm_keep_alive:        str  = "30m"   # Ollama keeps the model loaded between questions (no reload, no cold start)
     cache_enabled:         bool = True    # answer cache; the key contains the index version, model and settings

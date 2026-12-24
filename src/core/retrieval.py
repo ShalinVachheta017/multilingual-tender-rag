@@ -123,7 +123,7 @@ def retrieve_candidates(user_text: str, cfg=CFG, limit: Optional[int] = None,
 
     t0 = time.perf_counter()
     queries = [user_text]
-    if cfg.force_german_retrieval or cfg.dual_query:
+    if cfg.use_llm and (cfg.force_german_retrieval or cfg.dual_query):   # the translation is a model call
         german = user_text if language_of(user_text) == "de" else _translate_to_de(user_text)
         queries = [user_text, german] if cfg.dual_query else [german]
     t["translate"] = time.perf_counter() - t0

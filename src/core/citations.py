@@ -103,7 +103,7 @@ def _numbers(text: str, ignore: str = "") -> List[str]:
     return [n for n in dict.fromkeys(squash(x) for x in _NUMBER.findall(text)) if len(n) > 1 and n not in known]
 
 
-def _best_line(source: Source, answer: str, question: str) -> str:
+def best_line(source: Source, answer: str, question: str) -> str:
     """The line of the source that shares most with the answer, for when the model gave no usable quote."""
     numbers = _numbers(answer, question)
     words = {squash(w) for w in re.findall(r"[^\W\d_]{4,}", answer)}
@@ -136,7 +136,7 @@ def resolve(model_text: str, question: str, sources: List[Source]) -> Resolved:
 
     citations, unknown = [], [n for n in numbers if not any(find_squashed(n, bodies[s.number]) >= 0 for s in cited)]
     for s in cited:
-        own_quote = quote if s is proof else _best_line(s, plain, question)
+        own_quote = quote if s is proof else best_line(s, plain, question)
         pl = s.hit.payload if s.hit else {}
         citations.append({"label": s.label, "quote": own_quote, "quoted_by_model": s is proof, "tender_id": pl.get("dtad_id") or None,
                           "rel_path": pl.get("rel_path"), "collection": pl.get("collection"),
