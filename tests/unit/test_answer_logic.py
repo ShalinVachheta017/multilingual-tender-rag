@@ -69,6 +69,13 @@ def test_answer_scoring_accepts_right_answers_and_rejects_wrong_ones():
     assert not answer_matches(pair, "300.000,00 € für Personenschäden")
 
 
+def test_a_citation_of_an_unknown_file_is_noticed_and_the_prompt_suggests_none():
+    from run_answers import invented_citation
+    hits = [hit("Text", page=1)]
+    assert invented_citation("siehe [datei.pdf:p3]", hits) and not invented_citation("siehe [doc1.pdf:p1]", hits)
+    assert "datei.pdf" not in qa.build_prompt("Bis wann gilt die Frist?", hits)
+
+
 def test_an_english_question_with_a_german_title_is_english():
     question = "Which contracting authority issued the tender “Zimmer- und Holzbauarbeiten für eine Denkmalpflege” (20047432)?"
     assert {qa.language_of(question) for _ in range(5)} == {"en"}

@@ -7,13 +7,13 @@
     "rerank": false,
     "reranker_model": "BAAI/bge-reranker-v2-m3",
     "dual_query": true,
-    "llm_for_translation": "qwen2.5:1.5b",
-    "commit": "e3b78456",
+    "llm_for_translation": "gemma3:4b",
+    "commit": "84dc3352",
     "uncommitted_changes": true
   },
   "latency": {
-    "p50_s": 0.284,
-    "p95_s": 0.924
+    "p50_s": 0.739,
+    "p95_s": 1.63
   },
   "collection": "tender_bge-m3_v1",
   "dataset": "g_de_en_48.json",
@@ -23,13 +23,13 @@
       "questions": 28,
       "with_page_evidence": 20,
       "tender_recall@1": 1.0,
-      "evidence_recall@1": 0.25,
+      "evidence_recall@1": 0.3,
       "tender_recall@5": 1.0,
-      "evidence_recall@5": 0.6,
+      "evidence_recall@5": 0.7,
       "tender_recall@10": 1.0,
-      "evidence_recall@10": 0.8,
+      "evidence_recall@10": 0.75,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.39595238095238094
+      "evidence_mrr@10": 0.43916666666666665
     },
     "de": {
       "questions": 14,
@@ -47,13 +47,13 @@
       "questions": 14,
       "with_page_evidence": 10,
       "tender_recall@1": 1.0,
-      "evidence_recall@1": 0.1,
+      "evidence_recall@1": 0.2,
       "tender_recall@5": 1.0,
-      "evidence_recall@5": 0.4,
+      "evidence_recall@5": 0.6,
       "tender_recall@10": 1.0,
-      "evidence_recall@10": 0.7,
+      "evidence_recall@10": 0.6,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.25357142857142856
+      "evidence_mrr@10": 0.33999999999999997
     }
   },
   "slices": {
@@ -87,23 +87,23 @@
       "tender_recall@1": 1.0,
       "evidence_recall@1": 0.5,
       "tender_recall@5": 1.0,
-      "evidence_recall@5": 1.0,
+      "evidence_recall@5": 0.5,
       "tender_recall@10": 1.0,
-      "evidence_recall@10": 1.0,
+      "evidence_recall@10": 0.5,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.625
+      "evidence_mrr@10": 0.5
     },
     "category=scanned_page": {
       "questions": 4,
       "with_page_evidence": 4,
       "tender_recall@1": 1.0,
-      "evidence_recall@1": 0.25,
+      "evidence_recall@1": 0.5,
       "tender_recall@5": 1.0,
-      "evidence_recall@5": 0.5,
+      "evidence_recall@5": 0.75,
       "tender_recall@10": 1.0,
       "evidence_recall@10": 1.0,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.44166666666666665
+      "evidence_mrr@10": 0.575
     },
     "category=single_fact": {
       "questions": 14,
@@ -111,11 +111,11 @@
       "tender_recall@1": 1.0,
       "evidence_recall@1": 0.21428571428571427,
       "tender_recall@5": 1.0,
-      "evidence_recall@5": 0.5714285714285714,
+      "evidence_recall@5": 0.7142857142857143,
       "tender_recall@10": 1.0,
       "evidence_recall@10": 0.7142857142857143,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.3501700680272109
+      "evidence_mrr@10": 0.39166666666666666
     },
     "ocr=False": {
       "questions": 24,
@@ -123,23 +123,23 @@
       "tender_recall@1": 1.0,
       "evidence_recall@1": 0.25,
       "tender_recall@5": 1.0,
-      "evidence_recall@5": 0.625,
+      "evidence_recall@5": 0.6875,
       "tender_recall@10": 1.0,
-      "evidence_recall@10": 0.75,
+      "evidence_recall@10": 0.6875,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.38452380952380955
+      "evidence_mrr@10": 0.40520833333333334
     },
     "ocr=True": {
       "questions": 4,
       "with_page_evidence": 4,
       "tender_recall@1": 1.0,
-      "evidence_recall@1": 0.25,
+      "evidence_recall@1": 0.5,
       "tender_recall@5": 1.0,
-      "evidence_recall@5": 0.5,
+      "evidence_recall@5": 0.75,
       "tender_recall@10": 1.0,
       "evidence_recall@10": 1.0,
       "tender_mrr@10": 1.0,
-      "evidence_mrr@10": 0.44166666666666665
+      "evidence_mrr@10": 0.575
     }
   },
   "rows": [
@@ -231,7 +231,7 @@
       "ocr": false,
       "has_evidence": true,
       "tender_rank": 1,
-      "evidence_rank": 7
+      "evidence_rank": 2
     },
     {
       "id": "q06_de",
@@ -267,7 +267,7 @@
       "ocr": false,
       "has_evidence": true,
       "tender_rank": 1,
-      "evidence_rank": 7
+      "evidence_rank": 5
     },
     {
       "id": "q08_de",
@@ -285,7 +285,7 @@
       "ocr": false,
       "has_evidence": true,
       "tender_rank": 1,
-      "evidence_rank": 4
+      "evidence_rank": null
     },
     {
       "id": "q11_de",
@@ -303,7 +303,7 @@
       "ocr": false,
       "has_evidence": true,
       "tender_rank": 1,
-      "evidence_rank": 3
+      "evidence_rank": 2
     },
     {
       "id": "q12_de",
@@ -375,7 +375,7 @@
       "ocr": true,
       "has_evidence": true,
       "tender_rank": 1,
-      "evidence_rank": 2
+      "evidence_rank": 1
     },
     {
       "id": "q16_de",
@@ -393,7 +393,7 @@
       "ocr": true,
       "has_evidence": true,
       "tender_rank": 1,
-      "evidence_rank": 6
+      "evidence_rank": 5
     }
   ]
 }

@@ -21,7 +21,7 @@ import re
 import sys
 import time
 from collections import Counter
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from run_eval import evidence_match, git_state, percentile
 
@@ -97,6 +97,12 @@ def citation_correct(text: str, files: list[str], pages: list[int]) -> bool:
     return False
 
 
+def invented_citation(text: str, hits) -> bool:
+    """True when the answer cites a file that was not in the prompt (a small model copies or makes up names)."""
+    known = {PureWindowsPath((h.payload or {}).get("rel_path") or h.source or "").name for h in hits}
+    return any(Path(name.strip()).name not in known for name, _ in CITATION.findall(text))
+
+
 def pair_answers(questions: list[dict]) -> dict[str, list[str]]:
     """Question id -> the expected answers of its German/English pair."""
     pairs: dict[str, list[str]] = {}
@@ -159,6 +165,7 @@ def main() -> None:
             "language_ok": language_of(re.sub(r"\[[^\]]*\]", " ", res.text)) == q.get("language"),   # rough on very short answers
             "answer_match": (not res.refused) and answer_matches(expected[q["id"]], res.text) if q["answerable"] else None,
             "citation_correct": citation_correct(res.text, files, pages) if files and not res.refused else None,
+            "invented_citation": invented_citation(res.text, prompt_hits),
             "top_rerank_score": res.hits[0].rerank_score if res.hits else None,
             "seconds": {**{k: round(v, 3) for k, v in res.timings.items()}, "total": round(total, 3)},
             "question": q["question"], "expected": q["expected_answer"], "answer": res.text,
@@ -176,6 +183,7 @@ def main() -> None:
         "questions": len(rows), "answerable": len(ans), "unanswerable": len(unans),
         "answer_match": sum(bool(r["answer_match"]) for r in ans) / max(len(ans), 1),
         "citation_correct": sum(r["citation_correct"] for r in cited) / max(len(cited), 1), "citation_checked": len(cited),
+        "invented_citations": sum(r["invented_citation"] for r in rows),
         "false_refusal_rate": sum(r["refused"] for r in ans) / max(len(ans), 1),
         "abstention_recall": sum(r["refused"] for r in unans) / max(len(unans), 1),
         "abstention_precision": sum(not r["answerable"] for r in refused) / max(len(refused), 1),
