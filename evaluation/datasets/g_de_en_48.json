@@ -790,7 +790,7 @@
       "question": "Welche Vergabestelle schreibt die Ausschreibung „Beschaffung von Lade-/ Aufbewahrungs- und Transportmöglichkeiten für mobile Endgeräte“ (20047339) aus?",
       "language": "de",
       "category": "metadata",
-      "expected_answer": "Stadt Flensburg - Zentrale Vergabestelle Kontaktstelle Annika Naumann Postanschrift",
+      "expected_answer": "Stadt Flensburg - Zentrale Vergabestelle",
       "required_tender_ids": [
         "20047339"
       ],
@@ -801,7 +801,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20047339",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q17_en",
@@ -810,7 +811,7 @@
       "question": "Which contracting authority issued the tender “Beschaffung von Lade-/ Aufbewahrungs- und Transportmöglichkeiten für mobile Endgeräte” (20047339)?",
       "language": "en",
       "category": "metadata",
-      "expected_answer": "Stadt Flensburg - Zentrale Vergabestelle Kontaktstelle Annika Naumann Postanschrift",
+      "expected_answer": "Stadt Flensburg - Zentrale Vergabestelle",
       "required_tender_ids": [
         "20047339"
       ],
@@ -821,7 +822,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20047339",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q18_de",
@@ -841,7 +843,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20046895",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q18_en",
@@ -861,7 +864,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "cleaned_metadata.xlsx, DTAD-ID 20046895",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q19_de",
@@ -885,7 +889,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "211 Aufforderung zur Abgabe eines Angebots_Hochbau.pdf S.1: 'Bindefrist endet am 02.06.2023'",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q19_en",
@@ -909,7 +914,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "211 Aufforderung zur Abgabe eines Angebots_Hochbau.pdf S.1: 'Bindefrist endet am 02.06.2023'",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q20_de",
@@ -936,7 +942,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "beide Dokumente nötig (Bindefrist je Ausschreibung)",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q20_en",
@@ -963,7 +970,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "beide Dokumente nötig (Bindefrist je Ausschreibung)",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q21_de",
@@ -983,7 +991,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Die Vergabeunterlagen enthalten die Ausschreibung, nicht das Ergebnis. Bitte prüfen.",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q21_en",
@@ -1003,7 +1012,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Die Vergabeunterlagen enthalten die Ausschreibung, nicht das Ergebnis. Bitte prüfen.",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q22_de",
@@ -1012,7 +1022,7 @@
       "question": "Welche Verordnung gilt für das Tragsverhältnis bei der Ausschreibung 20047463?",
       "language": "de",
       "category": "single_fact",
-      "expected_answer": "PR 30/53",
+      "expected_answer": "Die Verordnung PR 30/53 über die Preise bei öffentlichen Aufträgen.",
       "required_tender_ids": [
         "20047463"
       ],
@@ -1027,8 +1037,9 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Vergabeunterlagen_Vergabe_U-0220-23.pdf S.25: tragsverhältnis gilt die Verordnung PR 30/53 über die Preise bei öffentlichen Aufträgen. Der Auftraggeber ist berechtigt, vom Auftragnehmer den Nachweis der Pre",
-      "verified_by_user": false,
-      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it."
+      "verified_by_user": true,
+      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it.",
+      "dropped": false
     },
     {
       "id": "q22_en",
@@ -1037,7 +1048,7 @@
       "question": "Which regulation applies to the load ratio in tender 20047463?",
       "language": "en",
       "category": "single_fact",
-      "expected_answer": "PR 30/53",
+      "expected_answer": "Regulation PR 30/53 on prices for public contracts.",
       "required_tender_ids": [
         "20047463"
       ],
@@ -1052,8 +1063,9 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Vergabeunterlagen_Vergabe_U-0220-23.pdf S.25: tragsverhältnis gilt die Verordnung PR 30/53 über die Preise bei öffentlichen Aufträgen. Der Auftraggeber ist berechtigt, vom Auftragnehmer den Nachweis der Pre",
-      "verified_by_user": false,
-      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it."
+      "verified_by_user": true,
+      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it.",
+      "dropped": false
     },
     {
       "id": "q23_de",
@@ -1077,7 +1089,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Leistungsverzeichnis.pdf S.21: teine in Kurvenbe- reichen nach Unterlagen des AG. In Flächen 'begehbare Flächen, Farbe: sand-beige-hell' Format für Rastermaß = 200/200/80 mm entlang der Borde",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q23_en",
@@ -1101,7 +1114,8 @@
       "ocr": false,
       "corpus_level": "full_L1",
       "evidence": "Leistungsverzeichnis.pdf S.21: teine in Kurvenbe- reichen nach Unterlagen des AG. In Flächen 'begehbare Flächen, Farbe: sand-beige-hell' Format für Rastermaß = 200/200/80 mm entlang der Borde",
-      "verified_by_user": false
+      "verified_by_user": true,
+      "dropped": false
     },
     {
       "id": "q24_de",
@@ -1110,7 +1124,7 @@
       "question": "Welche Probenbezeichnung enthält Asbest gemäß Ausschreibung 20046904?",
       "language": "de",
       "category": "scanned_page",
-      "expected_answer": "Chrysotilasbest",
+      "expected_answer": "Dacheindeckung (009385-2), Schindeln Dacheindeckung (009385-11) und Wandfarbe Beton (009385-12). Alle drei enthalten Chrysotilasbest.",
       "required_tender_ids": [
         "20046904"
       ],
@@ -1125,8 +1139,9 @@
       "ocr": true,
       "corpus_level": "full_L1",
       "evidence": "Schadstoffgutachten.pdf S.8 (gescannt, OCR): els EDX [Probennummer| _Entnahmeort | Probenbezeichnung | __Asbest__ . . Probe enthält 009385-2 Spitzboden Dacheindeckung Chrysotilasbest° Bericht Nr. 009385-2,",
-      "verified_by_user": false,
-      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it."
+      "verified_by_user": true,
+      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it.",
+      "dropped": false
     },
     {
       "id": "q24_en",
@@ -1135,7 +1150,7 @@
       "question": "Which sample designation contains asbestos according to tender 20046904?",
       "language": "en",
       "category": "scanned_page",
-      "expected_answer": "Chrysotil asbestos",
+      "expected_answer": "Roof covering (009385-2), roof shingles (009385-11) and concrete wall paint (009385-12). All three contain chrysotile asbestos.",
       "required_tender_ids": [
         "20046904"
       ],
@@ -1150,8 +1165,9 @@
       "ocr": true,
       "corpus_level": "full_L1",
       "evidence": "Schadstoffgutachten.pdf S.8 (gescannt, OCR): els EDX [Probennummer| _Entnahmeort | Probenbezeichnung | __Asbest__ . . Probe enthält 009385-2 Spitzboden Dacheindeckung Chrysotilasbest° Bericht Nr. 009385-2,",
-      "verified_by_user": false,
-      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it."
+      "verified_by_user": true,
+      "review_hint": "Auto-review: wording or answer of this model-written question looks doubtful. Check it closely or drop it.",
+      "dropped": false
     }
   ]
 }
