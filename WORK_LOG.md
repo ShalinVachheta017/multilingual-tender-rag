@@ -7,9 +7,9 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 ## Current checkpoint
 
 - Branch: `main`
-- HEAD: `a076f549`
+- HEAD: `9c069d75`
 - Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **104**
+- Unique commits: **106**
 - Active commit dates: **23**
 - Latest commit date in the graph: `2026-12-24`
 - Product checkpoint: **Gate 0, restore a safe reproducible baseline**. See `NEXT_STEPS.md`.
@@ -17,7 +17,7 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 ### Refs included
 
 - `feature/checked-citations -> 86954e09`
-- `main -> a076f549`
+- `main -> 9c069d75`
 - `origin -> e3b78456`
 - `origin/main -> e3b78456`
 - `archive/cleanup-qdrant-only -> 68994bb3`
@@ -30,13 +30,10 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 - ` M WORK_LOG.md`
 - ` M docs/RESULTS.md`
 - ` M docs/results_numbers.json`
-- ` M evaluation/datasets/g_de_en_48.json`
-- ` M evaluation/results/answers_g_de_en_48_dev_gemma3-4b.json`
-- ` M evaluation/results/answers_g_de_en_48_dev_qwen2.5-1.5b.json`
-- ` M evaluation/run_answers.py`
+- ` M evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rerank-on.json`
 - ` M scripts/project_tracking/build_progress_dashboard.py`
-- ` M src/core/config.py`
-- ` M tests/unit/test_answer_logic.py`
+- `?? evaluation/results/answers_g_de_en_48_test_gemma3-4b.json`
+- `?? evaluation/results/g_de_en_48_test_tender_bge-m3_v1_rerank-on.json`
 
 ## Era overview
 
@@ -46,7 +43,7 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 69 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 71 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -1318,10 +1315,10 @@ Every unique commit appears once below. File operations come directly from Git n
 
 ### 2026-12-24
 
-**Current: PageProof 2.0.** 32 dev questions checked by hand; scorer, answer language and the 'database down looks like not found' bug fixed; gemma3:4b made the default. Clean-up of old code and documents. On the branch feature/checked-citations: file and page in a citation are written by code, a click opens the PDF with the passage marked, deadlines are read at indexing and answered by code, comparisons search each tender separately, qa.py split into retrieval, llm, citations and facts, a second model call checks the quote, planted links are removed. Dev result: 18 of 28 right (12 before); after the scorer accepted other correct wordings for two question pairs, 21 of 28 (15 before), 4 of 4 trick questions refused, 1 wrongly refused, 4.5 s per answer (3.2 s before). All 6 extra right answers are deadline questions; the model itself still gets 13 of 20. Cleaning empty lines and dots out of the passages was tried and dropped: no gain, weaker refusals.
+**Current: PageProof 2.0.** 32 dev questions checked by hand; scorer, answer language and the 'database down looks like not found' bug fixed; gemma3:4b made the default. Clean-up of old code and documents. On the branch feature/checked-citations: file and page in a citation are written by code, a click opens the PDF with the passage marked, deadlines are read at indexing and answered by code, comparisons search each tender separately, qa.py split into retrieval, llm, citations and facts, a second model call checks the quote, planted links are removed. Dev result: 18 of 28 right (12 before); after the scorer accepted other correct wordings for two question pairs, 21 of 28 (15 before), 4 of 4 trick questions refused, 1 wrongly refused, 4.5 s per answer (3.2 s before). All 6 extra right answers are deadline questions; the model itself still gets 13 of 20. Cleaning empty lines and dots out of the passages was tried and dropped: no gain, weaker refusals. Checked the 16 test questions by hand and ran the sealed test once: 8 of 14 right, 2 of 2 trick questions refused, 2 wrongly refused, right page in the top 5 for 90%; deadlines by code 4 of 4, the model 4 of 10.
 
-- Commits: **15**
-- File events: added 13, modified 87, deleted 3, renamed 2
+- Commits: **17**
+- File events: added 13, modified 100, deleted 3, renamed 2
 - Areas touched: `docker-compose.yml`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `4274716b` Verified dev questions (32), measured results, gemma3:4b as default model, citation parser reads several pages, file name only in citations
@@ -1509,10 +1506,33 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `a076f549` A citation opens the right tender's file when two tenders use the same file name; merge ticked in the plan
 
 - Full hash: `a076f5496f0a69dc04d3bb20da153a0ca110eaa2`
-- Refs: `HEAD -> main`
 - Modified (2):
   - `NEXT_STEPS.md`
   - `ui/web/app.js`
+
+#### `46b49d32` Scorer accepts other correct wordings for two dev question pairs; recorded answers scored again, results and texts updated
+
+- Full hash: `46b49d32bcaea66a4f01d48055b671f1133dbe24`
+- Modified (12):
+  - `NEXT_STEPS.md`
+  - `README.md`
+  - `WORK_LOG.md`
+  - `docs/RESULTS.md`
+  - `docs/results_numbers.json`
+  - `evaluation/datasets/g_de_en_48.json`
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-4b.json`
+  - `evaluation/results/answers_g_de_en_48_dev_qwen2.5-1.5b.json`
+  - `evaluation/run_answers.py`
+  - `scripts/project_tracking/build_progress_dashboard.py`
+  - `src/core/config.py`
+  - `tests/unit/test_answer_logic.py`
+
+#### `9c069d75` Test questions (16) checked by hand, before the sealed test run
+
+- Full hash: `9c069d75f83c0e69e93d894351adbf509c566647`
+- Refs: `HEAD -> main`
+- Modified (1):
+  - `evaluation/datasets/g_de_en_48.json`
 
 ## Rebuild
 

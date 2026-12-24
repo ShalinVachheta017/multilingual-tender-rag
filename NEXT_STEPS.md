@@ -19,7 +19,7 @@ One folder per tender, one compatible set of services, tests that run anywhere.
 
 - [x] 48 questions written, with tender, file, page and expected answer
 - [x] 32 dev questions checked by hand
-- [ ] YOU: check the 16 test questions (8 pairs) by hand
+- [x] 16 test questions (8 pairs) checked by hand (24 Dec)
 
 ## Gate 2 - Search
 
@@ -61,7 +61,7 @@ Something a person can open and use.
 
 The last stretch before job applications.
 
-- [ ] CLAUDE: run the sealed test once, then update the results
+- [x] Sealed test run once on a clean commit: 8 of 14 right, 2 of 2 trick questions refused (24 Dec)
 - [ ] CLAUDE: remove "Streamlit" from the 30-second video
 - [ ] CLAUDE: make the 60 to 90 second technical video from the measured numbers
 - [ ] YOU: watch and approve both videos
@@ -76,10 +76,11 @@ GitHub shows the verified results of the sealed test, both videos, the new name 
 
 ## Immediate next action
 
-Check the 16 test questions (8 pairs, about an hour): `.venv312\Scripts\python.exe evaluation\verify_questions.py --dataset evaluation\datasets\g_de_en_48.json --split test`
+Try the highlighting in the app (http://localhost:8000/app/), then read the README once from top to bottom.
 
 ## After version 2.0 (not needed for the tag)
 
+- Version 2.1: a stronger answer model, then new sealed questions. The 16 test questions are used up and may not serve as a test again
 - Confirm a second, hash-checked copy of `data/raw`: it is the only copy of the tenders
 - Exact page ranking, questions that add up several pages
 - User accounts with access per tender, HTTPS, secret storage
