@@ -3,93 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PageProof: ask your documents, get the page</title>
-<meta name="description" content="Ask questions about your documents in German or English and get the answer with file and page. Runs on your own machine.">
+<title>PageProof</title>
+<meta name="description" content="Find a tender, ask about it in German or English, and see the page the answer comes from. Everything stays on your computer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230e5a5e'/%3E%3Cpath d='M6 8h12M6 16h8' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M6 12h12' stroke='%23ffe25e' stroke-width='3.4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<a class="skip" href="#thread">Skip to the conversation</a>
+<a class="skip" href="#view">Skip to content</a>
 
-<header class="topbar">
-  <div class="brand">
-    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M5 2h9l4 4v14H5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 2v4h4M8.5 11h6M8.5 14.5h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-    <span class="brand-name">PageProof</span>
-    <span class="brand-note">Answers with the source page</span>
-  </div>
-  <div class="topbar-right">
-    <span id="status" class="status" role="status" aria-live="polite">Connecting</span>
-    <details class="stats" id="stats">
-      <summary>Speed and cache</summary>
-      <div class="stats-panel" id="stats-body"><p class="muted">Ask a question to see timings.</p></div>
-    </details>
-    <button class="btn btn--quiet" id="key-btn" type="button">API key</button>
-  </div>
+<header class="top">
+  <a class="brand" href="#/" aria-label="PageProof, all tenders">
+    <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0e5a5e"/><path d="M6 8h12M6 16h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M6 12h12" stroke="#ffe25e" stroke-width="3.4"/></svg>
+    <span>PageProof</span>
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="#/" data-nav="tenders">Tenders</a>
+    <a href="#/ask" data-nav="ask">Ask all</a>
+    <a href="#/documents" data-nav="documents">My documents</a>
+  </nav>
+  <button class="icon-btn" id="settings-btn" type="button" aria-label="Settings">
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>
+  </button>
 </header>
 
-<div class="layout">
-  <aside class="side">
-    <details class="side-details" id="side-details" open>
-      <summary class="side-summary">Documents</summary>
-      <section class="panel" aria-labelledby="docs-h">
-        <h2 id="docs-h">Your documents</h2>
-        <p class="muted">Add files to ask about them. Nothing leaves this computer.</p>
-        <div class="drop" id="drop">
-          <input class="visually-hidden" id="file-input" type="file" multiple accept=".pdf,.docx,.xlsx,.xlsm,.x83">
-          <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 20V6M8 12l6-6 6 6M5 22h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <p class="drop-title">Drop files here</p>
-          <label class="btn btn--quiet" for="file-input">Choose files</label>
-          <p class="muted drop-note">PDF, Word, Excel or GAEB X83, up to <span id="max-mb">50</span> MB. Scans are read with OCR.</p>
-        </div>
-        <ul class="jobs" id="jobs" aria-live="polite"></ul>
-        <div id="docs"><div class="skeleton" aria-hidden="true"></div></div>
-      </section>
-      <section class="panel" aria-labelledby="lib-h">
-        <h2 id="lib-h">Tender library</h2>
-        <p class="muted" id="library-info">Loading</p>
-      </section>
-    </details>
+<p class="banner" id="banner" role="status" hidden></p>
+
+<div class="stage" id="stage">
+  <main class="view" id="view" tabindex="-1"><noscript><p>PageProof needs JavaScript.</p></noscript></main>
+
+  <aside class="viewer" id="viewer" aria-label="Document" hidden>
+    <div class="viewer-head">
+      <div class="viewer-name"><strong id="viewer-file"></strong><span id="viewer-note" role="status"></span></div>
+      <button class="btn btn-quiet btn-small" id="viewer-open" type="button">Open file</button>
+      <button class="icon-btn" id="viewer-close" type="button" aria-label="Close the document">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="viewer-body" id="viewer-body" tabindex="0" aria-label="Page"></div>
+    <div class="viewer-foot">
+      <button class="btn btn-quiet btn-small" id="page-prev" type="button">Previous</button>
+      <span id="page-count"></span>
+      <button class="btn btn-quiet btn-small" id="page-next" type="button">Next</button>
+    </div>
   </aside>
-
-  <main class="main" id="main">
-    <div class="notice" id="key-notice" hidden>
-      <h2>Enter your API key</h2>
-      <p>The server needs the key that was set as <code>RAGBOT_API_KEY</code>. It is kept in this browser only.</p>
-      <form id="key-form" class="inline-form">
-        <label class="visually-hidden" for="key-input">API key</label>
-        <input id="key-input" type="password" autocomplete="off" placeholder="API key" required>
-        <button class="btn" type="submit">Connect</button>
-      </form>
-    </div>
-
-    <div class="thread" id="thread" tabindex="-1">
-      <section class="intro" id="intro">
-        <h1>Ask your documents</h1>
-        <p class="lead">Write a question in German or English. You get the answer with the file and page it came from, or the plain statement that it is not in the documents.</p>
-        <div class="chips" id="examples" aria-label="Example questions">
-          <button type="button" class="chip">Bis wann ist der Bieter bei der Ausschreibung 20047433 an sein Angebot gebunden?</button>
-          <button type="button" class="chip">Which contracting authority issued tender 20047432?</button>
-          <button type="button" class="chip">Welche Nachweise müssen mit dem Angebot eingereicht werden?</button>
-        </div>
-      </section>
-      <noscript><p class="notice">This page needs JavaScript to talk to the server.</p></noscript>
-    </div>
-
-    <form class="composer" id="composer">
-      <fieldset class="seg" id="scope">
-        <legend class="visually-hidden">Where to search</legend>
-        <input type="radio" name="scope" id="scope-library" value="library" checked><label for="scope-library">Tender library</label>
-        <input type="radio" name="scope" id="scope-uploads" value="uploads"><label for="scope-uploads">My documents</label>
-        <input type="radio" name="scope" id="scope-all" value="all"><label for="scope-all">Both</label>
-      </fieldset>
-      <div class="composer-row">
-        <label class="visually-hidden" for="question">Your question</label>
-        <textarea id="question" rows="1" maxlength="1000" placeholder="Ask in German or English" required></textarea>
-        <button class="btn" id="send" type="submit">Ask</button>
-      </div>
-      <p class="muted hint">Enter sends, Shift and Enter adds a line. Answers can be wrong: check the page.</p>
-    </form>
-  </main>
 </div>
+
+<dialog class="dialog" id="settings" aria-labelledby="settings-h">
+  <div class="dialog-head"><h2 id="settings-h">Settings</h2><form method="dialog"><button class="btn btn-quiet btn-small">Close</button></form></div>
+  <form id="key-form" class="stack">
+    <label for="key-input"><strong>Access key</strong></label>
+    <p class="muted" id="key-note">Set by the person who runs PageProof. It is kept in this browser only.</p>
+    <div class="row"><input id="key-input" type="password" autocomplete="off" required><button class="btn" type="submit">Save</button></div>
+  </form>
+  <details class="tech"><summary>Technical details</summary><div id="tech"></div></details>
+</dialog>
 
 <script src="app.js" defer></script>
 </body>
