@@ -8,7 +8,8 @@ import pytest
 pytest.importorskip("qdrant_client")
 pytest.importorskip("sentence_transformers")
 
-from src.core import qa  # noqa: E402
+from src.core import qa, retrieval  # noqa: E402
+from src.core.citations import build_sources, context_hits  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evaluation"))
 
@@ -20,20 +21,20 @@ def hit(text, rerank=None, page=1):
 
 def test_context_takes_whole_chunks_best_first():
     hits = [hit("a" * 1000, page=1), hit("b" * 1000, page=2), hit("c" * 1000, page=3)]
-    kept = qa.context_hits(hits, max_chars=2100)
+    kept = context_hits(hits, max_chars=2100)
     assert [h.page for h in kept] == [1, 2]          # the third chunk does not fit and is not cut in half
 
 
 def test_answer_refuses_on_weak_evidence_without_calling_the_llm(monkeypatch):
     monkeypatch.setattr(qa, "retrieve_candidates", lambda *a, **k: [hit("irrelevant", rerank=0.01)])
-    monkeypatch.setattr(qa, "_ask_llm", lambda *a, **k: pytest.fail("the LLM must not be called"))
+    monkeypatch.setattr(qa, "ask_llm", lambda *a, **k: pytest.fail("the LLM must not be called"))
     res = qa.answer("Bis wann gilt die Bindefrist?")
     assert res.refused and res.reason == "low_rerank_score" and res.text == qa.REFUSAL["de"]
 
 
 def test_answer_passes_strong_evidence_to_the_llm(monkeypatch):
     monkeypatch.setattr(qa, "retrieve_candidates", lambda *a, **k: [hit("Bindefrist endet am 03.06.2023", rerank=0.9)])
-    monkeypatch.setattr(qa, "_ask_llm", lambda *a, **k: "Am 03.06.2023 [doc1.pdf:p1]")
+    monkeypatch.setattr(qa, "ask_llm", lambda *a, **k: "Am 03.06.2023 [doc1.pdf:p1]")
     res = qa.answer("Bis wann gilt die Bindefrist?")
     assert not res.refused and "03.06.2023" in res.text
 
@@ -73,14 +74,14 @@ def test_a_citation_of_an_unknown_file_is_noticed_and_the_prompt_suggests_none()
     from run_answers import invented_citation
     hits = [hit("Text", page=1)]
     assert invented_citation("siehe [datei.pdf:p3]", hits) and not invented_citation("siehe [doc1.pdf:p1]", hits)
-    assert "datei.pdf" not in qa.build_prompt("Bis wann gilt die Frist?", hits)
+    assert "datei.pdf" not in qa.build_prompt("Bis wann gilt die Frist?", build_sources(hits, 6000))
 
 
 def test_an_english_question_with_a_german_title_is_english():
     question = "Which contracting authority issued the tender “Zimmer- und Holzbauarbeiten für eine Denkmalpflege” (20047432)?"
     assert {qa.language_of(question) for _ in range(5)} == {"en"}
     assert qa.language_of("Welche Vergabestelle schreibt „Tree Works“ aus?") == "de"
-    assert "Answer in English" in qa.build_prompt(question, [hit("Text")])
+    assert "Answer in English" in qa.build_prompt(question, build_sources([hit("Text")], 6000))
 
 
 def test_api_refuses_when_no_key_is_configured(monkeypatch):
@@ -109,15 +110,16 @@ def test_rerank_blend_is_not_swamped_by_a_keyword_score(monkeypatch):
         def compute_score(self, pairs, **kw):
             return [0.05, 0.95]
 
-    monkeypatch.setattr(qa, "_reranker", lambda: Fake())
+    monkeypatch.setattr(retrieval, "_reranker", lambda: Fake())
     keyword_hit = qa.Hit(text="a", score=13.2, payload={}, page=1, source="x.pdf")
     vector_hit = qa.Hit(text="b", score=0.68, payload={}, page=1, source="y.pdf")
-    out = qa._rerank("q", [keyword_hit, vector_hit], qa.CFG)
+    out = retrieval._rerank("q", [keyword_hit, vector_hit], qa.CFG)
     assert out[0] is vector_hit
 
 
 def test_cite_shows_only_the_file_name_even_for_a_windows_path():
-    from src.core.qa import Hit, cite
+    from src.core.citations import cite
+    from src.core.retrieval import Hit
     hit = Hit(text="x", score=1.0, source="D:\\data\\extract\\20047433\\211.pdf", payload={"page_start": 1, "page_end": 1})
     assert cite(hit) == "[211.pdf:p1]"
 

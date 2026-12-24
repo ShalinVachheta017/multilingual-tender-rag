@@ -20,7 +20,7 @@ from pathlib import Path
 from run_eval import evidence_match, first_rank, git_state
 
 from src.core.config import CFG
-from src.core.qa import retrieve_candidates
+from src.core.retrieval import retrieve_candidates
 
 HERE = Path(__file__).parent
 ASCII = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue"})

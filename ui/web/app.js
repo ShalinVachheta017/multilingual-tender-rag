@@ -169,14 +169,17 @@ function setupUploads() {
 /* ---------- conversation ---------- */
 const CITE = /\[([^\[\]]+?):p(\d+)(?:-(\d+))?\]/g;
 
-function renderAnswer(box, text, cards) {
+function renderAnswer(box, text, cards, citations = []) {
   box.replaceChildren();
   let last = 0;
   for (const m of text.matchAll(CITE)) {
     box.append(text.slice(last, m.index));
     const page = Number(m[2]);
     const chip = el("button", { className: "cite", type: "button", textContent: `${m[1]}, page ${page}` });
+    const proof = citations.find((c) => c.label === m[0].slice(1, -1) && c.rel_path);
+    if (proof) chip.title = proof.quote ? `Open the page with this marked: ${proof.quote}` : "Open the page";
     chip.addEventListener("click", () => {
+      if (proof) { openSource({ ...proof, file: m[1] }, page, proof.quote); return; }
       const target = cards.find((c) => c.dataset.file === m[1].trim() && Number(c.dataset.start) <= page && page <= Number(c.dataset.end)) || cards.find((c) => c.dataset.file === m[1].trim());
       if (!target) return;
       target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
@@ -188,17 +191,29 @@ function renderAnswer(box, text, cards) {
   box.append(text.slice(last));
 }
 
-async function openSource(s, page) {
+async function openSource(s, page, quote) {
   const tab = window.open("", "_blank");
   try {
-    const res = await fetch(`${API}/source?collection=${encodeURIComponent(s.collection)}&rel_path=${encodeURIComponent(s.rel_path)}`, { headers: headers() });
+    const query = new URLSearchParams({ collection: s.collection, rel_path: s.rel_path });
+    if (quote && page) { query.set("quote", quote.slice(0, 2500)); query.set("page", page); query.set("page_end", s.page_end || page); }
+    const res = await fetch(`${API}/source?${query}`, { headers: headers() });
     if (!res.ok) throw new Error("File not found");
+    const marked = Number(res.headers.get("X-Highlight-Page"));
+    if (quote && !marked) setStatus("The page opened, but the passage could not be marked on it", "");
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
-    if (s.file.toLowerCase().endsWith(".pdf") && tab) { tab.location = `${url}#page=${page || 1}`; return; }
+    if (s.file.toLowerCase().endsWith(".pdf") && tab) { tab.location = `${url}#page=${marked || page || 1}`; return; }
     tab?.close();
     el("a", { href: url, download: s.file }).click();
   } catch (e) { tab?.close(); setStatus(e.message, "error"); }
+}
+
+function proofNote(data) {
+  const quote = (data.citations || []).find((c) => c.quote)?.quote;
+  const note = el("div", { className: "proof" }, el("strong", { textContent: data.verified ? "Source checked" : "Not confirmed, please read the source" }));
+  note.dataset.ok = data.verified;
+  if (quote) note.append(el("q", { textContent: quote }));
+  return note;
 }
 
 function sourceCard(s) {
@@ -211,7 +226,7 @@ function sourceCard(s) {
   const actions = el("div", { className: "card-actions" }, more);
   if (s.rel_path && s.collection) {
     const open = el("button", { className: "btn btn--quiet btn--small", type: "button", textContent: s.file.toLowerCase().endsWith(".pdf") ? "Open the page" : "Download" });
-    open.addEventListener("click", () => openSource(s, s.page_start));
+    open.addEventListener("click", () => openSource(s, s.page_start, s.text));
     actions.prepend(open);
   }
   card.append(
@@ -273,7 +288,9 @@ async function ask(question) {
         answer.append(el("span", { className: "cursor", ariaHidden: "true" }));
       } else if (name === "done") {
         answer.querySelector(".cursor")?.remove();
-        renderAnswer(answer, text, cards);
+        text = data.text ?? text;                       // the final text carries the checked citations
+        renderAnswer(answer, text, cards, data.citations);
+        if (!data.refused && data.verified != null) answer.append(proofNote(data));
         if (data.refused) {
           answer.dataset.state = "refused";
           answer.append(el("p", { className: "refusal-note", textContent: data.reason === "model" ? "The model found nothing in the passages below that answers this." : "The best passages were too weak to answer from. Try another wording, or add the document." }));

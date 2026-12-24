@@ -116,19 +116,25 @@ def embed_query(text: str) -> List[float]:
     return list(_embed_cached(text))
 
 
+def detect_tender_ids(query: str) -> List[str]:
+    """Every tender named in the query, in order ("which ends later: 20046977 or 20046645?")."""
+    first, known = detect_tender_id(query), known_tender_ids()
+    return list(dict.fromkeys([n for n in re.findall(r"(?<!\d)(\d{8})(?!\d)", query) if n in known] or ([first] if first else [])))
+
+
 # ---------------------------------------------------------------------------
 # Search
 # ---------------------------------------------------------------------------
 
 def search_dense(query_text: str, limit: Optional[int] = None, min_score: Optional[float] = None,
-                 collection: Optional[str] = None):
+                 collection: Optional[str] = None, tender_id: Optional[str] = None):
     """Vector search in Qdrant. A tender id in the query first tries a filter on that tender."""
     collection = collection or CFG.qdrant_collection
     _check_collection(collection)
     limit = int(limit or CFG.topk_candidate)
     qv = embed_query(query_text)
 
-    tender_id = detect_tender_id(query_text)
+    tender_id = tender_id or detect_tender_id(query_text)
     if tender_id:
         try:
             res = _client().query_points(
@@ -181,16 +187,16 @@ def search_keywords(query_text: str, limit: int, collection: Optional[str] = Non
             for pid, score in bm25 if str(pid) in points]
 
 
-def search_hybrid(query_text: str, limit: Optional[int] = None, collection: Optional[str] = None):
+def search_hybrid(query_text: str, limit: Optional[int] = None, collection: Optional[str] = None, tender_id: Optional[str] = None):
     """Dense + BM25, fused with RRF. If BM25 is unavailable, returns dense results only."""
     limit = int(limit or CFG.topk_candidate)
-    dense = search_dense(query_text, limit=limit, collection=collection)
+    dense = search_dense(query_text, limit=limit, collection=collection, tender_id=tender_id)
     try:
         bm25 = search_keywords(query_text, limit, collection)
     except Exception as e:
         logger.warning("BM25 failed, using dense only: %s", e)
         return dense[:limit]
-    tender_id = detect_tender_id(query_text)
+    tender_id = tender_id or detect_tender_id(query_text)
     if tender_id:  # a question about one tender must not be answered from another one
         bm25 = [h for h in bm25 if h.payload.get("dtad_id") == tender_id]
     if not bm25:

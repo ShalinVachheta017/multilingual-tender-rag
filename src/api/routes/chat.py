@@ -35,6 +35,7 @@ def chat(request: ChatRequest):  # plain def: FastAPI runs it in a thread, so a 
                             metadata=h.payload) for h in result.hits]
         return ChatResponse(query=request.query, answer=result.text, sources=sources,
                             confidence=result.hits[0].rerank_score if result.hits else None, refused=result.refused,
+                            citations=result.citations, verified=result.verified,
                             cached=result.cached, timings={k: round(v, 3) for k, v in result.timings.items()},
                             process_time=time.time() - start)
     except HTTPException:
@@ -64,7 +65,7 @@ def chat_stream(request: ChatRequest):
                     else:
                         a = ev["answer"]
                         STATS.add(a.timings, a.cached, a.refused)
-                        yield _event("done", {"refused": a.refused, "reason": a.reason, "cached": a.cached,
+                        yield _event("done", {"text": a.text, "citations": a.citations, "verified": a.verified, "refused": a.refused, "reason": a.reason, "cached": a.cached,
                                               "timings": {k: round(v, 3) for k, v in a.timings.items()}})
         except HTTPException as e:
             yield _event("error", {"status": e.status_code, "detail": e.detail})

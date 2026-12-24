@@ -26,7 +26,9 @@ from pathlib import Path, PureWindowsPath
 from run_eval import evidence_match, git_state, percentile
 
 from src.core.config import CFG
-from src.core.qa import answer, context_hits, language_of
+from src.core.citations import context_hits
+from src.core.qa import answer
+from src.core.retrieval import language_of
 
 HERE = Path(__file__).parent
 CITATION = re.compile(r"\[([^\[\]:]+?):(p[^\[\]]+)\]")     # [file.pdf:p3], [file.pdf:p3-4], [file.pdf:p19, p20; p79-80]
@@ -165,6 +167,8 @@ def main() -> None:
             "language_ok": language_of(re.sub(r"\[[^\]]*\]", " ", res.text)) == q.get("language"),   # rough on very short answers
             "answer_match": (not res.refused) and answer_matches(expected[q["id"]], res.text) if q["answerable"] else None,
             "citation_correct": citation_correct(res.text, files, pages) if files and not res.refused else None,
+            "verified": res.verified if not res.refused else None,
+            "citations": [{k: c[k] for k in ("label", "quote", "quoted_by_model")} for c in res.citations],
             "invented_citation": invented_citation(res.text, prompt_hits),
             "top_rerank_score": res.hits[0].rerank_score if res.hits else None,
             "seconds": {**{k: round(v, 3) for k, v in res.timings.items()}, "total": round(total, 3)},
@@ -183,6 +187,8 @@ def main() -> None:
         "questions": len(rows), "answerable": len(ans), "unanswerable": len(unans),
         "answer_match": sum(bool(r["answer_match"]) for r in ans) / max(len(ans), 1),
         "citation_correct": sum(r["citation_correct"] for r in cited) / max(len(cited), 1), "citation_checked": len(cited),
+        "verified_share": sum(bool(r["verified"]) for r in ans if not r["refused"]) / max(sum(not r["refused"] for r in ans), 1),
+        "wrong_but_verified": sum(bool(r["verified"]) and not r["answer_match"] for r in ans),
         "invented_citations": sum(r["invented_citation"] for r in rows),
         "false_refusal_rate": sum(r["refused"] for r in ans) / max(len(ans), 1),
         "abstention_recall": sum(r["refused"] for r in unans) / max(len(unans), 1),

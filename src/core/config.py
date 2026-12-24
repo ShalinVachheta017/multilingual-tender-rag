@@ -85,6 +85,8 @@ class AppConfig(BaseSettings):
     rerank_weight:     float  = 0.8
     min_rerank_score:  float  = 0.05   # below this the best hit is too weak: refuse instead of guessing (calibrate on dev)
 
+    use_facts:         bool   = True   # deadlines read at indexing time come first for questions about them (facts.py)
+
     # ─── Answer prompt ────────────────────────────────────────────────────
     max_context_chars: int    = 6000   # whole chunks, best first (about 4 chunks of 1,400 characters)
     llm_num_ctx:       int    = 4096   # Ollama context window in tokens; must hold the context above plus the answer
