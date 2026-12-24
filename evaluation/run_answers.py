@@ -4,7 +4,8 @@
     $env:RAGBOT_LLM_MODEL = "gemma3:4b"; python evaluation/run_answers.py ... --tag gemma3
 
 For every question it records the answer, and for the whole set it reports:
-- answer match     the expected answer's key terms (dates, numbers, names) appear in the answer (approximate; read the rows)
+- answer match     the expected answer's key terms (dates, numbers, names) appear in the answer, in German or in English;
+                   if the expected answer is one date, exactly that date decides (approximate; read the rows)
 - citation correct the answer cites the required file with a page range that contains the required page
 - abstention       unanswerable questions: refused?  answerable questions: refused by mistake (false refusal)?
 - failure stage    for each miss, the first stage that failed: tender not retrieved, page not retrieved,
@@ -25,7 +26,7 @@ from pathlib import Path
 from run_eval import evidence_match, git_state, percentile
 
 from src.core.config import CFG
-from src.core.qa import answer, context_hits
+from src.core.qa import answer, context_hits, language_of
 
 HERE = Path(__file__).parent
 CITATION = re.compile(r"\[([^\[\]:]+?):(p[^\[\]]+)\]")     # [file.pdf:p3], [file.pdf:p3-4], [file.pdf:p19, p20; p79-80]
@@ -39,14 +40,52 @@ def key_terms(text: str) -> list[str]:
     return list(dict.fromkeys(terms))
 
 
-def answer_matches(expected: str, got: str, share: float = 0.6) -> bool:
-    terms = key_terms(expected)
-    if not terms:
+MONTHS = {m: i for i, names in enumerate(
+    ["january januar", "february februar", "march märz", "april", "may mai", "june juni", "july juli", "august",
+     "september", "october oktober", "november", "december dezember"], 1) for m in names.split()}
+_MONTH = "|".join(sorted(MONTHS, key=len, reverse=True))
+
+
+def normalise(text: str) -> str:
+    """One spelling per fact: sources in brackets removed, dates as 03.06.2023, numbers without separators (14,46 = 14.46)."""
+    def date(d, m, y):
+        return f" {int(d):02d}.{int(m):02d}.{y} "
+
+    def number(m):
+        s = m.group()
+        if DATE.fullmatch(s):
+            return s
+        s = re.sub(r"[.,](?=\d{3}(?!\d))", "", s).replace(",", ".")      # 3.000.000,00 and 3,000,000.00 -> 3000000.00
+        return re.sub(r"\.0+$", "", s)
+
+    t = re.sub(r"\[[^\]]*\]", " ", text.lower())                          # a page number in a citation is not an answer
+    t = re.sub(rf"\b(\d{{1,2}})(?:st|nd|rd|th|\.)?\s+({_MONTH})\s+(\d{{4}})", lambda m: date(m[1], MONTHS[m[2]], m[3]), t)
+    t = re.sub(rf"\b({_MONTH})\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+(\d{{4}})", lambda m: date(m[2], MONTHS[m[1]], m[3]), t)
+    t = re.sub(r"\b(\d{4})-(\d{2})-(\d{2})\b", lambda m: date(m[3], m[2], m[1]), t)
+    t = re.sub(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b", lambda m: date(m[1], m[2], m[3]), t)
+    return re.sub(r"\d+(?:[.,]\d+)*", number, t)
+
+
+DATE = re.compile(r"\d{2}\.\d{2}\.\d{4}")
+NUMBER = re.compile(r"\d+(?:\.\d+)*")
+
+
+def _matches_one(expected: str, got: str, share: float) -> bool:
+    expected, got = normalise(expected), normalise(got)
+    need = set(NUMBER.findall(expected))
+    if len(need) == 1 and DATE.fullmatch(next(iter(need))):
+        return set(DATE.findall(got)) == need      # one date is the whole answer; a second date in the reply is hedging
+    words = {w for w in key_terms(expected) if not w[0].isdigit()}
+    terms = need | words
+    have = set(NUMBER.findall(got))
+    if not terms or not need <= have:              # every number must be there as a whole number, not inside another one
         return False
-    low = got.lower()
-    found = sum(t.lower() in low for t in terms)
-    numbers = [t for t in terms if t[0].isdigit()]
-    return found / len(terms) >= share and all(n in got for n in numbers)  # every number or date must be exact
+    return (len(need) + sum(w in got for w in words)) / len(terms) >= share
+
+
+def answer_matches(expected: str | list[str], got: str, share: float = 0.6) -> bool:
+    """`expected` may hold the same answer in both languages (the question pair): a right fact is right in either."""
+    return any(_matches_one(e, got, share) for e in ([expected] if isinstance(expected, str) else expected))
 
 
 def citation_correct(text: str, files: list[str], pages: list[int]) -> bool:
@@ -56,6 +95,14 @@ def citation_correct(text: str, files: list[str], pages: list[int]) -> bool:
             if any(Path(name.strip()).name == f and lo <= p <= hi for f, p in zip(files, pages)):
                 return True
     return False
+
+
+def pair_answers(questions: list[dict]) -> dict[str, list[str]]:
+    """Question id -> the expected answers of its German/English pair."""
+    pairs: dict[str, list[str]] = {}
+    for q in questions:
+        pairs.setdefault(q["pair_id"], []).append(q["expected_answer"])
+    return {q["id"]: pairs[q["pair_id"]] for q in questions}
 
 
 def failure_stage(q: dict, row: dict) -> str:
@@ -85,7 +132,9 @@ def main() -> None:
     args = p.parse_args()
 
     dataset = Path(args.dataset)
-    questions = [q for q in json.loads(dataset.read_text(encoding="utf-8"))["questions"]
+    all_questions = json.loads(dataset.read_text(encoding="utf-8"))["questions"]
+    expected = pair_answers(all_questions)
+    questions = [q for q in all_questions
                  if not q.get("dropped") and (args.split == "all" or q.get("split", "dev") == args.split)
                  and (not args.verified_only or q.get("verified_by_user"))]
     if args.max_questions:
@@ -107,7 +156,8 @@ def main() -> None:
             "evidence_retrieved": any(evidence_match(h, files, pages) for h in res.hits) if files else None,
             "evidence_in_prompt": any(evidence_match(h, files, pages) for h in prompt_hits) if files else None,
             "refused": res.refused, "refusal_reason": res.reason,
-            "answer_match": (not res.refused) and answer_matches(q["expected_answer"], res.text) if q["answerable"] else None,
+            "language_ok": language_of(re.sub(r"\[[^\]]*\]", " ", res.text)) == q.get("language"),   # rough on very short answers
+            "answer_match": (not res.refused) and answer_matches(expected[q["id"]], res.text) if q["answerable"] else None,
             "citation_correct": citation_correct(res.text, files, pages) if files and not res.refused else None,
             "top_rerank_score": res.hits[0].rerank_score if res.hits else None,
             "seconds": {**{k: round(v, 3) for k, v in res.timings.items()}, "total": round(total, 3)},

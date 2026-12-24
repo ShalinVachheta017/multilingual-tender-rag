@@ -54,6 +54,28 @@ def test_answer_scoring():
     assert citation_correct("[A.pdf:p19, p20]", ["A.pdf"], [20])
 
 
+def test_answer_scoring_accepts_right_answers_and_rejects_wrong_ones():
+    from run_answers import answer_matches
+    date = "The binding period (Bindefrist) ends on 03.06.2023."
+    assert answer_matches(date, "03.06.2023 [a.pdf:p1]")                      # a bare date answers a date question
+    assert answer_matches(date, "Until June 3, 2023.") and answer_matches(date, "Until 3 June 2023.")
+    assert not answer_matches(date, "04.06.2023") and not answer_matches(date, "03.06.2023 or 15.11.2023")
+    assert not answer_matches("40 mm", "4 mm [a.pdf:p40]")                    # a page number is not the answer
+    assert not answer_matches("65 / 10 DN/PN", "165 / 10 DN/PN")              # nor is a part of a bigger number
+    assert answer_matches("14.46 cm² per metre of wall", "14,46 cm² per metre of wall")
+    assert not answer_matches("42 m²", "7,000 m2, 10,000 m2")
+    pair = ["3.000.000,00 € für Personenschäden", "3.000.000,00 € for personal injury"]
+    assert answer_matches(pair, "€3,000,000 for personal injury") and answer_matches(pair, "3.000.000,00 € für Personenschäden")
+    assert not answer_matches(pair, "300.000,00 € für Personenschäden")
+
+
+def test_an_english_question_with_a_german_title_is_english():
+    question = "Which contracting authority issued the tender “Zimmer- und Holzbauarbeiten für eine Denkmalpflege” (20047432)?"
+    assert {qa.language_of(question) for _ in range(5)} == {"en"}
+    assert qa.language_of("Welche Vergabestelle schreibt „Tree Works“ aus?") == "de"
+    assert "Answer in English" in qa.build_prompt(question, [hit("Text")])
+
+
 def test_api_refuses_when_no_key_is_configured(monkeypatch):
     from fastapi import HTTPException
 

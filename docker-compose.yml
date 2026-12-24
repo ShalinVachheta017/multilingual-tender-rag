@@ -15,7 +15,7 @@ services:
     profiles: ["api"]          # docker compose --profile api up -d --build   (Qdrant alone: docker compose up -d)
     ports: ["8000:8000"]
     environment:
-      RAGBOT_API_KEY: ${RAGBOT_API_KEY:?set RAGBOT_API_KEY in your shell or an .env file}
+      RAGBOT_API_KEY: ${RAGBOT_API_KEY:-}   # empty = the API answers 503 until a key is set; Qdrant alone needs none
       RAGBOT_QDRANT_URL: http://qdrant:6333
       OLLAMA_HOST: http://host.docker.internal:11434
     volumes:
