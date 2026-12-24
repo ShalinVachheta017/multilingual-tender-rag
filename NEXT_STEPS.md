@@ -38,7 +38,8 @@ Correct, cited, or an honest refusal.
 - [x] Two answer models compared; gemma3:4b chosen
 - [x] Citation check, refusal test on trick questions, first failing stage of every miss
 - [x] Answers come in the language of the question (24 Dec)
-- [ ] CLAUDE: answers cite only real files (24 Dec: 8 of 32 answers cited an invented file name; fix written, to be measured)
+- [x] No invented file names in citations: 8 of 32 before, 0 of 32 after (24 Dec)
+- [ ] CLAUDE: clear source label when the fact comes from the tender table (4 of 32 answers still show a made-up label instead of a file)
 - [x] Scorer accepts right answers in either language and format (24 Dec)
 
 ## Gate 4 - App and serving
