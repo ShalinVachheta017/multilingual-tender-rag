@@ -83,3 +83,7 @@ media/
 # Virtual environments
 .venv*/
 evaluation/verify_*.md
+
+# old planning notes, kept on this computer only
+docs/archive/NEXT_STEPS_until_2026-12-06.md
+docs/archive/TENDER_RAG_REFERENCE.md

@@ -4,10 +4,6 @@ Ask a question in German or English about hundreds of tender documents (PDFs and
 
 *Kurz auf Deutsch: Fragen auf Deutsch oder Englisch zu Vergabeunterlagen stellen und eine Antwort mit Quelle und Seite bekommen, komplett lokal.*
 
-![PageProof in 30 seconds: ask in German or English, get the answer with file and page](docs/media/pageproof_30s.gif)
-
-*30-second overview, playing above (no sound). [Watch it with sound (MP4)](docs/media/pageproof_30s.mp4). A 90-second technical walkthrough with the evaluation charts will be added after the final evaluation.*
-
 ---
 
 ## For recruiters, in one minute
