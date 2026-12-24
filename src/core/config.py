@@ -27,8 +27,8 @@ class AppConfig(BaseSettings):
 
     # ─── Models / Vector DB ────────────────────────────────────────────────
     # Answer model (runs in Ollama). Measured on the 32 verified dev questions (docs/RESULTS.md, 24 Dec 2026):
-    #   gemma3:4b     3.4 GB  answer 43%, right page cited 45%, refused 4/4 trick questions, no false refusals  (default)
-    #   qwen2.5:1.5b  1.0 GB  answer 43%, never cites, refused 2/4, refused 14% by mistake  (use on a small GPU)
+    #   gemma3:4b     3.4 GB  answer 64%, right page cited 58%, refused 4/4, refused 4% by mistake  (24 Dec 2026, 32 dev questions)
+    #   qwen2.5:1.5b  1.0 GB  answer 32%, right page cited 80%, refused 4/4, refused 61% by mistake  (too small for the answer check)
     # To switch without editing code:  set RAGBOT_LLM_MODEL=qwen2.5:1.5b
     llm_model:         str  = "gemma3:4b"
     qdrant_url: str = "http://127.0.0.1:6333"   # not "localhost": on Windows that adds a fixed delay to new connections
@@ -84,6 +84,8 @@ class AppConfig(BaseSettings):
     rerank_batch:      int    = 8      # small batches: an 8 GB GPU also holds the embedder and Ollama
     rerank_weight:     float  = 0.8
     min_rerank_score:  float  = 0.05   # below this the best hit is too weak: refuse instead of guessing (calibrate on dev)
+
+    use_facts:         bool   = True   # deadlines read at indexing time come first for questions about them (facts.py)
 
     # ─── Answer prompt ────────────────────────────────────────────────────
     max_context_chars: int    = 6000   # whole chunks, best first (about 4 chunks of 1,400 characters)

@@ -17,7 +17,10 @@ import time
 import ollama
 
 from src.core.config import CFG
-from src.core.qa import Hit, _llm_options, build_prompt
+from src.core.citations import build_sources
+from src.core.llm import llm_options
+from src.core.qa import build_prompt
+from src.core.retrieval import Hit
 
 PASSAGE_A = "Bindefrist endet am 03.06.2023. Die Zuschlagsfrist beträgt 30 Kalendertage nach Ablauf der Angebotsfrist. " * 12
 PASSAGE_B = "Mit dem Angebot sind Eigenerklärung zur Eignung und Nachweis der Berufshaftpflichtversicherung einzureichen. " * 12
@@ -30,14 +33,14 @@ def hit(text: str, page: int) -> Hit:
 def run(prompt: str) -> dict:
     t0 = time.perf_counter()
     r = ollama.chat(model=CFG.llm_model, messages=[{"role": "user", "content": prompt}],
-                    options=_llm_options(num_predict=8), keep_alive=CFG.llm_keep_alive)
+                    options=llm_options(num_predict=8), keep_alive=CFG.llm_keep_alive)
     return {"wall_s": round(time.perf_counter() - t0, 2), "prompt_tokens": r.get("prompt_eval_count"),
             "prompt_eval_s": round(float(r.get("prompt_eval_duration") or 0) / 1e9, 3)}
 
 
 def main() -> None:
-    p_a = build_prompt("Bis wann ist der Bieter gebunden?", [hit(PASSAGE_A, 1)])
-    p_b = build_prompt("Welche Nachweise sind einzureichen?", [hit(PASSAGE_B, 3)])
+    p_a = build_prompt("Bis wann ist der Bieter gebunden?", build_sources([hit(PASSAGE_A, 1)], 6000))
+    p_b = build_prompt("Welche Nachweise sind einzureichen?", build_sources([hit(PASSAGE_B, 3)], 6000))
     ollama.chat(model=CFG.llm_model, messages=[], keep_alive=0)           # unload the model
     time.sleep(2)
     rows = [("cold start (model was unloaded)", run(p_a)), ("fresh question, model loaded, prompt A again after other work", None),

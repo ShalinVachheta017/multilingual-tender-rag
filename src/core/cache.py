@@ -67,7 +67,7 @@ class LatencyStats:
         with self._lock:
             rows = list(self._rows)
             out: Dict[str, Any] = {"answers": len(rows), "active": self.active, "waiting": self.waiting, "rejected_busy": self.rejected}
-        for stage in ("translate", "search", "rerank", "llm", "first_token", "total"):
+        for stage in ("translate", "search", "rerank", "llm", "total"):
             values = sorted(r[stage] for r in rows if stage in r and not r["cached"])
             if values:
                 out[stage] = {"p50": round(values[len(values) // 2], 3), "p95": round(values[min(int(0.95 * len(values)), len(values) - 1)], 3)}

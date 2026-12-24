@@ -64,6 +64,8 @@ class ChatResponse(BaseModel):
     sources: List[Document] = Field(..., description="Source documents used")
     confidence: Optional[float] = Field(None, description="Reranker score (0 to 1) of the best source")
     refused: bool = Field(False, description="True when the answer is 'not found in the documents'")
+    citations: List[Dict[str, Any]] = Field(default_factory=list, description="For each cited source: file, pages and the quoted words")
+    verified: bool = Field(False, description="True when the quoted words really stand in the cited source (exact text check). It does not say that the answer is right")
     cached: bool = Field(False, description="True when the answer came from the cache")
     timings: Dict[str, float] = Field(default_factory=dict, description="Seconds per stage (translate, search, rerank, llm)")
     process_time: float = Field(..., description="Processing time in seconds")

@@ -9,8 +9,8 @@
     "min_rerank_score": 0.05,
     "max_context_chars": 6000,
     "llm_num_ctx": 4096,
-    "verified_only": true,
-    "commit": "23a79d7f",
+    "verified_only": false,
+    "commit": "2dd2dc53",
     "uncommitted_changes": true
   },
   "dataset": "g_de_en_48.json",
@@ -19,41 +19,42 @@
     "questions": 32,
     "answerable": 28,
     "unanswerable": 4,
-    "answer_match": 0.42857142857142855,
-    "citation_correct": 0.0,
-    "citation_checked": 16,
+    "answer_match": 0.32142857142857145,
+    "citation_correct": 0.8,
+    "citation_checked": 10,
+    "verified_share": 0.7272727272727273,
+    "wrong_but_verified": 0,
     "invented_citations": 0,
-    "false_refusal_rate": 0.14285714285714285,
-    "abstention_recall": 0.5,
-    "abstention_precision": 0.3333333333333333,
+    "false_refusal_rate": 0.6071428571428571,
+    "abstention_recall": 1.0,
+    "abstention_precision": 0.19047619047619047,
     "failure_stages": {
-      "ok": 14,
-      "answer_wrong_or_unsupported": 10,
-      "page_not_in_prompt": 3,
-      "answered_unanswerable": 2,
-      "false_refusal": 2,
+      "false_refusal": 15,
+      "ok": 13,
+      "answer_wrong_or_unsupported": 2,
+      "page_not_in_prompt": 1,
       "page_not_retrieved": 1
     },
     "latency_s": {
       "translate": {
-        "p50": 0.91,
-        "p95": 1.409
+        "p50": 0.704,
+        "p95": 1.704
       },
       "search": {
-        "p50": 0.514,
-        "p95": 1.417
+        "p50": 0.553,
+        "p95": 1.078
       },
       "rerank": {
-        "p50": 0.662,
-        "p95": 4.961
+        "p50": 0.719,
+        "p95": 2.31
       },
       "llm": {
-        "p50": 0.85,
-        "p95": 2.266
+        "p50": 0.891,
+        "p95": 2.106
       },
       "total": {
-        "p50": 3.145,
-        "p95": 9.473
+        "p50": 3.068,
+        "p95": 5.561
       }
     }
   },
@@ -67,24 +68,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": null,
       "evidence_in_prompt": null,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
-      "answer_match": true,
+      "answer_match": false,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.6707161287687373,
       "seconds": {
-        "translate": 0.001,
-        "search": 0.195,
-        "rerank": 3.356,
-        "llm": 0.486,
-        "total": 4.047
+        "translate": 0.002,
+        "search": 0.229,
+        "rerank": 1.668,
+        "llm": 0.31,
+        "total": 2.237
       },
       "question": "Welche Vergabestelle schreibt die Ausschreibung „Zimmer- und Holzbauarbeiten für eine Denkmalpflege“ (20047432) aus?",
       "expected": "Staatliches Baumanagement Weser-Leine",
-      "answer": "Die Vergabestelle, die die Ausschreibung \"Zimmer- und Holzbauarbeiten für eine Denkmalpflege\" (20047432) ausgestellt hat, ist Staatliches Baumanagement Weser-Leine Straße Brückenstraße 8 Plz, Ort 31582, Nienburg/Weser.",
-      "failure_stage": "ok"
+      "answer": "Nicht in den Unterlagen gefunden.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q01_en",
@@ -95,24 +98,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": null,
       "evidence_in_prompt": null,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
-      "answer_match": true,
+      "answer_match": false,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.3947841303282136,
       "seconds": {
-        "translate": 0.94,
-        "search": 0.459,
-        "rerank": 0.522,
-        "llm": 1.089,
-        "total": 3.041
+        "translate": 1.55,
+        "search": 0.442,
+        "rerank": 0.513,
+        "llm": 2.106,
+        "total": 4.658
       },
       "question": "Which contracting authority issued the tender “Zimmer- und Holzbauarbeiten für eine Denkmalpflege” (20047432)?",
       "expected": "Staatliches Baumanagement Weser-Leine",
-      "answer": "The contracting authority that issued the tender \"Zimmer- und Holzbauarbeiten für eine Denkmalpflege\" (20047432) was Staatliches Baumanagement Weser-Leine (SB Weser-Leine).",
-      "failure_stage": "ok"
+      "answer": "Not found in the documents.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q02_de",
@@ -128,18 +133,26 @@
       "language_ok": true,
       "answer_match": true,
       "citation_correct": null,
+      "verified": false,
+      "citations": [
+        {
+          "label": "Ausschreibungsdaten 20046981",
+          "quote": "Titel: Tischlerarbeiten zur Sanierung von Treppen-Handläufen",
+          "quoted_by_model": false
+        }
+      ],
       "invented_citation": false,
       "top_rerank_score": 0.13834533743284513,
       "seconds": {
         "translate": 0.002,
-        "search": 0.442,
-        "rerank": 2.5,
-        "llm": 0.69,
-        "total": 3.653
+        "search": 0.995,
+        "rerank": 0.6,
+        "llm": 1.557,
+        "total": 3.184
       },
       "question": "In welcher Region liegt die Ausschreibung „Tischlerarbeiten zur Sanierung von Treppen-Handläufen“ (20046981) und welche Verfahrensart wird verwendet?",
       "expected": "04277 Leipzig (Connewitz); Öffentliche Ausschreibung",
-      "answer": "Die Ausschreibung \"Tischlerarbeiten zur Sanierung von Treppen-Handläufen\" (20046981) findet statt in der Region 04277 Leipzig (Connewitz). Die Verfahrensart, die verwendet wird, ist Öffentliche Ausschreibung.",
+      "answer": "Die Ausschreibung \"Tischlerarbeiten zur Sanierung von Treppen-Handläufen\" (20046981) liegt in der Region 04277 Leipzig und wird durch eine öffentliche Ausschreibung mit Teilnahmewettbewerb verfahren. [Ausschreibungsdaten 20046981]",
       "failure_stage": "ok"
     },
     {
@@ -151,24 +164,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": null,
       "evidence_in_prompt": null,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
       "answer_match": false,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.12570794876215338,
       "seconds": {
-        "translate": 1.156,
-        "search": 0.605,
-        "rerank": 0.521,
-        "llm": 1.194,
-        "total": 3.484
+        "translate": 1.065,
+        "search": 0.551,
+        "rerank": 0.514,
+        "llm": 1.472,
+        "total": 3.637
       },
       "question": "In which region is the tender “Tischlerarbeiten zur Sanierung von Treppen-Handläufen” (20046981) located, and which procedure type is used?",
       "expected": "04277 Leipzig (Connewitz); Öffentliche Ausschreibung",
-      "answer": "The tender \"Tischlerarbeiten zur Sanierung von Treppen-Handläufen\" (20046981) is located in Leipzig, Germany. The procedure type used is an open tender (Öffentliche Ausschreibung).",
-      "failure_stage": "answer_wrong_or_unsupported"
+      "answer": "Not found in the documents.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q03_de",
@@ -179,24 +194,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": null,
       "evidence_in_prompt": null,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
-      "answer_match": true,
+      "answer_match": false,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.6390605663565305,
       "seconds": {
         "translate": 0.002,
-        "search": 0.321,
-        "rerank": 0.639,
-        "llm": 0.831,
-        "total": 1.802
+        "search": 0.566,
+        "rerank": 1.317,
+        "llm": 0.808,
+        "total": 2.703
       },
       "question": "Welche Vergabestelle schreibt die Ausschreibung „Ausführung von Mauerarbeiten“ (20046940) aus?",
       "expected": "Stadt Karlsruhe Amt für Hochbau und Gebäudewirtschaft",
-      "answer": "Die Vergabestelle, die die Ausschreibung „Ausführung von Mauerarbeiten“ (20046940) ausgibt, ist der Stadt Karlsruhe Amt für Hochbau und Gebäudewirtschaft Zähringerstr. 61, 76133 Karlsruhe.",
-      "failure_stage": "ok"
+      "answer": "Nicht in den Unterlagen gefunden.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q03_en",
@@ -207,24 +224,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": null,
       "evidence_in_prompt": null,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
-      "answer_match": true,
+      "answer_match": false,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.2575782826015912,
       "seconds": {
-        "translate": 0.929,
-        "search": 0.5,
-        "rerank": 0.502,
-        "llm": 0.933,
-        "total": 2.908
+        "translate": 0.86,
+        "search": 0.361,
+        "rerank": 0.584,
+        "llm": 1.239,
+        "total": 3.068
       },
       "question": "Which contracting authority issued the tender “Ausführung von Mauerarbeiten” (20046940)?",
       "expected": "Stadt Karlsruhe Amt für Hochbau und Gebäudewirtschaft",
-      "answer": "The contracting authority that issued the tender \"Ausführung von Mauerarbeiten\" (20046940) is the Stadt Karlsruhe Amt für Hochbau und Gebäudewirtschaft.",
-      "failure_stage": "ok"
+      "answer": "Not found in the documents.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q04_de",
@@ -235,24 +254,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": null,
       "evidence_in_prompt": null,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
-      "answer_match": true,
+      "answer_match": false,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.0011335690050875116,
       "seconds": {
-        "translate": 0.002,
-        "search": 1.012,
-        "rerank": 2.775,
-        "llm": 0.59,
-        "total": 4.415
+        "translate": 0.001,
+        "search": 0.567,
+        "rerank": 1.503,
+        "llm": 0.879,
+        "total": 2.969
       },
       "question": "Worum geht es in der Ausschreibung DTAD-ID 20047479?",
       "expected": "Neubau Salzlager - Rohbauarbeiten",
-      "answer": "In der Ausschreibung DTAD-ID 20047479 geht es darum, die Rohbauarbeiten für den Neubau des Salzlagers in Dornstadt zu vermitteln.",
-      "failure_stage": "ok"
+      "answer": "Nicht in den Unterlagen gefunden.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q04_en",
@@ -263,24 +284,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": null,
       "evidence_in_prompt": null,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
       "answer_match": false,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.0002758679066337912,
       "seconds": {
-        "translate": 0.962,
-        "search": 0.46,
-        "rerank": 0.595,
-        "llm": 1.005,
-        "total": 3.061
+        "translate": 1.897,
+        "search": 0.523,
+        "rerank": 1.793,
+        "llm": 1.316,
+        "total": 5.561
       },
       "question": "What is the tender with DTAD-ID 20047479 about?",
       "expected": "Neubau Salzlager - Rohbauarbeiten",
-      "answer": "The tender with DTAD-ID 20047479 is about the construction of a new warehouse.",
-      "failure_stage": "answer_wrong_or_unsupported"
+      "answer": "Not found in the documents.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q05_de",
@@ -295,19 +318,27 @@
       "refusal_reason": "",
       "language_ok": true,
       "answer_match": true,
-      "citation_correct": false,
+      "citation_correct": true,
+      "verified": true,
+      "citations": [
+        {
+          "label": "211_101901032.pdf:p1",
+          "quote": "Bindefrist endet am 03.06.2023",
+          "quoted_by_model": false
+        }
+      ],
       "invented_citation": false,
-      "top_rerank_score": 0.9789956342674913,
+      "top_rerank_score": null,
       "seconds": {
-        "translate": 0.003,
-        "search": 0.223,
-        "rerank": 0.546,
-        "llm": 0.562,
-        "total": 1.342
+        "translate": 0.004,
+        "search": 1.134,
+        "rerank": 0.532,
+        "llm": 0.0,
+        "total": 1.701
       },
       "question": "Bis wann ist der Bieter bei der Ausschreibung „Dachdecker- und Klempnerarbeiten“ (20047433) an sein Angebot gebunden?",
       "expected": "Die Bindefrist endet am 03.06.2023.",
-      "answer": "Der Bieter ist bis zum Ablauf der Bindefrist gebunden, die endet am 03.06.2023.",
+      "answer": "Die Bindefrist endet am 03.06.2023 [211_101901032.pdf:p1].",
       "failure_stage": "ok"
     },
     {
@@ -323,19 +354,27 @@
       "refusal_reason": "",
       "language_ok": true,
       "answer_match": true,
-      "citation_correct": false,
+      "citation_correct": true,
+      "verified": true,
+      "citations": [
+        {
+          "label": "211_101901032.pdf:p1",
+          "quote": "Bindefrist endet am 03.06.2023",
+          "quoted_by_model": false
+        }
+      ],
       "invented_citation": false,
-      "top_rerank_score": 0.7778065920737272,
+      "top_rerank_score": null,
       "seconds": {
-        "translate": 0.91,
-        "search": 0.681,
-        "rerank": 0.565,
-        "llm": 0.981,
-        "total": 3.145
+        "translate": 1.704,
+        "search": 0.553,
+        "rerank": 0.54,
+        "llm": 0.0,
+        "total": 2.808
       },
       "question": "Until which date is a bidder bound to their offer for the tender “Dachdecker- und Klempnerarbeiten” (20047433)?",
       "expected": "The binding period (Bindefrist) ends on 03.06.2023.",
-      "answer": "The bidder is bound to their offer until the end of the bid period, which is 03.06.2023.",
+      "answer": "The binding period (Bindefrist) ends on 03.06.2023 [211_101901032.pdf:p1].",
       "failure_stage": "ok"
     },
     {
@@ -350,21 +389,29 @@
       "refused": false,
       "refusal_reason": "",
       "language_ok": true,
-      "answer_match": false,
-      "citation_correct": false,
+      "answer_match": true,
+      "citation_correct": true,
+      "verified": true,
+      "citations": [
+        {
+          "label": "Bekanntmachung_Umfrage_Hort.pdf:p5",
+          "quote": "Bindefrist endet am 30.05.2023",
+          "quoted_by_model": false
+        }
+      ],
       "invented_citation": false,
-      "top_rerank_score": 0.9948403768236574,
+      "top_rerank_score": null,
       "seconds": {
-        "translate": 0.003,
-        "search": 0.325,
-        "rerank": 0.611,
-        "llm": 0.508,
-        "total": 1.454
+        "translate": 0.002,
+        "search": 0.281,
+        "rerank": 0.62,
+        "llm": 0.0,
+        "total": 0.948
       },
       "question": "Bis wann ist der Bieter bei der Ausschreibung „Quantitative Umfrage und Analyse zu kinderrechtebasierter Demokratiebildung im Primarbereich (Hort) 2023“ (20047482) an sein Angebot gebunden?",
       "expected": "Die Bindefrist endet am 30.05.2023.",
-      "answer": "Der Bieter (Deutsches Kinderhilfswerk) ist an sein Angebot gebunden bis zum 15.11.2023.",
-      "failure_stage": "answer_wrong_or_unsupported"
+      "answer": "Die Bindefrist endet am 30.05.2023 [Bekanntmachung_Umfrage_Hort.pdf:p5].",
+      "failure_stage": "ok"
     },
     {
       "id": "q06_en",
@@ -374,25 +421,33 @@
       "has_evidence": true,
       "tender_retrieved": true,
       "evidence_retrieved": true,
-      "evidence_in_prompt": false,
+      "evidence_in_prompt": true,
       "refused": false,
       "refusal_reason": "",
       "language_ok": true,
-      "answer_match": false,
-      "citation_correct": false,
+      "answer_match": true,
+      "citation_correct": true,
+      "verified": true,
+      "citations": [
+        {
+          "label": "Bekanntmachung_Umfrage_Hort.pdf:p5",
+          "quote": "Bindefrist endet am 30.05.2023",
+          "quoted_by_model": false
+        }
+      ],
       "invented_citation": false,
-      "top_rerank_score": 0.9636433368120323,
+      "top_rerank_score": null,
       "seconds": {
-        "translate": 1.129,
-        "search": 0.699,
-        "rerank": 0.52,
-        "llm": 0.649,
-        "total": 3.014
+        "translate": 1.046,
+        "search": 0.588,
+        "rerank": 0.601,
+        "llm": 0.0,
+        "total": 2.254
       },
       "question": "Until which date is a bidder bound to their offer for the tender “Quantitative Umfrage und Analyse zu kinderrechtebasierter Demokratiebildung im Primarbereich (Hort) 2023” (20047482)?",
       "expected": "The binding period (Bindefrist) ends on 30.05.2023.",
-      "answer": "Until the 15th of November 2023.",
-      "failure_stage": "page_not_in_prompt"
+      "answer": "The binding period (Bindefrist) ends on 30.05.2023 [Bekanntmachung_Umfrage_Hort.pdf:p5].",
+      "failure_stage": "ok"
     },
     {
       "id": "q07_de",
@@ -402,25 +457,33 @@
       "has_evidence": true,
       "tender_retrieved": true,
       "evidence_retrieved": true,
-      "evidence_in_prompt": false,
+      "evidence_in_prompt": true,
       "refused": false,
       "refusal_reason": "",
       "language_ok": true,
-      "answer_match": false,
-      "citation_correct": false,
+      "answer_match": true,
+      "citation_correct": true,
+      "verified": true,
+      "citations": [
+        {
+          "label": "211--Aufforderung-zur-Abgabe-eines-Angebots.pdf:p1",
+          "quote": "Bindefrist endet am 26.05.2023",
+          "quoted_by_model": false
+        }
+      ],
       "invented_citation": false,
-      "top_rerank_score": 0.6116719656361997,
+      "top_rerank_score": null,
       "seconds": {
-        "translate": 0.009,
-        "search": 1.417,
-        "rerank": 2.117,
-        "llm": 7.347,
-        "total": 10.91
+        "translate": 0.002,
+        "search": 0.223,
+        "rerank": 0.598,
+        "llm": 0.0,
+        "total": 0.867
       },
       "question": "Bis wann ist der Bieter bei der Ausschreibung „Ersatzneubau für Trinkwasserleitungen“ (20047052) an sein Angebot gebunden?",
       "expected": "Die Bindefrist endet am 26.05.2023.",
-      "answer": "Der Bieter ist bis zum 25.04.2023, 10:00 Uhr an sein Angebot gebunden.",
-      "failure_stage": "page_not_in_prompt"
+      "answer": "Die Bindefrist endet am 26.05.2023 [211--Aufforderung-zur-Abgabe-eines-Angebots.pdf:p1].",
+      "failure_stage": "ok"
     },
     {
       "id": "q07_en",
@@ -433,22 +496,30 @@
       "evidence_in_prompt": true,
       "refused": false,
       "refusal_reason": "",
-      "language_ok": false,
-      "answer_match": false,
-      "citation_correct": false,
+      "language_ok": true,
+      "answer_match": true,
+      "citation_correct": true,
+      "verified": true,
+      "citations": [
+        {
+          "label": "211--Aufforderung-zur-Abgabe-eines-Angebots.pdf:p1",
+          "quote": "Bindefrist endet am 26.05.2023",
+          "quoted_by_model": false
+        }
+      ],
       "invented_citation": false,
-      "top_rerank_score": 0.29563646595480153,
+      "top_rerank_score": null,
       "seconds": {
-        "translate": 0.935,
-        "search": 0.514,
-        "rerank": 0.524,
-        "llm": 0.822,
-        "total": 2.843
+        "translate": 0.858,
+        "search": 0.631,
+        "rerank": 0.599,
+        "llm": 0.0,
+        "total": 2.114
       },
       "question": "Until which date is a bidder bound to their offer for the tender “Ersatzneubau für Trinkwasserleitungen” (20047052)?",
       "expected": "The binding period (Bindefrist) ends on 26.05.2023.",
-      "answer": "Until 25.04.2023, 10:00 Uhr.",
-      "failure_stage": "answer_wrong_or_unsupported"
+      "answer": "The binding period (Bindefrist) ends on 26.05.2023 [211--Aufforderung-zur-Abgabe-eines-Angebots.pdf:p1].",
+      "failure_stage": "ok"
     },
     {
       "id": "q08_de",
@@ -462,21 +533,34 @@
       "refused": false,
       "refusal_reason": "",
       "language_ok": true,
-      "answer_match": false,
-      "citation_correct": false,
+      "answer_match": true,
+      "citation_correct": true,
+      "verified": true,
+      "citations": [
+        {
+          "label": "VHB_211_Aufforderung_zur_Abgabe_eines_Angebots.pdf:p1",
+          "quote": "Bindefrist endet am 15.06.2023",
+          "quoted_by_model": false
+        },
+        {
+          "label": "VHB_211_Aufforderung_zur_Abgabe_eines_Angebots.pdf:p1",
+          "quote": "Bindefrist endet am 24.05.2023",
+          "quoted_by_model": false
+        }
+      ],
       "invented_citation": false,
-      "top_rerank_score": 0.5766611795734865,
+      "top_rerank_score": null,
       "seconds": {
-        "translate": 0.003,
-        "search": 0.278,
-        "rerank": 0.662,
-        "llm": 0.822,
-        "total": 1.795
+        "translate": 0.001,
+        "search": 0.489,
+        "rerank": 0.796,
+        "llm": 0.0,
+        "total": 1.329
       },
       "question": "Welche Bindefrist endet später: bei der Ausschreibung 20046977 („Maler- und WDVS-Arbeiten für eine Sanierung“) oder bei 20046645 („Gerüstbauarbeiten für eine Sanierung“)?",
       "expected": "20046645 (Bindefrist 15.06.2023); die andere endet am 24.05.2023.",
-      "answer": "Die Bindefrist, die bei der Ausschreibung 20046977 („Maler- und WDVS-Arbeiten für eine Sanierung“) endet, ist später als die Bindefrist, die bei der Ausschreibung 20046645 („Gerüstbauarbeiten für eine Sanierung“) endet.",
-      "failure_stage": "answer_wrong_or_unsupported"
+      "answer": "20046645: Die Bindefrist endet am 15.06.2023 [VHB_211_Aufforderung_zur_Abgabe_eines_Angebots.pdf:p1] (späteres Datum).\n20046977: Die Bindefrist endet am 24.05.2023 [VHB_211_Aufforderung_zur_Abgabe_eines_Angebots.pdf:p1] (früheres Datum).",
+      "failure_stage": "ok"
     },
     {
       "id": "q08_en",
@@ -490,21 +574,34 @@
       "refused": false,
       "refusal_reason": "",
       "language_ok": true,
-      "answer_match": false,
-      "citation_correct": false,
+      "answer_match": true,
+      "citation_correct": true,
+      "verified": true,
+      "citations": [
+        {
+          "label": "VHB_211_Aufforderung_zur_Abgabe_eines_Angebots.pdf:p1",
+          "quote": "Bindefrist endet am 15.06.2023",
+          "quoted_by_model": false
+        },
+        {
+          "label": "VHB_211_Aufforderung_zur_Abgabe_eines_Angebots.pdf:p1",
+          "quote": "Bindefrist endet am 24.05.2023",
+          "quoted_by_model": false
+        }
+      ],
       "invented_citation": false,
-      "top_rerank_score": 0.28587010469080615,
+      "top_rerank_score": null,
       "seconds": {
-        "translate": 1.308,
-        "search": 0.514,
-        "rerank": 0.68,
-        "llm": 1.277,
-        "total": 3.798
+        "translate": 1.464,
+        "search": 1.078,
+        "rerank": 0.719,
+        "llm": 0.0,
+        "total": 3.286
       },
       "question": "Which binding period ends later: for tender 20046977 (“Maler- und WDVS-Arbeiten für eine Sanierung”) or for 20046645 (“Gerüstbauarbeiten für eine Sanierung”)?",
       "expected": "20046645 (binding period until 15.06.2023); the other ends on 24.05.2023.",
-      "answer": "The binding period for tender 20046977 (\"Maler- und WDVS-Arbeiten für eine Sanierung\") ends on 24.05.2023, while the binding period for tender 20046645 (\"Gerüstbauarbeiten für eine Sanierung\") ends on 24.06.2023.",
-      "failure_stage": "answer_wrong_or_unsupported"
+      "answer": "20046645: The binding period (Bindefrist) ends on 15.06.2023 [VHB_211_Aufforderung_zur_Abgabe_eines_Angebots.pdf:p1] (later date).\n20046977: The binding period (Bindefrist) ends on 24.05.2023 [VHB_211_Aufforderung_zur_Abgabe_eines_Angebots.pdf:p1] (earlier date).",
+      "failure_stage": "ok"
     },
     {
       "id": "q09_de",
@@ -515,24 +612,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": null,
       "evidence_in_prompt": null,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
       "answer_match": null,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.9514137919629646,
       "seconds": {
-        "translate": 0.002,
-        "search": 0.53,
-        "rerank": 1.491,
-        "llm": 0.799,
-        "total": 2.83
+        "translate": 0.001,
+        "search": 0.254,
+        "rerank": 0.568,
+        "llm": 1.299,
+        "total": 2.144
       },
       "question": "Wer hat den Zuschlag für die Ausschreibung „Neubau einer Lagerhalle für Klärschlamm - PV-Anlage“ (20047436) erhalten und mit welchem Angebotspreis?",
       "expected": "Nicht in den Vergabeunterlagen enthalten.",
-      "answer": "Der Zuschlag für die Ausschreibung „Neubau einer Lagerhalle für Klärschlamm - PV-Anlage“ (20047436) wurde an die Anbieterin von Gerhard Schönekeß erhalten. Die angebotene Leistung war mit einem Angebotnetto von € 19,00.",
-      "failure_stage": "answered_unanswerable"
+      "answer": "Nicht in den Unterlagen gefunden.",
+      "failure_stage": "ok"
     },
     {
       "id": "q09_en",
@@ -543,24 +642,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": null,
       "evidence_in_prompt": null,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
       "answer_match": null,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.7902067130085041,
       "seconds": {
-        "translate": 1.259,
-        "search": 0.861,
-        "rerank": 0.701,
-        "llm": 1.297,
-        "total": 4.126
+        "translate": 0.778,
+        "search": 1.05,
+        "rerank": 1.524,
+        "llm": 0.754,
+        "total": 4.114
       },
       "question": "Who was awarded the contract for the tender “Neubau einer Lagerhalle für Klärschlamm - PV-Anlage” (20047436) and at what bid price?",
       "expected": "Not contained in the tender documents.",
-      "answer": "The contract was awarded to Städtische Betriebe Herzberg am Harz. The bid price was €06.04.2023.",
-      "failure_stage": "answered_unanswerable"
+      "answer": "Not found in the documents.",
+      "failure_stage": "ok"
     },
     {
       "id": "q10_de",
@@ -576,14 +677,16 @@
       "language_ok": true,
       "answer_match": null,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.356110705296086,
       "seconds": {
         "translate": 0.002,
-        "search": 0.756,
-        "rerank": 2.602,
-        "llm": 0.4,
-        "total": 3.802
+        "search": 0.277,
+        "rerank": 2.31,
+        "llm": 1.049,
+        "total": 3.645
       },
       "question": "Wie viele Unternehmen haben ein Angebot für die Ausschreibung „Technische Anlagen in Außenanlagen - Einbau eines Regenwasserrückhaltebecken mit Filter- und Pumpenschacht, Errichtung eines Grundleitungsnetzes inklusive der Schächte“ (20047454) abgegeben?",
       "expected": "Nicht in den Vergabeunterlagen enthalten.",
@@ -604,14 +707,16 @@
       "language_ok": true,
       "answer_match": null,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.2260993940477108,
       "seconds": {
-        "translate": 1.384,
-        "search": 0.906,
-        "rerank": 0.68,
-        "llm": 1.096,
-        "total": 4.091
+        "translate": 1.509,
+        "search": 0.623,
+        "rerank": 2.657,
+        "llm": 2.14,
+        "total": 6.957
       },
       "question": "How many companies submitted a bid for the tender “Technische Anlagen in Außenanlagen - Einbau eines Regenwasserrückhaltebecken mit Filter- und Pumpenschacht, Errichtung eines Grundleitungsnetzes inklusive der Schächte” (20047454)?",
       "expected": "Not contained in the tender documents.",
@@ -629,21 +734,29 @@
       "evidence_in_prompt": true,
       "refused": false,
       "refusal_reason": "",
-      "language_ok": true,
+      "language_ok": false,
       "answer_match": false,
       "citation_correct": false,
+      "verified": false,
+      "citations": [
+        {
+          "label": "Angebotsaufforderung.pdf:p130-131",
+          "quote": "Flächen) liefern, zur Einbaustelle transportieren, setzen und von Hand mit kleineren Steinen verzwicken; einschließlich örtlicher Anpassung an den Rohrquerschnitt.",
+          "quoted_by_model": true
+        }
+      ],
       "invented_citation": false,
       "top_rerank_score": 0.9692078335557077,
       "seconds": {
-        "translate": 0.006,
-        "search": 0.427,
-        "rerank": 0.574,
-        "llm": 0.71,
-        "total": 1.758
+        "translate": 0.002,
+        "search": 0.544,
+        "rerank": 0.503,
+        "llm": 1.355,
+        "total": 2.423
       },
       "question": "Wie groß ist die Gesamtmenge an Steinsatz aus Wasserbausteinen CP 90/250 in Beton für alle 3 RRB im GWG Görlitz-Markersdorf (Ausschreibungsnummer 20047003)?",
       "expected": "42 m² (RRB 1: 10 m², RRB 2: 25 m², RRB 3: 7 m²)",
-      "answer": "Die Gesamtmenge an Steinsatz aus Wasserbausteinen CP 90/250 in Beton für alle 3 RRB im GWG Görlitz-Markersdorf beträgt 10.000 m².",
+      "answer": "10,000 m2 [Angebotsaufforderung.pdf:p130-131]",
       "failure_stage": "answer_wrong_or_unsupported"
     },
     {
@@ -660,14 +773,16 @@
       "language_ok": true,
       "answer_match": false,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.9310874968619293,
       "seconds": {
-        "translate": 1.409,
-        "search": 1.592,
-        "rerank": 4.961,
-        "llm": 0.823,
-        "total": 8.801
+        "translate": 1.243,
+        "search": 0.607,
+        "rerank": 0.483,
+        "llm": 0.891,
+        "total": 3.259
       },
       "question": "What is the quantity of stone insert made of water blocks CP 90/250 in concrete for the construction of 3 RRB in GWG Görlitz-Markersdorf (Procurement number 20047003)?",
       "expected": "42 m² (RRB 1: 10 m², RRB 2: 25 m², RRB 3: 7 m²)",
@@ -683,24 +798,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": true,
       "evidence_in_prompt": true,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
-      "answer_match": true,
-      "citation_correct": false,
+      "answer_match": false,
+      "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.633296876556777,
       "seconds": {
-        "translate": 0.004,
-        "search": 0.282,
-        "rerank": 0.636,
-        "llm": 0.586,
-        "total": 1.542
+        "translate": 0.003,
+        "search": 0.703,
+        "rerank": 1.631,
+        "llm": 0.526,
+        "total": 2.898
       },
       "question": "Welcher Anschluss wird für die Saugseite der Druckerhöhungsanlage mit der Ausschreibungsnummer 20046997 angegeben?",
       "expected": "65 / 10 DN/PN",
-      "answer": "Der Anschluss für die Saugseite der Druckerhöhungsanlage mit der Ausschreibungsnummer 20046997 ist 65 / 10 DN/PN.",
-      "failure_stage": "ok"
+      "answer": "Nicht in den Unterlagen gefunden.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q12_en",
@@ -716,14 +833,16 @@
       "language_ok": true,
       "answer_match": false,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 4.3658779593871325e-05,
       "seconds": {
-        "translate": 1.055,
-        "search": 1.237,
-        "rerank": 3.451,
-        "llm": 0.85,
-        "total": 6.625
+        "translate": 0.882,
+        "search": 0.435,
+        "rerank": 1.668,
+        "llm": 1.349,
+        "total": 4.355
       },
       "question": "What connection is specified for the suction side of the booster station with reference number 20046997?",
       "expected": "65 / 10 DN/PN",
@@ -739,24 +858,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": true,
       "evidence_in_prompt": true,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
-      "answer_match": true,
-      "citation_correct": false,
+      "answer_match": false,
+      "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.9917163731139695,
       "seconds": {
-        "translate": 0.007,
-        "search": 0.389,
-        "rerank": 0.516,
-        "llm": 0.986,
-        "total": 1.912
+        "translate": 0.003,
+        "search": 0.923,
+        "rerank": 0.591,
+        "llm": 0.829,
+        "total": 2.387
       },
       "question": "Welche geforderten Mindestdeckungssummen sind für Personenschäden, Sachschäden und echte Vermögensschäden in Ausschreibung 20047468 angegeben?",
       "expected": "3.000.000,00 € für Personenschäden 300.000,00 € für Sachschäden 300.000,00 € für echte Vermögensschäden",
-      "answer": "Die geforderten Mindestdeckungssummen für Personenschäden, Sachschäden und echte Vermögensschäden in Ausschreibung 20047468 sind:\n\n- 3.000.000 € für Personenschäden\n- 300.000 € für Sachschäden\n- 300.000 € für echte Vermögensschäden",
-      "failure_stage": "ok"
+      "answer": "Nicht in den Unterlagen gefunden.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q13_en",
@@ -767,24 +888,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": true,
       "evidence_in_prompt": true,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
-      "answer_match": true,
-      "citation_correct": false,
+      "answer_match": false,
+      "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.6551154062132463,
       "seconds": {
-        "translate": 1.229,
-        "search": 0.902,
-        "rerank": 3.329,
-        "llm": 1.013,
-        "total": 6.488
+        "translate": 0.98,
+        "search": 0.472,
+        "rerank": 0.574,
+        "llm": 1.594,
+        "total": 3.665
       },
       "question": "What are the required minimum coverage amounts for personal injury, property damage, and consequential damages in bid 20047468?",
       "expected": "3.000.000,00 € for personal injury 300.000,00 € for property damage 300.000,00 € for consequential damages",
-      "answer": "The required minimum coverage amounts for personal injury, property damage, and consequential damages in bid 20047468 are 3,000,000 € for personal injury, 300,000 € for property damage, and 300,000 € for consequential damages.",
-      "failure_stage": "ok"
+      "answer": "Not found in the documents.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q14_de",
@@ -795,24 +918,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": true,
       "evidence_in_prompt": true,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
-      "answer_match": true,
-      "citation_correct": false,
+      "answer_match": false,
+      "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.9849273716910543,
       "seconds": {
         "translate": 0.002,
-        "search": 0.233,
-        "rerank": 0.556,
-        "llm": 0.512,
-        "total": 1.335
+        "search": 0.563,
+        "rerank": 0.832,
+        "llm": 0.572,
+        "total": 1.993
       },
       "question": "Wie groß ist die Fugenspalttiefe in der Asphaltdeckschicht gemäß Ausschreibung 20046985?",
       "expected": "40 mm",
-      "answer": "Die Fugenspalttiefe in der Asphaltdeckschicht beträgt 40 mm.",
-      "failure_stage": "ok"
+      "answer": "Nicht in den Unterlagen gefunden.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q14_en",
@@ -828,14 +953,16 @@
       "language_ok": true,
       "answer_match": false,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.11456650407377364,
       "seconds": {
-        "translate": 0.924,
-        "search": 1.012,
-        "rerank": 5.033,
-        "llm": 1.206,
-        "total": 8.204
+        "translate": 0.704,
+        "search": 0.508,
+        "rerank": 0.946,
+        "llm": 1.255,
+        "total": 3.436
       },
       "question": "What is the joint gap depth in the asphalt deck layer according to tender 20046985?",
       "expected": "40 mm",
@@ -851,24 +978,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": true,
       "evidence_in_prompt": true,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
       "answer_match": false,
-      "citation_correct": false,
+      "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.9735944821139189,
       "seconds": {
-        "translate": 0.004,
-        "search": 0.373,
-        "rerank": 0.548,
-        "llm": 0.875,
-        "total": 1.837
+        "translate": 0.003,
+        "search": 0.699,
+        "rerank": 1.039,
+        "llm": 0.648,
+        "total": 2.398
       },
       "question": "Welche Formblätter müssen bei der Angabe von Unterauftragnehmern in Anlage 5, F8 und F9 für die Ausschreibung 20047437 angegeben werden?",
       "expected": "die Daten zur Unterauftragnehmerschaft",
-      "answer": "Die Formblätter, die bei der Angabe von Unterauftragnehmern in Anlage 5, F8 und F9 für die Ausschreibung 20047437 benötigt werden, sind:\n\n1. Formblatt F8\n2. Formblatt F9",
-      "failure_stage": "answer_wrong_or_unsupported"
+      "answer": "Nicht in den Unterlagen gefunden.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q15_en",
@@ -879,24 +1008,26 @@
       "tender_retrieved": true,
       "evidence_retrieved": true,
       "evidence_in_prompt": true,
-      "refused": false,
-      "refusal_reason": "",
+      "refused": true,
+      "refusal_reason": "model",
       "language_ok": true,
       "answer_match": false,
-      "citation_correct": false,
+      "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.9149009549929797,
       "seconds": {
-        "translate": 1.511,
-        "search": 0.907,
-        "rerank": 4.756,
-        "llm": 2.266,
-        "total": 9.473
+        "translate": 0.996,
+        "search": 0.509,
+        "rerank": 0.633,
+        "llm": 1.326,
+        "total": 3.486
       },
       "question": "Which forms must be specified in forms 5, F8 and F9 for subcontractors in bid 20047437?",
       "expected": "the data for subcontracting",
-      "answer": "For subcontractors in bid 20047437, the forms that must be specified in forms 5, F8, and F9 are:\n\n- Form 5, F8, and F9, with additional information on the subcontractor's data and the \"zu erbringende Teilleistungen\" (to be provided).\n- Form 5, F8, and F9, with additional information on the subcontractor's data and the \"zu erbringende Teilleistungen\" (to be provided).\n- Form 5, F8, and F9, with additional information on the subcontractor's data and the \"zu erbringende Teilleistungen\" (to be provided).\n- Form 5, F8, and F9, with additional information on the subcontractor's data and the \"zu erbringende Teilleistungen\" (to be provided).\n- Form 5, F8, and F9, with additional information on the subcontractor's data and the \"zu erbringende Teilleistungen\" (to be provided).\n- Form 5, F8, and F9, with additional information on the subcontractor's data and the \"zu erbringende Teilleistungen",
-      "failure_stage": "answer_wrong_or_unsupported"
+      "answer": "Not found in the documents.",
+      "failure_stage": "false_refusal"
     },
     {
       "id": "q16_de",
@@ -909,21 +1040,29 @@
       "evidence_in_prompt": true,
       "refused": false,
       "refusal_reason": "",
-      "language_ok": true,
+      "language_ok": false,
       "answer_match": false,
       "citation_correct": false,
+      "verified": false,
+      "citations": [
+        {
+          "label": "5429-18-Statik Betonkörper.pdf:p14-15",
+          "quote": "maßgebend: As= 28.91 cm2, je Seite As= 14.46 cm2",
+          "quoted_by_model": false
+        }
+      ],
       "invented_citation": false,
       "top_rerank_score": 0.8866168991447488,
       "seconds": {
         "translate": 0.002,
-        "search": 0.25,
-        "rerank": 0.658,
-        "llm": 0.777,
-        "total": 1.703
+        "search": 0.54,
+        "rerank": 1.9,
+        "llm": 1.457,
+        "total": 3.922
       },
       "question": "Wie hoch ist die maßgebende Betonbeton-Schnittfläche (As) für eine Seite der Lagerhalle laut Ausschreibung 20047431?",
       "expected": "14,46 cm² je Meter Wand",
-      "answer": "Die maßgebende Betonbeton-Schnittfläche (As) für eine Seite der Lagerhalle laut Ausschreibung 20047431 beträgt 31.84 cm².",
+      "answer": "28.91 cm² [5429-18-Statik Betonkörper.pdf:p14-15]",
       "failure_stage": "answer_wrong_or_unsupported"
     },
     {
@@ -940,14 +1079,16 @@
       "language_ok": true,
       "answer_match": false,
       "citation_correct": null,
+      "verified": null,
+      "citations": [],
       "invented_citation": false,
       "top_rerank_score": 0.03949040464878066,
       "seconds": {
-        "translate": 1.037,
-        "search": 0.972,
-        "rerank": 3.908,
-        "llm": 1.097,
-        "total": 7.04
+        "translate": 1.35,
+        "search": 0.761,
+        "rerank": 0.723,
+        "llm": 1.824,
+        "total": 4.679
       },
       "question": "What is the specified concrete cross-sectional area (As) for one side of the warehouse according to bid 20047431?",
       "expected": "14.46 cm² per metre of wall",

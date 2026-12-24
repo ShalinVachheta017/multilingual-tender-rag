@@ -35,14 +35,13 @@ def search_documents(request: SearchRequest):  # plain def: FastAPI runs it in a
     - **query**: Search query text (1-500 characters)
     - **top_k**: Number of results to return (1-20, default: 5)
     - **search_mode**: hybrid (recommended), dense, or bm25
-    - **score_threshold**: Minimum score threshold (optional, dynamic by default)
     
     Returns ranked documents with relevance scores.
     """
     start_time = time.time()
     
     try:
-        from src.core import hybrid_search, search
+        from src.core import search
         from src.core.config import CFG
 
         logger.info(f"Search request: query='{request.query}', mode={request.search_mode}, top_k={request.top_k}")
@@ -53,23 +52,19 @@ def search_documents(request: SearchRequest):  # plain def: FastAPI runs it in a
         elif request.search_mode == "dense":
             points = search.search_dense(request.query, limit=request.top_k)
         elif request.search_mode == "bm25":
-            points = []  # BM25 only returns (id, score); the content is not fetched in this mode
-            bm25_ids = hybrid_search.search_bm25(request.query, top_k=request.top_k)
+            points = search.search_keywords(request.query, request.top_k)
         else:
             raise ValueError(f"Invalid search mode: {request.search_mode}")
 
-        if request.search_mode == "bm25":
-            documents = [Document(id=str(i), content="", score=score, metadata={}) for i, score in bm25_ids]
-        else:
-            documents = [
-                Document(
-                    id=str(p.id),
-                    content=(p.payload or {}).get("text", ""),
-                    score=float(p.score or 0.0),
-                    metadata={k: v for k, v in (p.payload or {}).items() if k not in ("text", "doc_id")},
-                )
-                for p in points
-            ]
+        documents = [
+            Document(
+                id=str(p.id),
+                content=(p.payload or {}).get("text", ""),
+                score=float(p.score or 0.0),
+                metadata={k: v for k, v in (p.payload or {}).items() if k not in ("text", "doc_id")},
+            )
+            for p in points
+        ]
 
         process_time = time.time() - start_time
         
@@ -87,7 +82,7 @@ def search_documents(request: SearchRequest):  # plain def: FastAPI runs it in a
         logger.error(f"Search error: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Search failed: {str(e)}"
+            detail="The search failed. Details are in the server log."
         )
 
 

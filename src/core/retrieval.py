@@ -1,0 +1,176 @@
+"""From a question to the passages that may answer it: language, translation, search, reranking and routing.
+
+    hits = retrieve_candidates(question)
+
+Routing: a question naming two or more tenders searches each of them; a question about a deadline gets the stored key
+fact (facts.py) as its first source; everything else is hybrid search plus the reranker.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import time
+from dataclasses import dataclass
+from functools import lru_cache
+from itertools import zip_longest
+from typing import Any, Dict, List, Optional, Sequence
+
+from langdetect import DetectorFactory, detect
+
+from . import facts
+from .config import CFG
+from .llm import llm_options
+from .search import collection_ready, detect_tender_ids, rrf, search_dense, search_hybrid
+
+logger = logging.getLogger(__name__)
+DetectorFactory.seed = 0   # langdetect is random by default: the same question could change language between two calls
+
+
+@dataclass
+class Hit:
+    text: str
+    score: float
+    payload: Dict[str, Any]
+    page: Optional[int] = None
+    source: str = ""
+    rerank_score: Optional[float] = None  # 0..1 from the reranker; None when it did not run
+
+
+def _to_hit(point) -> Hit:
+    payload = point.payload or {}
+    return Hit(
+        text=(payload.get("text") or payload.get("chunk_text") or "")[:2000],
+        score=float(point.score or 0.0),
+        payload=payload,
+        page=payload.get("page_start") or payload.get("page"),
+        source=payload.get("source_path") or payload.get("source") or "",
+    )
+
+
+_QUOTED = re.compile(r'[„“”"«»][^„“”"«»]*[„“”"«»]')
+
+
+def language_of(text: str) -> str:
+    """Language of the question itself. Quoted titles are ignored: a German tender title made an English question "German"."""
+    own_words = _QUOTED.sub(" ", text)
+    try:
+        return "de" if detect(own_words if re.search(r"[^\W\d_]", own_words) else text) == "de" else "en"
+    except Exception:
+        return "de"
+
+
+def _translate_to_de(text: str) -> str:
+    """Translate to German with the local LLM; return the input unchanged if that fails."""
+    try:
+        import ollama
+        prompt = ("Übersetze exakt ins Deutsche. Erhalte Namen, Zahlen, Fachbegriffe. "
+                  "Nicht zusammenfassen oder umformulieren.\n\nTEXT:\n" + text + "\n\nDEUTSCH:")
+        out = ollama.chat(model=CFG.llm_model, messages=[{"role": "user", "content": prompt}],
+                          options=llm_options(temperature=0.0, num_predict=160), keep_alive=CFG.llm_keep_alive)
+        return out["message"]["content"].strip()
+    except Exception as e:
+        logger.warning("Translation to German failed, using the original question: %s", e)
+        return text
+
+
+@lru_cache(maxsize=1)
+def _reranker():
+    from FlagEmbedding import FlagReranker
+    return FlagReranker(CFG.reranker_model, use_fp16=True)
+
+
+def _rerank(question: str, hits: List[Hit], cfg) -> List[Hit]:
+    """Blend reranker score and search score, keep the best `rerank_keep`. On failure keep the search order."""
+    hits = hits[: int(cfg.rerank_candidates)]   # the cross-encoder is the slow step: score only the best of the pool
+    try:
+        pairs = [(question, h.text[:1800]) for h in hits]
+        scores = _reranker().compute_score(pairs, normalize=True, batch_size=int(cfg.rerank_batch), max_length=512)
+    except Exception as e:
+        logger.warning("Reranker unavailable, keeping search order: %s", e)
+        return hits
+    for h, s in zip(hits, scores):
+        h.rerank_score = float(s)
+    # The search score cannot be blended raw: a keyword-only hit carries a BM25 score (10 or more), a vector hit a
+    # cosine (below 1), so a keyword hit used to drown the reranker. The search position (1 at the top, falling to 0) is on one scale.
+    w = float(cfg.rerank_weight)
+    position = {id(h): 1.0 - i / len(hits) for i, h in enumerate(hits)}
+    blended = sorted(hits, key=lambda h: w * h.rerank_score + (1.0 - w) * position[id(h)], reverse=True)
+    return blended[: int(cfg.rerank_keep)]
+
+
+def _resolve_collections(collections: Optional[Sequence[str]], cfg) -> List[str]:
+    """None = the main collection, exactly as the evaluation uses it. A list = only the ones that exist and hold points."""
+    if not collections:
+        return [cfg.qdrant_collection]
+    return [c for c in dict.fromkeys(collections) if collection_ready(c)]
+
+
+def retrieve_candidates(user_text: str, cfg=CFG, limit: Optional[int] = None,
+                        timings: Optional[Dict[str, float]] = None,
+                        collections: Optional[Sequence[str]] = None) -> List[Hit]:
+    """Search deep (`topk_candidate` candidates), optionally also with a German translation, rerank, then cut to `limit` (default `final_k`).
+
+    `collections` picks where to search (the tender library, the uploads, or both: the lists are fused with RRF).
+    Pass a dict as `timings` to get the seconds spent in each stage.
+    """
+    t = timings if timings is not None else {}
+    limit = int(limit or cfg.final_k)          # how many hits the caller gets back
+    pool = max(int(cfg.topk_candidate), limit)  # how many candidates are searched and reranked
+    search = search_hybrid if cfg.use_hybrid else search_dense
+    names = _resolve_collections(collections, cfg)
+    if not names:
+        t.update(translate=0.0, search=0.0, rerank=0.0)
+        return []
+
+    t0 = time.perf_counter()
+    queries = [user_text]
+    if cfg.force_german_retrieval or cfg.dual_query:
+        german = user_text if language_of(user_text) == "de" else _translate_to_de(user_text)
+        queries = [user_text, german] if cfg.dual_query else [german]
+    t["translate"] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
+    tender_ids = detect_tender_ids(user_text)
+    # Route: a comparison of tenders searches each one on its own, so one tender cannot push the other out.
+    groups = tender_ids if len(tender_ids) > 1 else [None]
+    share = cfg if len(groups) == 1 else cfg.model_copy(update={"rerank_candidates": cfg.rerank_candidates // len(groups)})
+    found = [_search_all(search, queries, names, pool // len(groups), tid) for tid in groups]
+    t["search"] = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
+    is_id_lookup = bool(re.fullmatch(r"\d{8}", user_text.strip()))  # an exact id needs no reranking
+    if cfg.use_rerank and not is_id_lookup:
+        found = [_rerank(user_text, hits, share) if hits else [] for hits in found]
+    hits = [h for row in zip_longest(*found) for h in row if h is not None]   # the tenders take turns
+    t["rerank"] = time.perf_counter() - t0
+    # Route: a question about a stored deadline gets that line first.
+    if cfg.use_facts and cfg.qdrant_collection in names:
+        hits = _fact_hits(user_text, tender_ids, cfg.qdrant_collection) + hits
+    return hits[:limit]
+
+
+def _search_all(search, queries: List[str], names: List[str], pool: int, tender_id: Optional[str]) -> List[Hit]:
+    """Every query in every collection, fused into one list with RRF."""
+    result_sets, origin = [], {}
+    only = {"tender_id": tender_id} if tender_id else {}
+    for name in names:
+        for q in dict.fromkeys(queries):  # drops a duplicate query
+            points = search(q, pool, collection=name, **only)
+            result_sets.append(points)
+            origin.update({str(p.id): name for p in points})
+    points = result_sets[0] if len(result_sets) == 1 else rrf(result_sets)[:pool]
+    hits = [_to_hit(p) for p in points]
+    for h, p in zip(hits, points):
+        h.payload = {**h.payload, "collection": origin.get(str(p.id), names[0])}
+    return hits
+
+
+def _fact_hits(question: str, tender_ids: List[str], collection: str) -> List[Hit]:
+    """Stored key facts as sources: the line as written in the document, with its file and page."""
+    hits = []
+    for f in facts.facts_for(question, tender_ids, collection):
+        label = facts.FIELDS[f["field"]]["label"]
+        hits.append(Hit(text=f"{label} {f['value']}\n{f['quote']}", score=1.0, page=f["page_start"], source=f["rel_path"],
+                        payload={"fact": f["field"], "value": f["value"], "dtad_id": f["tender_id"], "rel_path": f["rel_path"], "collection": collection,
+                                 "page_start": f["page_start"], "page_end": f["page_end"], "text": f["quote"]}))
+    return hits

@@ -1,17 +1,21 @@
 """Upload documents, list and delete them, open a source file, and show the server's state."""
 from __future__ import annotations
 
+import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import FileResponse
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse, Response
 
 from src.api.common import STATS
 from src.api.security import check_rate_limit, verify_api_key
 from src.core.config import CFG
 from src.core.qa import CACHE
 from src.core.search import _client
+from src.core.textmatch import highlight_pdf
 from src.core.uploads import UPLOADS, UploadError
 
+logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(verify_api_key), Depends(check_rate_limit)])
 
 
@@ -56,8 +60,9 @@ def delete_document(doc_id: str):
     return {"deleted": doc_id}
 
 
-@router.get("/source", summary="Open a source file", description="The original PDF or file of a source card; add #page=N in the browser")
-def source(collection: str, rel_path: str):
+@router.get("/source", summary="Open a source file", description="The original file of a source. With `quote` and `page` a PDF comes back with the quote marked in yellow; "
+                         "the X-Highlight-Page header says on which page (0: the quote was not found, nothing is marked)")
+def source(collection: str, rel_path: str, quote: str = Query("", max_length=2500), page: int = Query(0, ge=0), page_end: int = Query(0, ge=0)):
     base = {CFG.qdrant_collection: CFG.extract_dir, CFG.uploads_collection: CFG.uploads_dir}.get(collection)
     if base is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown collection.")
@@ -65,6 +70,12 @@ def source(collection: str, rel_path: str):
     if not path.is_relative_to(base.resolve()) or not path.is_file():   # no ../ escapes, only real files under the base folder
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found.")
     media = "application/pdf" if path.suffix.lower() == ".pdf" else "application/octet-stream"
+    if quote and page and media == "application/pdf":
+        try:
+            data, found = highlight_pdf(path, quote, page, page_end)
+            return Response(data, media_type=media, headers={"X-Highlight-Page": str(found or 0)})
+        except Exception as e:  # noqa: BLE001   the highlight is an extra: the reader still gets the original file
+            logger.warning("Highlighting failed for %s: %s", rel_path, e)
     return FileResponse(path, media_type=media, filename=path.name, content_disposition_type="inline")
 
 

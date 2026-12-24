@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import csv, logging, re, shutil, zipfile
 from datetime import datetime
-from typing import List, Dict
+from typing import List
 
 from .domain import DocumentPage
 
@@ -168,37 +168,33 @@ class PDFLoader:
 
     def load_pages(self, pdf_path: Path) -> List[DocumentPage]:
         pages: List[DocumentPage] = []
-        try:
-            with fitz.open(pdf_path) as doc:
-                for page_num in range(len(doc)):
-                    page = doc[page_num]
-                    native_text = (page.get_text() or "").strip()
-                    text = native_text
-                    used_ocr = False
+        with fitz.open(pdf_path) as doc:
+            for page_num in range(len(doc)):
+                page = doc[page_num]
+                native_text = (page.get_text() or "").strip()
+                text = native_text
+                used_ocr = False
 
-                    # Heuristic: little/no text -> OCR
-                    if (len(native_text) < 50) and self.use_ocr:
-                        ocr_text = self._ocr_page(page, page_num, pdf_path.name)
-                        if ocr_text:
-                            text = ocr_text
-                            used_ocr = True
+                # Heuristic: little/no text -> OCR
+                if (len(native_text) < 50) and self.use_ocr:
+                    ocr_text = self._ocr_page(page, page_num, pdf_path.name)
+                    if ocr_text:
+                        text = ocr_text
+                        used_ocr = True
 
-                    # Clean text for indexing
-                    text = clean_text(text)
+                # Clean text for indexing
+                text = clean_text(text)
 
-                    if text and len(text) > 10:
-                        pages.append(
-                            DocumentPage(
-                                page_number=page_num + 1,
-                                text=text,
-                                source_path=pdf_path,
-                                meta={"loader": "pymupdf", "used_ocr": used_ocr},
-                            )
+                if text and len(text) > 10:
+                    pages.append(
+                        DocumentPage(
+                            page_number=page_num + 1,
+                            text=text,
+                            source_path=pdf_path,
+                            meta={"loader": "pymupdf", "used_ocr": used_ocr},
                         )
-            return pages
-        except Exception as e:
-            logging.error(f"Error loading PDF {pdf_path}: {e}")
-            return []
+                    )
+        return pages
 
     def _ocr_page(self, page, page_num: int, filename: str) -> str:
         """Extract text from page using OCR (pytesseract fallback)"""
@@ -229,9 +225,6 @@ class PDFLoader:
             self.ocr_stats["failed"] += 1
             logging.error(f"OCR failed on {filename} page {page_num + 1}: {e}")
             return ""
-
-    def get_ocr_stats(self) -> Dict[str, int]:
-        return self.ocr_stats.copy()
 
 
 def _json_safe(row: dict) -> dict:

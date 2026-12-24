@@ -33,7 +33,7 @@ def test_rrf_prefers_items_found_by_both_lists():
 
 
 def test_retrieve_candidates_searches_deep_then_cuts(monkeypatch):
-    from src.core import qa
+    from src.core import retrieval as qa
     seen = {}
 
     def fake_search(query, limit, collection=None):

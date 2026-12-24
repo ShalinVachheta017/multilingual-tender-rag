@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 from src.core.config import CFG
-from src.core.qa import retrieve_candidates
+from src.core.retrieval import retrieve_candidates
 from src.core.search import search_hybrid
 
 HERE = Path(__file__).parent

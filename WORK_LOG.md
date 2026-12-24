@@ -1,30 +1,37 @@
 # Repository Work Log
 
-Generated on 2026-12-06 from the complete local Git object graph after refreshing `origin`.
+Generated on 2026-12-24 from the complete local Git object graph after refreshing `origin`.
 
 > Scope: unique commits reachable from local branches, tags, and local `origin/*` tracking refs. Git tracks files, not empty folders, so folder changes are inferred from file paths. Era names are working labels inferred from the commits, not release tags.
 
 ## Current checkpoint
 
-- Branch: `main`
-- HEAD: `ab2a3e00`
+- Branch: `feature/checked-citations`
+- HEAD: `2dd2dc53`
 - Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **88**
-- Active commit dates: **22**
-- Latest commit date in the graph: `2026-12-06`
+- Unique commits: **99**
+- Active commit dates: **23**
+- Latest commit date in the graph: `2026-12-24`
 - Product checkpoint: **Gate 0, restore a safe reproducible baseline**. See `NEXT_STEPS.md`.
 
 ### Refs included
 
-- `main -> ab2a3e00`
-- `origin -> 128626a8`
-- `origin/main -> 128626a8`
+- `feature/checked-citations -> 2dd2dc53`
+- `main -> 97353f77`
+- `origin -> e3b78456`
+- `origin/main -> e3b78456`
 - `archive/cleanup-qdrant-only -> 68994bb3`
 - `v1-before-refactor -> 0e0a48d4`
 
 ### Working tree when regenerated
 
+- ` M NEXT_STEPS.md`
+- ` M README.md`
 - ` M WORK_LOG.md`
+- ` M docs/RESULTS.md`
+- ` M docs/results_numbers.json`
+- ` M evaluation/results/answers_g_de_en_48_dev_gemma3-4b.json`
+- ` M evaluation/results/answers_g_de_en_48_dev_qwen2.5-1.5b.json`
 - ` M scripts/project_tracking/build_progress_dashboard.py`
 
 ## Era overview
@@ -35,7 +42,7 @@ Generated on 2026-12-06 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 53 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 64 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -1131,8 +1138,8 @@ Every unique commit appears once below. File operations come directly from Git n
 
 **Current: PageProof 2.0.** Reviewed the whole repository and set the RAG 2.0 plan: four tasks plus a reliability pack (reproducible result files, failure-stage log, abstention test, citation check, CI gate, latency), found that the evaluation skips the reranker and that the candidate pool equals the final count, and found that only PDFs are indexed (GAEB, Word and Excel files are not). Plan and two-video outline are in NEXT_STEPS.md. Then built most of it: candidate pool fixed (search 100, rerank, then cut); one shared answer() for API, UI and evaluation, with a refusal gate on the reranker score and whole-chunk context packing (the UI had never answered from search hits because it compared an RRF score with 0.35); run_eval.py can measure the real pipeline with settings, git commit and latency in every result; new run_answers.py (answer match, citation check, abstention, failure stage, latency per stage), make_results.py (RESULTS.md and a numbers sheet) and check_regression.py; Word, Excel and GAEB .x83 readers (11,561 new chunks) and copy_collection.py for a _v2 index; BM25 character n-grams option for German compounds; no default API key, per-client rate limit, /health checks Qdrant; GitHub Actions CI (ruff + unit tests); README rewritten; v1 evaluation report archived; two Video A drafts rendered locally (not in Git). Renamed the project PageProof, with a horizontal 30 s video in the README. Moved everything from Streamlit to FastAPI: web app in ui/web (upload of PDF, Word, Excel and GAEB, streamed answers with source cards, scope selector, speed panel), uploads index, answer cache, request queue, API key and rate limit; measured load (about 0.4 answers per second on the shared 8 GB GPU, p95 about 24 s at 8 users), prompt-cache effect (small) and robustness (typos and very long questions hurt most). Audited the chunk text and found the only cleaning was strip(): 27% of chunks had words split at the line end, 27% dot or underscore leaders, 14% page-number lines, 3% symbol-font glyphs. Added clean_text (joins split words, fixes ligatures and odd spaces, drops control characters, leaders and page lines; 9% fewer characters, split words 8,597 to 1,249) applied when chunks are embedded, so OCR does not run again; the cleaned index is not built yet and needs the verified questions to measure. Query embedder now loads in half precision (about 1.1 GB instead of 2.2 GB of GPU memory). Gentle GPU mode for indexing: half-precision embedder, batch 16, token cap 768, no cache flush per call, a 1 s rest per 64 chunks (640 real chunks: peak GPU memory 2.9 GB to 1.4 GB, average utilisation 61% to 51% at the same speed; without the rest 48 chunks/s at 89%). Repo check found and fixed: the reranker blend added the raw search score, which for a keyword-only hit is a BM25 score above 10, so keyword hits drowned the reranker (now a rank-based score: dev page recall@5 65% to 75%, MRR 0.38 to 0.46, German no longer hurt; scope 'all' also stopped refusing questions about uploaded files); Qdrant Docker healthcheck could never pass (no curl in the image); localhost replaced by 127.0.0.1 in the Qdrant and Ollama fallback URLs; Word, Excel and GAEB text was not cleaned; deprecated fitz import and autocast removed; live-server scripts that ran at import and needed a default API key moved out of tests/ to scripts/manual_checks; a flaky cache test on the 15 ms Windows clock fixed. README now shows the 30-second video inline as a GIF (GitHub does not play a repo MP4 inside a README), with the MP4 linked for sound.
 
-- Commits: **10**
-- File events: added 36, modified 62, deleted 2, renamed 4
+- Commits: **11**
+- File events: added 36, modified 64, deleted 2, renamed 4
 - Areas touched: `.dockerignore`, `.github`, `.gitignore`, `docker-compose.yml`, `Dockerfile`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `requirements.txt`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `61b6fb7e` PageProof 2.0: shared answer pipeline, measurable evaluation, more file types
@@ -1192,7 +1199,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `128626a8` Merge origin/main (GitHub-side README edit); the new PageProof README replaces that section
 
 - Full hash: `128626a8b5af36201c6d2aba0d2ff6fa005f37a4`
-- Refs: `origin/main, origin/HEAD`
 - Merge commit; Git reports no direct file list for this merge in the default history view.
 
 #### `51c43161` evaluation: checklist generator for hand-checking question pairs (PDF path and page, metadata row, index text)
@@ -1295,9 +1301,177 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `ab2a3e00` README: 30-second video plays inline (GIF), MP4 with sound linked
 
 - Full hash: `ab2a3e009bfd63f279c53d86aef3926b8878dbcb`
-- Refs: `HEAD -> main`
 - Modified (1):
   - `README.md`
+
+#### `e3b78456` docs: refresh WORK_LOG
+
+- Full hash: `e3b78456a4c0109164b75deb017fa28976f61fbf`
+- Refs: `origin/main, origin/HEAD`
+- Modified (2):
+  - `WORK_LOG.md`
+  - `scripts/project_tracking/build_progress_dashboard.py`
+
+### 2026-12-24
+
+**Current: PageProof 2.0.** 32 dev questions checked by hand; scorer, answer language and the 'database down looks like not found' bug fixed; gemma3:4b made the default. Clean-up of old code and documents. On the branch feature/checked-citations: file and page in a citation are written by code, a click opens the PDF with the passage marked, deadlines are read at indexing and answered by code, comparisons search each tender separately, qa.py split into retrieval, llm, citations and facts, a second model call checks the quote, planted links are removed. Dev result with the same scorer: 18 of 28 right (12 before), 4 of 4 trick questions refused, 1 wrongly refused, 4.5 s per answer (3.2 s before). All 6 extra right answers are deadline questions; the model itself still gets 10 of 20.
+
+- Commits: **10**
+- File events: added 13, modified 75, deleted 3, renamed 2
+- Areas touched: `docker-compose.yml`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `scripts`, `src`, `tests`, `ui`
+
+#### `4274716b` Verified dev questions (32), measured results, gemma3:4b as default model, citation parser reads several pages, file name only in citations
+
+- Full hash: `4274716b7f34e6d149f480a25fff4b7dbc8c8ca3`
+- Added (2):
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-4b.json`
+  - `evaluation/results/answers_g_de_en_48_dev_qwen2.5-1.5b.json`
+- Modified (15):
+  - `README.md`
+  - `docs/RESULTS.md`
+  - `docs/results_numbers.json`
+  - `evaluation/datasets/g_de_en_48.json`
+  - `evaluation/make_results.py`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rerank-off.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rerank-off_dual-off.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rerank-on.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rerank-on_dual-off.json`
+  - `evaluation/run_answers.py`
+  - `src/core/config.py`
+  - `src/core/qa.py`
+  - `tests/unit/test_answer_logic.py`
+  - `tests/unit/test_serving.py`
+- Deleted (1):
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v2_rerank-on.json`
+- Renamed (1):
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rank-blend.json` -> `evaluation/results/g_de_en_48_dev_tender_bge-m3_v2_rerank-on_dual-off.json`
+
+#### `143266e4` Fix question language (quoted German titles made English questions German), answer in the question's language, scorer accepts either language and one spelling per date or number; compose starts Qdrant without an API key
+
+- Full hash: `143266e42bbc31b24103313b22759e369541d3a9`
+- Modified (4):
+  - `docker-compose.yml`
+  - `evaluation/run_answers.py`
+  - `src/core/qa.py`
+  - `tests/unit/test_answer_logic.py`
+
+#### `84dc3352` A database outage is an error, not 'not found in the documents'
+
+- Full hash: `84dc3352870ce0136784a358a6cd69981697e7c4`
+- Modified (3):
+  - `src/api/routes/documents.py`
+  - `src/core/search.py`
+  - `tests/unit/test_answer_logic.py`
+
+#### `23a79d7f` Prompt no longer suggests a file name the model copied into citations; count invented citations; short plan with true status
+
+- Full hash: `23a79d7f820f3a4e05dc647efad07ea2e9bdb967`
+- Added (1):
+  - `docs/archive/NEXT_STEPS_until_2026-12-06.md`
+- Modified (8):
+  - `NEXT_STEPS.md`
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-4b.json`
+  - `evaluation/results/answers_g_de_en_48_dev_qwen2.5-1.5b.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rerank-off.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_rerank-on.json`
+  - `evaluation/run_answers.py`
+  - `src/core/qa.py`
+  - `tests/unit/test_answer_logic.py`
+
+#### `97353f77` Results of 24 Dec: right page in top 5 80%, right page cited 45%, no invented citations
+
+- Full hash: `97353f77941e3b129874c2ea9a25f47208214f81`
+- Refs: `main`
+- Modified (7):
+  - `NEXT_STEPS.md`
+  - `README.md`
+  - `docs/RESULTS.md`
+  - `docs/results_numbers.json`
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-4b.json`
+  - `evaluation/results/answers_g_de_en_48_dev_qwen2.5-1.5b.json`
+  - `src/core/config.py`
+
+#### `d5c9f42a` Clean-up: remove the duplicate OCR indexing path, old query lists and ignored API options; a damaged PDF is reported instead of read as empty; keyword search returns text
+
+- Full hash: `d5c9f42a693005e683228f8dfff306fe193cef53`
+- Modified (7):
+  - `scripts/data_processing/embed.py`
+  - `src/api/models/requests.py`
+  - `src/api/routes/chat.py`
+  - `src/api/routes/search.py`
+  - `src/core/index.py`
+  - `src/core/io.py`
+  - `src/core/search.py`
+- Deleted (2):
+  - `evaluation/datasets/SAMPLE_QUERIES.md`
+  - `evaluation/datasets/TEST_QUERIES.md`
+- Renamed (1):
+  - `docs/TENDER_RAG_REFERENCE.md` -> `docs/archive/TENDER_RAG_REFERENCE.md`
+
+#### `efa35d3e` Citations checked by code, quote marked in the PDF, key dates read at indexing, questions routed (dates, comparisons, search); qa.py split into retrieval, llm and citations
+
+- Full hash: `efa35d3e56cf54174cc8c5bc0f482ed9767d9b1f`
+- Added (7):
+  - `scripts/data_processing/extract_facts.py`
+  - `src/core/citations.py`
+  - `src/core/facts.py`
+  - `src/core/llm.py`
+  - `src/core/retrieval.py`
+  - `src/core/textmatch.py`
+  - `tests/unit/test_citations.py`
+- Modified (15):
+  - `evaluation/measure_prompt_cache.py`
+  - `evaluation/run_answers.py`
+  - `evaluation/run_eval.py`
+  - `evaluation/run_robustness.py`
+  - `src/api/models/responses.py`
+  - `src/api/routes/chat.py`
+  - `src/api/routes/documents.py`
+  - `src/core/config.py`
+  - `src/core/qa.py`
+  - `src/core/search.py`
+  - `tests/unit/test_answer_logic.py`
+  - `tests/unit/test_retrieval_basics.py`
+  - `tests/unit/test_serving.py`
+  - `ui/web/app.css`
+  - `ui/web/app.js`
+
+#### `2031cc0f` Pure deadline questions are answered by code from the stored facts; the scorer requires the later tender to be named in a comparison
+
+- Full hash: `2031cc0f38fbb2f9ca546074e7dc148497230a01`
+- Modified (4):
+  - `evaluation/run_answers.py`
+  - `src/core/facts.py`
+  - `src/core/retrieval.py`
+  - `tests/unit/test_answer_logic.py`
+
+#### `8b29c35b` README and plan: key dates, checked citations, highlighting
+
+- Full hash: `8b29c35bcdfe8942f5c3fdf254c644de9e526280`
+- Modified (2):
+  - `NEXT_STEPS.md`
+  - `README.md`
+
+#### `2dd2dc53` Answers in a fixed JSON form, a second call checks that the quote answers the question; planted links never reach the reader; deadline questions wired to the stored facts
+
+- Full hash: `2dd2dc53eceb1dbb57de2ed2c33bfb349b1fc88e`
+- Refs: `HEAD -> feature/checked-citations`
+- Added (3):
+  - `evaluation/run_injection.py`
+  - `src/core/guard.py`
+  - `tests/unit/test_guard.py`
+- Modified (10):
+  - `README.md`
+  - `src/api/models/responses.py`
+  - `src/core/cache.py`
+  - `src/core/citations.py`
+  - `src/core/llm.py`
+  - `src/core/qa.py`
+  - `tests/unit/test_answer_logic.py`
+  - `tests/unit/test_citations.py`
+  - `tests/unit/test_serving.py`
+  - `ui/web/app.js`
 
 ## Rebuild
 
