@@ -93,6 +93,8 @@ class AppConfig(BaseSettings):
 
     # ─── Serving: speed, caching, load ────────────────────────────────────
     use_llm:               bool = True    # False = Ollama is never called: code answers what it can, other questions get the best page to read
+    translate_model:       str  = "Helsinki-NLP/opus-mt-en-de"   # English questions into German when use_llm is False (300 MB, CC-BY-4.0)
+    translate_revision:    str  = "6183067f769a302e3861815543b9f312c71b0ca4"
     llm_timeout_s:         int  = 120     # one model call; a cold start alone takes about a minute
     llm_keep_alive:        str  = "30m"   # Ollama keeps the model loaded between questions (no reload, no cold start)
     cache_enabled:         bool = True    # answer cache; the key contains the index version, model and settings

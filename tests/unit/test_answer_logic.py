@@ -202,8 +202,58 @@ def test_without_the_model_the_best_page_is_shown_and_ollama_is_never_called(mon
     monkeypatch.setattr(retrieval, "_search_all", lambda *a: [hit("Einleitung\nDie Fugentiefe beträgt 40 mm")])
     monkeypatch.setattr(retrieval, "_rerank", lambda q, hits, cfg: hits)
     monkeypatch.setattr(qa, "_resolve_collections", lambda c, cfg: ["c"])
+    monkeypatch.setattr(retrieval, "_small_translation", lambda q: "Wie tief ist die Fuge?")
+    monkeypatch.setattr(qa, "closest_lines", lambda q, texts: (0, "Die Fugentiefe beträgt 40 mm"))
     for question in ("How deep is the joint?", "Wie groß ist die Fugentiefe?"):
         a = qa.answer(question, cfg)
         assert a.reason == "no_model" and "[doc1.pdf:p1]" in a.text and not a.verified and not a.refused
         assert [e["type"] for e in qa.answer_stream(question, cfg, use_cache=False)] == ["sources", "token", "done"]
     assert "Fugentiefe" in a.citations[0]["quote"]
+
+
+def test_closest_lines_picks_the_passage_and_the_neighbouring_lines(monkeypatch):
+    from src.core import retrieval
+
+    class Judge:
+        def compute_score(self, pairs, **_):
+            assert all(q == "Fugentiefe?" for q, _ in pairs)
+            return [float("40 mm" in w and "Tiefe" in w) for _, w in pairs]
+    monkeypatch.setattr(retrieval, "_reranker", lambda: Judge())
+    n, lines = retrieval.closest_lines("Fugentiefe?", ["Einleitung", "a\nb\nc\nTiefe\n40 mm\nd"], size=2)
+    assert (n, lines) == (1, "Tiefe 40 mm")
+
+
+def test_the_small_translation_keeps_titles_as_asked(monkeypatch):
+    from src.core import retrieval
+    seen = []
+
+    class Batch(dict):
+        def to(self, _):
+            return self
+
+    class Tokens:
+        shape = (1, 9)
+
+    class Tokenizer:
+        reply = ""
+
+        def __call__(self, texts, **_):
+            seen.extend(texts)
+            return Batch(input_ids=Tokens())
+
+        def decode(self, *_, **__):
+            return self.reply
+
+    class Model:
+        device = "cpu"
+
+        def generate(self, **_):
+            return ["ids"]
+    tokenizer = Tokenizer()
+    monkeypatch.setattr(retrieval, "_translator", lambda: (tokenizer, Model()))
+    for reply, wanted in (('Wer baut "Lager Klär"?', "Wer baut “Lager Klärschlamm”?"), ("Wer baut Lager?", "Wer baut Lager? “Lager Klärschlamm”")):
+        retrieval._small_translation.cache_clear()
+        tokenizer.reply = reply
+        assert retrieval._small_translation("Who builds “Lager Klärschlamm”?") == wanted
+    assert seen[0] == 'Who builds "Lager Klärschlamm"?'     # curly quotes make the model write dots without end
+    retrieval._small_translation.cache_clear()

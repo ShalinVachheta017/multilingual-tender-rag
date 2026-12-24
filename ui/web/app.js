@@ -155,7 +155,7 @@ function proof(data) {
   if (data.reason === "table") return el("p", { className: "muted", textContent: "Read from the tender list and the stored dates by the program, not written by the language model." });
   const box = el("div", { className: "proof" });
   const quoted = data.citations.filter((c) => c.quote);
-  if (!data.verified) box.append(el("p", { className: "proof-none", textContent: data.reason === "no_model" ? "Not an answer: the closest page the search found. Please read it." : "No exact proof found. Please read the source before you rely on this." }));
+  if (!data.verified) box.append(el("p", { className: "proof-none", textContent: data.reason === "no_model" ? "Not an answer: the closest lines the search found. Please read the page." : "No exact proof found. Please read the source before you rely on this." }));
   for (const c of quoted.slice(0, 3)) {
     box.append(el("q", { lang: "de" }, el(data.verified ? "mark" : "span", { textContent: c.quote.replace(/[.\s]{4,}/g, " … ") })),
       el("p", { className: "muted", textContent: c.rel_path ? `${data.verified ? "Word for word in" : "Closest passage in"} ${c.rel_path.split("/").pop()}${c.page_start ? `, page ${c.page_start}` : ""}` : "From the tender notice" }));

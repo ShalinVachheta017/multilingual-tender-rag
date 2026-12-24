@@ -21,7 +21,7 @@ from .config import CFG
 from .facts import direct_answer, facts_path, table_values
 from .guard import asks_for_outcome, without_links
 from .llm import UNAVAILABLE, ask_json, client, llm_options
-from .retrieval import Hit, _reranker, _resolve_collections, language_of, retrieve_candidates
+from .retrieval import Hit, _reranker, _resolve_collections, _small_translation, closest_lines, german_question, language_of, retrieve_candidates
 from .search import detect_tender_id, detect_tender_ids, index_version
 from .tenders import tenders
 
@@ -184,14 +184,23 @@ def _across_tenders(question: str, names: Sequence[str], cfg, started: float) ->
     return Answer(found["text"], [], False, "table", {"total": time.perf_counter() - started}, citations=found["citations"], verified=bool(found["citations"]))
 
 
-_READ = {"de": "Das Sprachmodell ist ausgeschaltet. Die passendste Stelle steht hier:", "en": "The answer model is switched off. The best matching page is here:"}
+_READ = {"de": "Das Sprachmodell ist ausgeschaltet. Die passendsten Zeilen stehen hier:", "en": "The answer model is switched off. The closest lines are here:"}
 
 
 def _best_page(question: str, hits: List[Hit], timings: Dict[str, float], cfg) -> Answer:
-    """Without the model: point to the page to read instead of writing an answer. Never `verified`: nobody checked that it answers the question."""
-    best = next(s for s in build_sources(hits, cfg.max_context_chars) if s.hit)
+    """Without the model: show the closest lines and their page instead of writing an answer. Never `verified`: nobody checked that it answers the question."""
+    pages = [s for s in build_sources(hits, cfg.max_context_chars) if s.hit]
+    t0 = time.perf_counter()
+    try:
+        n, lines = closest_lines(german_question(question, cfg), [s.text for s in pages])
+        best = pages[n]
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Choosing the closest lines failed, showing the first page: %s", e)
+        best = pages[0]
+        lines = best_line(best, question, "")
+    timings["lines"] = time.perf_counter() - t0
     done = resolve(f"{_READ[language_of(question)]} [{best.number}]", "", [best])
-    citations = [{**c, "quote": best_line(best, question, ""), "quoted_by_model": False} for c in done.citations]
+    citations = [{**c, "quote": lines, "quoted_by_model": False} for c in done.citations]
     return Answer(done.text, hits, False, "no_model", timings, citations=citations)
 
 
@@ -302,4 +311,6 @@ def warm_up(cfg=CFG) -> Dict[str, float]:
                     options=llm_options(cfg, num_predict=1), keep_alive=cfg.llm_keep_alive)
     if cfg.use_llm:
         step("llm", llm)
+    elif cfg.dual_query or cfg.force_german_retrieval:
+        step("translator", lambda: _small_translation("warm up"))
     return seconds

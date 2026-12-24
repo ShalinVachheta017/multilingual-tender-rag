@@ -73,6 +73,51 @@ def _translate_to_de(text: str) -> str:
 
 
 @lru_cache(maxsize=1)
+def _translator():
+    import torch
+    from transformers import MarianMTModel, MarianTokenizer
+    source = {"pretrained_model_name_or_path": CFG.translate_model, "revision": CFG.translate_revision}
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    return MarianTokenizer.from_pretrained(**source), MarianMTModel.from_pretrained(**source).eval().to(device)
+
+
+@lru_cache(maxsize=512)
+def _small_translation(text: str) -> str:
+    tokenizer, model = _translator()
+    # Curly quotes made this model write dots until its limit. Titles go back in as asked: it also "corrects" German titles.
+    batch = tokenizer([_QUOTED.sub(lambda m: f'"{m[0][1:-1]}"', text)], return_tensors="pt", truncation=True).to(model.device)
+    out = model.generate(**batch, num_beams=4, max_new_tokens=2 * batch["input_ids"].shape[1] + 10)
+    german, titles = tokenizer.decode(out[0], skip_special_tokens=True), _QUOTED.findall(text)
+    if len(_QUOTED.findall(german)) == len(titles):
+        keep = iter(titles)
+        return _QUOTED.sub(lambda _: next(keep), german)
+    return " ".join([german, *titles])
+
+
+def german_question(text: str, cfg=CFG) -> str:
+    """The question in German: as asked, or translated by the answer model, or by the small model when `use_llm` is off."""
+    if language_of(text) == "de":
+        return text
+    if cfg.use_llm:
+        return _translate_to_de(text)
+    try:
+        return _small_translation(text)
+    except Exception as e:
+        logger.warning("Translation to German failed, using the original question: %s", e)
+        return text
+
+
+def closest_lines(question: str, texts: Sequence[str], size: int = 4) -> tuple[int, str]:
+    """(index of the text, its `size` neighbouring lines that fit the question best), judged by the reranker. Raises when it is unavailable."""
+    windows = []
+    for n, text in enumerate(texts):
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        windows += [(n, " ".join(lines[i:i + size])[:900]) for i in range(max(1, len(lines) - size + 1)) if lines]
+    scores = _reranker().compute_score([(question, w) for _, w in windows], normalize=True, batch_size=32, max_length=256)
+    return max(zip(scores, windows), key=lambda x: x[0])[1]
+
+
+@lru_cache(maxsize=1)
 def _reranker():
     from FlagEmbedding import FlagReranker
     return FlagReranker(CFG.reranker_model, use_fp16=True)
@@ -123,8 +168,8 @@ def retrieve_candidates(user_text: str, cfg=CFG, limit: Optional[int] = None,
 
     t0 = time.perf_counter()
     queries = [user_text]
-    if cfg.use_llm and (cfg.force_german_retrieval or cfg.dual_query):   # the translation is a model call
-        german = user_text if language_of(user_text) == "de" else _translate_to_de(user_text)
+    if cfg.force_german_retrieval or cfg.dual_query:
+        german = german_question(user_text, cfg)
         queries = [user_text, german] if cfg.dual_query else [german]
     t["translate"] = time.perf_counter() - t0
 
