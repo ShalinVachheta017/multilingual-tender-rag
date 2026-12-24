@@ -67,7 +67,8 @@ The last stretch before job applications.
 - [ ] Watch and approve both videos
 - [x] README checked against the measured results (24 Dec)
 - [x] Push to GitHub approved (24 Dec)
-- [ ] Rename the GitHub repository and update its description
+- [x] GitHub description updated (24 Dec)
+- [ ] Rename the GitHub repository (optional)
 - [x] Tag v2.0 (24 Dec)
 
 ### Gate 5 exit condition
@@ -87,3 +88,21 @@ Rename the GitHub repository and update its description, then make the two video
 - Tracing (Phoenix or Langfuse), metrics and alerts; evaluation gate inside CI
 - Qdrant snapshots, alias switching and rollback; timeouts and a sources-only mode when the model is down
 - OCR error rate, table extraction, embedder comparison on the full question set
+
+## Version 2.1 - built, then parked (24 Dec 2026)
+
+On branch `feature/v2.1-facts-and-context`. No sealed test has been run on it: the sealed result (8 of 14) belongs to v2.0.
+
+- [x] New web page: tender list, tender page with key dates, proof beside the answer
+- [x] Filters and counts across tenders, issuer, title, place and procedure answered by code
+- [x] Questions about how a tender ended are refused by code
+- [x] Keyword search inside the named tender; English questions reranked in German
+- [x] Same number of passages in the app and the evaluation; time limit for the model
+- [x] Practice questions: 21 of 28 right (as v2.0), right page in the top 5 for 95% (v2.0: 90%), 4 of 4 trick questions refused
+
+Known limits, to pick up later in this order:
+
+- [ ] Answers from the model were slow on 24 Dec (12 to 18 s with the 8 GB card full; 3 s in the morning): cause not proven
+- [ ] New sealed questions, some without a tender id, before any new model is compared
+- [ ] Tables and sums (q11), Word/Excel/GAEB files and 50 inner zip files not in the live index
+- [ ] `/health` does not check Ollama; no follow-up questions; one shared key
