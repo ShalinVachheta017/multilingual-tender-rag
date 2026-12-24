@@ -113,3 +113,15 @@ def test_cite_shows_only_the_file_name_even_for_a_windows_path():
     from src.core.qa import Hit, cite
     hit = Hit(text="x", score=1.0, source="D:\\data\\extract\\20047433\\211.pdf", payload={"page_start": 1, "page_end": 1})
     assert cite(hit) == "[211.pdf:p1]"
+
+
+def test_a_database_outage_is_an_error_not_a_refusal(monkeypatch):
+    from src.core import search
+
+    class Down:
+        def collection_exists(self, name):
+            raise ConnectionError("Qdrant is down")
+        get_collection = collection_exists
+    monkeypatch.setattr(search, "_client", lambda: Down())
+    with pytest.raises(ConnectionError):
+        qa.answer("Bis wann gilt die Bindefrist?")

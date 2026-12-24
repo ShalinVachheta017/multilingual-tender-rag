@@ -9,7 +9,7 @@ from src.api.common import STATS
 from src.api.security import check_rate_limit, verify_api_key
 from src.core.config import CFG
 from src.core.qa import CACHE
-from src.core.search import collection_ready, _client
+from src.core.search import _client
 from src.core.uploads import UPLOADS, UploadError
 
 router = APIRouter(dependencies=[Depends(verify_api_key), Depends(check_rate_limit)])
@@ -77,7 +77,7 @@ def info():
             return 0
     return {"name": "PageProof", "model": CFG.llm_model, "embedder": CFG.embed_model, "reranker": CFG.reranker_model if CFG.use_rerank else None,
             "library": {"collection": CFG.qdrant_collection, "chunks": points(CFG.qdrant_collection)},
-            "uploads": {"collection": CFG.uploads_collection, "chunks": points(CFG.uploads_collection), "ready": collection_ready(CFG.uploads_collection),
+            "uploads": {"collection": CFG.uploads_collection, "chunks": points(CFG.uploads_collection), "ready": points(CFG.uploads_collection) > 0,
                         "max_mb": CFG.upload_max_mb, "types": sorted(["pdf", "docx", "xlsx", "xlsm", "x83"])},
             "cache": CACHE.stats(), "latency": STATS.summary(), "max_concurrent_answers": CFG.max_concurrent_answers}
 

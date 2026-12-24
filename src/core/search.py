@@ -61,11 +61,12 @@ def _check_collection(collection: str) -> None:
 
 
 def collection_ready(collection: str) -> bool:
-    """True if the collection exists and holds points (an upload collection does not exist before the first upload)."""
-    try:
-        return bool(_client().get_collection(collection).points_count)
-    except Exception:
-        return False
+    """True if the collection exists and holds points (an upload collection does not exist before the first upload).
+
+    Raises when Qdrant does not answer: an outage must be an error, never "not found in the documents".
+    """
+    client = _client()
+    return client.collection_exists(collection) and bool(client.get_collection(collection).points_count)
 
 
 def index_version(collections) -> str:
