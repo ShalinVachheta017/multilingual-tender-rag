@@ -1,4 +1,4 @@
-"""Build the repository work log and disposable local progress dashboard.
+"""Build the repository work log from Git.
 
 The only source of commit history is Git. The system-baseline snapshot is
 deliberately dated and points back to NEXT_STEPS.md so it cannot be mistaken
@@ -7,10 +7,6 @@ for a live health check.
 
 from __future__ import annotations
 
-import argparse
-import html
-import json
-import shutil
 import subprocess
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -19,8 +15,6 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSET_DIR = Path(__file__).resolve().parent / "dashboard_assets"
-DEFAULT_OUTPUT = ROOT / ".progress-dashboard"
 
 
 DAILY_NOTES = {
@@ -360,303 +354,23 @@ def build_work_log(commits: list[Commit], tree: list[str]) -> str:
             "From the repository root:",
             "",
             "```powershell",
-            ".\\.venv\\Scripts\\python.exe scripts\\project_tracking\\build_progress_dashboard.py",
+            ".\\.venv\\Scripts\\python.exe scripts\\project_tracking\\build_work_log.py",
             "```",
             "",
-            "This rewrites this log from Git and rebuilds the disposable `.progress-dashboard/` folder.",
+            "This rewrites this log from Git.",
             "",
         ]
     )
     return "\n".join(lines)
 
 
-def change_badge(commit: Commit) -> str:
-    counts = Counter(change.status[:1] for change in commit.changes)
-    labels = [f"{key}{counts[key]}" for key in ["A", "M", "D", "R"] if counts[key]]
-    return " ".join(labels) if labels else "merge"
-
-
-def dashboard_subject(subject: str) -> str:
-    """Keep history recognizable while avoiding decorative glyphs in the UI."""
-    normalized = subject.lstrip("🚀📝 ")
-    normalized = normalized.replace(" – ", ": ")
-    normalized = normalized.replace("robust reranker", "reranker")
-    normalized = normalized.replace(
-        'add "Explain it in five minutes"',
-        "add “Explain it in five minutes”",
-    )
-    return normalized
-
-
-def build_dashboard_html(commits: list[Commit], tree: list[str]) -> str:
-    branch = git("branch", "--show-current") or "detached HEAD"
-    head = git("rev-parse", "--short", "HEAD")
-    days = sorted({commit.day for commit in commits})
-    counts = stage_counts(commits)
-    max_stage = max(counts.values())
-
-    era_rows = []
-    for stage in STAGES:
-        count = counts[stage["key"]]
-        width = (count / max_stage * 100) if max_stage else 0
-        end = "current" if stage["end"] == "9999-12-31" else stage["end"]
-        current = "true" if stage["key"] == "tender2" else "false"
-        era_rows.append(
-            f'''<div class="era-row" data-current="{current}">
-              <div class="era-name"><strong>{html.escape(stage['label'])}: {html.escape(stage['name'])}</strong><time>{stage['start']} to {end}</time></div>
-              <div class="era-track" aria-hidden="true"><div class="era-bar" style="--share: {width:.2f}%"></div></div>
-              <div class="era-count" aria-label="{count} commits">{count}</div>
-            </div>'''
-        )
-
-    date_options = ['<option value="">All dates</option>']
-    date_options.extend(f'<option value="{day}">{day}</option>' for day in reversed(days))
-
-    commit_rows = []
-    for commit in reversed(commits):
-        display_subject = dashboard_subject(commit.subject)
-        searchable = html.escape(
-            f"{commit.day} {commit.short_hash} {display_subject} {' '.join(path for change in commit.changes for path in change.paths)}".lower(),
-            quote=True,
-        )
-        commit_rows.append(
-            f'''<tr data-date="{commit.day}" data-search="{searchable}">
-              <td><time datetime="{commit.day}">{commit.day}</time></td>
-              <td>{commit.short_hash}</td>
-              <td>{html.escape(display_subject)}</td>
-              <td>{html.escape(change_badge(commit))}</td>
-            </tr>'''
-        )
-
-    dirty_text = f"{len(tree)} local path entr{'y' if len(tree) == 1 else 'ies'}" if tree else "clean working tree"
-
-    return f'''<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A local, rebuildable checkpoint for the PageProof repository history, verified baseline status, and next work.">
-  <title>PageProof project checkpoint</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="dashboard.css">
-</head>
-<body>
-  <a class="skip" href="#main">Skip to project status</a>
-  <header class="topbar">
-    <div class="container topbar__inner">
-      <a class="wordmark" href="#main" aria-label="PageProof checkpoint home">PageProof checkpoint</a>
-      <nav class="navlinks" aria-label="Dashboard sections">
-        <a href="#baseline">Baseline</a>
-        <a href="#evolution">Evolution</a>
-        <a href="#history">History</a>
-        <a href="#next">Next</a>
-      </nav>
-    </div>
-  </header>
-
-  <main id="main">
-    <section class="hero">
-      <div class="container hero__grid">
-        <div class="hero__copy">
-          <h1>Resume the RAG work here</h1>
-          <p class="lead">The repository is at baseline repair, before evaluation and caching.</p>
-          <div class="hero__actions">
-            <a class="action action--primary" href="../WORK_LOG.md">Open work log</a>
-            <a class="action" href="../NEXT_STEPS.md">Open next steps</a>
-          </div>
-        </div>
-        <div class="status-board" aria-label="Current repository status">
-          <div class="status-board__head"><span>Repository board</span><strong>Needs repair</strong></div>
-          <dl>
-            <div class="status-row"><dt>Branch</dt><dd>{html.escape(branch)}</dd></div>
-            <div class="status-row"><dt>HEAD</dt><dd>{html.escape(head)}</dd></div>
-            <div class="status-row"><dt>Roadmap gate</dt><dd class="live">Gate 0: reproducible baseline</dd></div>
-            <div class="status-row"><dt>Main blocker</dt><dd class="blocked">Configured Qdrant collection is absent</dd></div>
-            <div class="status-row"><dt>Working tree</dt><dd>{html.escape(dirty_text)}</dd></div>
-          </dl>
-        </div>
-      </div>
-    </section>
-
-    <section class="container stats" aria-label="Repository history summary">
-      <div class="stat"><strong>{len(commits)}</strong><span>unique commits across all refs</span></div>
-      <div class="stat"><strong>{len(days)}</strong><span>dates with committed work</span></div>
-      <div class="stat"><strong>{len(STAGES)}</strong><span>working eras inferred from Git</span></div>
-    </section>
-
-    <section class="section container" id="baseline">
-      <div class="section__head">
-        <h2>The baseline is not ready</h2>
-        <p class="lead">Snapshot verified on 7 November 2026 and recorded in NEXT_STEPS.md.</p>
-      </div>
-      <div class="baseline-grid">
-        <article class="baseline-column">
-          <h3>Confirmed working</h3>
-          <ul class="check-list">
-            <li><span class="state state--pass">Pass</span><span>Python source compilation</span></li>
-            <li><span class="state state--pass">Pass</span><span>Two genuine offline unit tests</span></li>
-            <li><span class="state state--pass">Pass</span><span>Ollama with qwen2.5:1.5b</span></li>
-            <li><span class="state state--pass">Pass</span><span>Streamlit shell and metadata lookup</span></li>
-          </ul>
-        </article>
-        <article class="baseline-column">
-          <h3>Confirmed blockers</h3>
-          <ul class="check-list">
-            <li><span class="state state--block">Block</span><span>Qdrant contains zero collections</span></li>
-            <li><span class="state state--block">Block</span><span>API search and normal UI RAG query fail</span></li>
-            <li><span class="state state--block">Block</span><span>Full pytest collection requires live model work</span></li>
-            <li><span class="state state--block">Block</span><span>Unsafe ZIP paths and filename overwrites reproduced</span></li>
-          </ul>
-        </article>
-      </div>
-    </section>
-
-    <section class="section evolution" id="evolution">
-      <div class="container">
-        <div class="section__head">
-          <h2>RAG 1.0 became RAG 2.0</h2>
-          <p class="lead">Bar length compares commit counts per inferred era; every number comes from Git.</p>
-        </div>
-        <div class="era-chart" role="img" aria-label="Commit counts across five working eras">
-          {''.join(era_rows)}
-        </div>
-        <div class="comparison">
-          <article>
-            <h3>RAG 1.0 left a broad prototype</h3>
-            <p>Qdrant retrieval, OCR, multilingual embeddings, Streamlit, FastAPI, hybrid search, manual evaluation, and early caching all appear in the history.</p>
-          </article>
-          <article>
-            <h3>RAG 2.0 is simplified, not restored</h3>
-            <p>The project definition, corpus audit, staged plans, and code cleanup exist. A valid collection and reproducible end-to-end run do not yet exist.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section container" id="history">
-      <div class="section__head">
-        <h2>Every commit stays searchable</h2>
-        <p class="lead">Filter by date, hash, message, or changed path. The permanent log carries every file operation.</p>
-      </div>
-      <div class="history-tools">
-        <div class="field">
-          <label for="commit-search">Search commits and paths</label>
-          <input id="commit-search" type="search" name="commit-search" autocomplete="off" placeholder="Try qdrant, docs, API, or a hash">
-        </div>
-        <div class="field">
-          <label for="commit-date">Commit date</label>
-          <select id="commit-date" name="commit-date">{''.join(date_options)}</select>
-        </div>
-        <output class="result-count" id="result-count" role="status">{len(commits)} commits</output>
-      </div>
-      <div class="table-wrap" tabindex="0" aria-label="Scrollable commit history">
-        <table class="commit-table">
-          <thead><tr><th>Date</th><th>Commit</th><th>Message</th><th>File events</th></tr></thead>
-          <tbody id="commit-rows">{''.join(commit_rows)}</tbody>
-        </table>
-      </div>
-      <p class="empty-history" id="empty-history" hidden>No commits match this filter.</p>
-    </section>
-
-    <section class="section roadmap" id="next">
-      <div class="container">
-        <div class="section__head">
-          <h2>Move forward through five gates</h2>
-          <p class="lead">Correctness comes before evaluation, and evaluation comes before caching.</p>
-        </div>
-        <ol class="roadmap-list">
-          <li><strong>Protect and restore</strong><p>Back up raw tenders, pin compatible services and models, create baseline_v0, and make API and UI pass the same smoke tests.</p></li>
-          <li><strong>Build the gold set</strong><p>Create the 48-question German/English evaluation set with required evidence and sealed test questions.</p></li>
-          <li><strong>Repair retrieval</strong><p>Fix safe extraction, lineage, exact-ID filters, stale chunks, fusion, citations, and shared UI/API behavior.</p></li>
-          <li><strong>Evaluate answers</strong><p>Combine deterministic checks, manual claim review, and supporting framework metrics on fixed evidence.</p></li>
-          <li><strong>Add safe caching</strong><p>Version resource, embedding, retrieval, and answer caches; calibrate semantic caching only after correctness.</p></li>
-        </ol>
-        <div class="next-action">
-          <h3>Do this next</h3>
-          <p>Choose the external backup destination for data/raw. Copy all tender packages and verify SHA-256 hashes before any ingestion or collection rebuild.</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="container footer__inner">
-      <div><strong>Delete the dashboard, keep the history.</strong><p>WORK_LOG.md and the generator are tracked; .progress-dashboard is rebuildable and ignored by Git.</p></div>
-      <p><code>.\\.venv\\Scripts\\python.exe scripts\\project_tracking\\build_progress_dashboard.py</code></p>
-    </div>
-  </footer>
-  <script src="dashboard.js"></script>
-</body>
-</html>
-'''
-
-
-def write_outputs(output_dir: Path) -> None:
+def main() -> None:
     commits = parse_commits()
     if not commits:
         raise SystemExit("No commits were found in the repository.")
-
-    # Two passes make the working-tree snapshot include WORK_LOG.md itself on
-    # the first run without introducing timestamps into commit-derived data.
-    initial_tree = working_tree()
-    (ROOT / "WORK_LOG.md").write_text(
-        build_work_log(commits, initial_tree), encoding="utf-8", newline="\n"
-    )
-    final_tree = working_tree()
-    (ROOT / "WORK_LOG.md").write_text(
-        build_work_log(commits, final_tree), encoding="utf-8", newline="\n"
-    )
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    for asset in ["tokens.css", "base.css", "dashboard.css", "dashboard.js"]:
-        shutil.copy2(ASSET_DIR / asset, output_dir / asset)
-    (output_dir / "index.html").write_text(
-        build_dashboard_html(commits, final_tree), encoding="utf-8", newline="\n"
-    )
-    (output_dir / "history.json").write_text(
-        json.dumps(
-            [
-                {
-                    "hash": commit.full_hash,
-                    "short_hash": commit.short_hash,
-                    "date": commit.day,
-                    "subject": commit.subject,
-                    "refs": commit.refs,
-                    "parents": commit.parents.split(),
-                    "changes": [
-                        {"status": change.status, "paths": change.paths}
-                        for change in commit.changes
-                    ],
-                }
-                for commit in commits
-            ],
-            indent=2,
-            ensure_ascii=False,
-        )
-        + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-    print(f"Wrote {ROOT / 'WORK_LOG.md'}")
-    print(f"Wrote {output_dir / 'index.html'}")
-    print(f"Indexed {len(commits)} unique commits across {len({c.day for c in commits})} dates")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Rebuild WORK_LOG.md and the disposable local progress dashboard."
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=DEFAULT_OUTPUT,
-        help="Dashboard output directory (default: .progress-dashboard)",
-    )
-    args = parser.parse_args()
-    output = args.output if args.output.is_absolute() else ROOT / args.output
-    write_outputs(output.resolve())
+    for _ in range(2):      # the second pass lists WORK_LOG.md itself as changed
+        (ROOT / "WORK_LOG.md").write_text(build_work_log(commits, working_tree()), encoding="utf-8", newline="\n")
+    print(f"Wrote {ROOT / 'WORK_LOG.md'}: {len(commits)} commits, {len({c.day for c in commits})} dates")
 
 
 if __name__ == "__main__":

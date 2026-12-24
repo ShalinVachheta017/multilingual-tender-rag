@@ -1,15 +1,15 @@
 # Repository Work Log
 
-Generated on 2026-12-24 from the complete local Git object graph after refreshing `origin`.
+Generated on 2026-12-25 from the complete local Git object graph after refreshing `origin`.
 
 > Scope: unique commits reachable from local branches, tags, and local `origin/*` tracking refs. Git tracks files, not empty folders, so folder changes are inferred from file paths. Era names are working labels inferred from the commits, not release tags.
 
 ## Current checkpoint
 
 - Branch: `feature/v2.1-facts-and-context`
-- HEAD: `36ec2d34`
+- HEAD: `0c263f31`
 - Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **120**
+- Unique commits: **122**
 - Active commit dates: **23**
 - Latest commit date in the graph: `2026-12-24`
 - Product checkpoint: **Gate 0, restore a safe reproducible baseline**. See `NEXT_STEPS.md`.
@@ -17,7 +17,7 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 ### Refs included
 
 - `feature/checked-citations -> 86954e09`
-- `feature/v2.1-facts-and-context -> 36ec2d34`
+- `feature/v2.1-facts-and-context -> 0c263f31`
 - `feature/web-ui -> 768da1da`
 - `main -> e1a5b197`
 - `origin -> e1a5b197`
@@ -28,7 +28,21 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 
 ### Working tree when regenerated
 
+- ` M .gitignore`
 - ` M WORK_LOG.md`
+- `RM scripts/project_tracking/build_progress_dashboard.py -> scripts/project_tracking/build_work_log.py`
+- `D  scripts/project_tracking/dashboard_assets/base.css`
+- `D  scripts/project_tracking/dashboard_assets/dashboard.css`
+- `D  scripts/project_tracking/dashboard_assets/dashboard.js`
+- `D  scripts/project_tracking/dashboard_assets/tokens.css`
+- ` M src/core/across.py`
+- ` M src/core/config.py`
+- ` M src/core/index.py`
+- ` M src/core/qa.py`
+- ` M src/core/retrieval.py`
+- ` M tests/unit/test_answer_logic.py`
+- ` M ui/web/app.js`
+- `?? .progress-dashboard/`
 
 ## Era overview
 
@@ -38,7 +52,7 @@ Generated on 2026-12-24 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 85 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 87 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -1311,8 +1325,8 @@ Every unique commit appears once below. File operations come directly from Git n
 
 **Current: PageProof 2.0.** 32 dev questions checked by hand; scorer, answer language and the 'database down looks like not found' bug fixed; gemma3:4b made the default. Clean-up of old code and documents. On the branch feature/checked-citations: file and page in a citation are written by code, a click opens the PDF with the passage marked, deadlines are read at indexing and answered by code, comparisons search each tender separately, qa.py split into retrieval, llm, citations and facts, a second model call checks the quote, planted links are removed. Dev result: 18 of 28 right (12 before); after the scorer accepted other correct wordings for two question pairs, 21 of 28 (15 before), 4 of 4 trick questions refused, 1 wrongly refused, 4.5 s per answer (3.2 s before). All 6 extra right answers are deadline questions; the model itself still gets 13 of 20. Cleaning empty lines and dots out of the passages was tried and dropped: no gain, weaker refusals. Checked the 16 test questions by hand and ran the sealed test once: 8 of 14 right, 2 of 2 trick questions refused, 2 wrongly refused, right page in the top 5 for 90%; deadlines by code 4 of 4, the model 4 of 10.
 
-- Commits: **31**
-- File events: added 24, modified 152, deleted 7, renamed 2
+- Commits: **33**
+- File events: added 24, modified 160, deleted 7, renamed 2
 - Areas touched: `.gitignore`, `docker-compose.yml`, `docs`, `evaluation`, `NEXT_STEPS.md`, `pyproject.toml`, `README.md`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `4274716b` Verified dev questions (32), measured results, gemma3:4b as default model, citation parser reads several pages, file name only in citations
@@ -1670,16 +1684,34 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `36ec2d34` Plan: version 2.1 built and parked, with its known limits
 
 - Full hash: `36ec2d34ff07d5bc9470fe33ed9a3a861fbf884c`
-- Refs: `HEAD -> feature/v2.1-facts-and-context`
 - Modified (1):
   - `NEXT_STEPS.md`
+
+#### `bf3a95cd` Work log refreshed
+
+- Full hash: `bf3a95cdafe7df3f51a19b4f1abd74fb090b13fb`
+- Modified (1):
+  - `WORK_LOG.md`
+
+#### `0c263f31` RAGBOT_USE_LLM=false: the app works without Ollama, code answers what it can and other questions get the best page
+
+- Full hash: `0c263f317d2a47a9c0df1f1ca46369c448a1980d`
+- Refs: `HEAD -> feature/v2.1-facts-and-context`
+- Modified (7):
+  - `README.md`
+  - `src/core/citations.py`
+  - `src/core/config.py`
+  - `src/core/qa.py`
+  - `src/core/retrieval.py`
+  - `tests/unit/test_answer_logic.py`
+  - `ui/web/app.js`
 
 ## Rebuild
 
 From the repository root:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\project_tracking\build_progress_dashboard.py
+.\.venv\Scripts\python.exe scripts\project_tracking\build_work_log.py
 ```
 
-This rewrites this log from Git and rebuilds the disposable `.progress-dashboard/` folder.
+This rewrites this log from Git.

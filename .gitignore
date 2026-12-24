@@ -70,7 +70,6 @@ INTERVIEW_PREP_GUIDE.md
 docs/references/
 
 # === Rebuildable local project tracking ===
-/.progress-dashboard/
 /.hallmark/
 /.dashboard/
 /.smapleproject.md
