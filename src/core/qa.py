@@ -19,7 +19,7 @@ from .citations import Source, build_sources, cite, render_sources, resolve
 from .config import CFG
 from .facts import direct_answer, facts_path, table_values
 from .guard import asks_for_outcome, without_links
-from .llm import UNAVAILABLE, ask_json, llm_options
+from .llm import UNAVAILABLE, ask_json, client, llm_options
 from .retrieval import Hit, _reranker, _resolve_collections, language_of, retrieve_candidates
 from .search import detect_tender_id, detect_tender_ids, index_version
 
@@ -261,8 +261,7 @@ def warm_up(cfg=CFG) -> Dict[str, float]:
         step("reranker", lambda: _reranker().compute_score([("a", "b")], normalize=True))
 
     def llm():
-        import ollama
-        ollama.chat(model=cfg.llm_model, messages=[{"role": "user", "content": "ok"}],
+        client().chat(model=cfg.llm_model, messages=[{"role": "user", "content": "ok"}],
                     options=llm_options(cfg, num_predict=1), keep_alive=cfg.llm_keep_alive)
     step("llm", llm)
     return seconds

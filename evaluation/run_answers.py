@@ -27,7 +27,8 @@ from run_eval import evidence_match, git_state, percentile
 
 from src.core.config import CFG
 from src.core.citations import context_hits
-from src.core.qa import answer
+from src.core.llm import UNAVAILABLE
+from src.core.qa import answer, warm_up
 from src.core.retrieval import language_of
 
 HERE = Path(__file__).parent
@@ -173,13 +174,15 @@ def main() -> None:
     if args.max_questions:
         questions = questions[: args.max_questions]
     if questions:
-        answer(questions[0]["question"], model=args.model)  # warm-up: model loading is not answer time
+        warm_up(CFG.model_copy(update={"llm_model": args.model}))  # model loading is not answer time
 
     rows = []
     for i, q in enumerate(questions, 1):
         t0 = time.perf_counter()
         res = answer(q["question"], model=args.model)
         total = time.perf_counter() - t0
+        if res.text.startswith(UNAVAILABLE):   # an outage must not be scored as wrong answers
+            sys.exit(f"{q['id']}: {res.text}\nNothing was written.")
         files, pages = q["required_files"], q["required_pages"]
         prompt_hits = [] if res.reason in ("no_hits", "outcome", "low_rerank_score") else context_hits(res.hits, CFG.max_context_chars)
         row = {

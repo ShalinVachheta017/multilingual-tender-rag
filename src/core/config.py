@@ -66,7 +66,7 @@ class AppConfig(BaseSettings):
     # ─── Retrieval ────────────────────────────────────────────────────────
     # Keep your existing knobs for compatibility…
     topk_candidate: int   = 100
-    final_k:        int   = 16
+    final_k:        int   = 5      # passages offered to the model; the web app and the API use the same number, so the evaluation measures what users get
     min_score:      float = 0.1
     use_hybrid:     bool  = True
 
@@ -92,6 +92,7 @@ class AppConfig(BaseSettings):
     llm_num_ctx:       int    = 4096   # Ollama context window in tokens; must hold the context above plus the answer
 
     # ─── Serving: speed, caching, load ────────────────────────────────────
+    llm_timeout_s:         int  = 120     # one model call; a cold start alone takes about a minute
     llm_keep_alive:        str  = "30m"   # Ollama keeps the model loaded between questions (no reload, no cold start)
     cache_enabled:         bool = True    # answer cache; the key contains the index version, model and settings
     cache_max_entries:     int  = 500

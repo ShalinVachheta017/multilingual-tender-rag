@@ -172,12 +172,12 @@ def rrf(result_sets: List[Sequence], k: int = 60) -> list:
     return sorted(items.values(), key=lambda item: scores[str(item.id)], reverse=True)
 
 
-def search_keywords(query_text: str, limit: int, collection: Optional[str] = None) -> List[ScoredHit]:
+def search_keywords(query_text: str, limit: int, collection: Optional[str] = None, tender_id: Optional[str] = None) -> List[ScoredHit]:
     """BM25 search, then fetch the matching points (text + payload) from Qdrant."""
     from .hybrid_search import search_bm25
 
     collection = collection or CFG.qdrant_collection
-    bm25 = search_bm25(query_text, top_k=limit, collection=collection)  # [(point_id, bm25_score), ...] best first
+    bm25 = search_bm25(query_text, top_k=limit, collection=collection, tender_id=tender_id)  # [(point_id, bm25_score), ...] best first
     if not bm25:
         return []
     points = {str(p.id): p for p in _client().retrieve(
@@ -191,14 +191,12 @@ def search_hybrid(query_text: str, limit: Optional[int] = None, collection: Opti
     """Dense + BM25, fused with RRF. If BM25 is unavailable, returns dense results only."""
     limit = int(limit or CFG.topk_candidate)
     dense = search_dense(query_text, limit=limit, collection=collection, tender_id=tender_id)
+    tender_id = tender_id or detect_tender_id(query_text)   # a question about one tender must not be answered from another one
     try:
-        bm25 = search_keywords(query_text, limit, collection)
+        bm25 = search_keywords(query_text, limit, collection, tender_id)
     except Exception as e:
         logger.warning("BM25 failed, using dense only: %s", e)
         return dense[:limit]
-    tender_id = tender_id or detect_tender_id(query_text)
-    if tender_id:  # a question about one tender must not be answered from another one
-        bm25 = [h for h in bm25 if h.payload.get("dtad_id") == tender_id]
     if not bm25:
         return dense[:limit]
     return rrf([dense, bm25])[:limit]

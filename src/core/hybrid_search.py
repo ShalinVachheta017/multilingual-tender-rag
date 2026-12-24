@@ -114,13 +114,14 @@ class BM25Index:
         
         print(f"BM25 index built with {len(self.doc_ids)} documents")
     
-    def search(self, query: str, top_k: int = 100) -> List[Tuple[str, float]]:
+    def search(self, query: str, top_k: int = 100, tender_id: Optional[str] = None) -> List[Tuple[str, float]]:
         """
         Search BM25 index with query.
         
         Args:
             query: Search query string
             top_k: Number of results to return
+            tender_id: Only passages of this tender (chosen before the cut to top_k, so other tenders cannot use up the places)
         
         Returns:
             List of (doc_id, score) tuples, sorted by score descending
@@ -139,8 +140,9 @@ class BM25Index:
         scores = self.bm25.get_scores(query_tokens)
         
         # Sort by score and return top_k
-        scored_docs = [(self.doc_ids[i], float(scores[i])) 
-                      for i in range(len(scores))]
+        # A score of 0 means no word in common: that is no keyword hit.
+        scored_docs = [(doc_id, float(s)) for doc_id, s in zip(self.doc_ids, scores)
+                       if s > 0 and (tender_id is None or self.doc_metadata.get(doc_id, {}).get("dtad_id") == tender_id)]
         scored_docs.sort(key=lambda x: x[1], reverse=True)
         
         return scored_docs[:top_k]
@@ -213,6 +215,6 @@ def rebuild_bm25_index(collection: str, documents: List[Dict]) -> None:
 
 
 # ─── Search  ─────────────────────────────────────────────────
-def search_bm25(query: str, top_k: int = 100, collection: Optional[str] = None) -> List[Tuple[str, float]]:
+def search_bm25(query: str, top_k: int = 100, collection: Optional[str] = None, tender_id: Optional[str] = None) -> List[Tuple[str, float]]:
     """BM25 sparse search: a list of (doc_id, bm25_score)."""
-    return get_bm25_index(collection).search(query, top_k=top_k)
+    return get_bm25_index(collection).search(query, top_k=top_k, tender_id=tender_id)

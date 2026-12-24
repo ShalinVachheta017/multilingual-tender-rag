@@ -19,7 +19,7 @@ from langdetect import DetectorFactory, detect
 
 from . import facts
 from .config import CFG
-from .llm import llm_options
+from .llm import client, llm_options
 from .search import collection_ready, detect_tender_ids, rrf, search_dense, search_hybrid
 
 logger = logging.getLogger(__name__)
@@ -62,10 +62,9 @@ def language_of(text: str) -> str:
 def _translate_to_de(text: str) -> str:
     """Translate to German with the local LLM; return the input unchanged if that fails."""
     try:
-        import ollama
         prompt = ("Übersetze exakt ins Deutsche. Erhalte Namen, Zahlen, Fachbegriffe. "
                   "Nicht zusammenfassen oder umformulieren.\n\nTEXT:\n" + text + "\n\nDEUTSCH:")
-        out = ollama.chat(model=CFG.llm_model, messages=[{"role": "user", "content": prompt}],
+        out = client().chat(model=CFG.llm_model, messages=[{"role": "user", "content": prompt}],
                           options=llm_options(temperature=0.0, num_predict=160), keep_alive=CFG.llm_keep_alive)
         return out["message"]["content"].strip()
     except Exception as e:
@@ -132,7 +131,8 @@ def retrieve_candidates(user_text: str, cfg=CFG, limit: Optional[int] = None,
     t0 = time.perf_counter()
     tender_ids = detect_tender_ids(user_text)
     # Route: a comparison of tenders searches each one on its own, so one tender cannot push the other out.
-    groups = tender_ids if len(tender_ids) > 1 else [None]
+    # The id comes from the question as asked, so a translation that garbles it cannot open the search to every tender.
+    groups = tender_ids or [None]
     share = cfg if len(groups) == 1 else cfg.model_copy(update={"rerank_candidates": cfg.rerank_candidates // len(groups)})
     found = [_search_all(search, queries, names, pool // len(groups), tid) for tid in groups]
     t["search"] = time.perf_counter() - t0

@@ -37,7 +37,7 @@ Ask a question in German or English about hundreds of tender documents (PDFs and
 **Per question:**
 
 1. **Hybrid search:** vector search (meaning) and BM25 (exact words, ids, numbers), fused with Reciprocal Rank Fusion. An English question is also searched in German. A tender id in the question filters to that tender; a question comparing tenders searches each one separately.
-2. **Rerank:** a cross-encoder scores the best 100 candidates against the question and keeps the best.
+2. **Rerank:** 100 candidates are searched; a cross-encoder scores the best 40 of them against the question and keeps the best.
 3. **Decide:** if the best page scores too low, refuse instead of guessing.
 4. **Answer:** a question that only asks for a stored date is answered by code from that date, without the language model. For every other question a local LLM answers only from the selected, numbered passages and names the number it used.
 5. **Check:** code, not the model, turns that number into `[file:page]`, so a file that does not exist cannot be cited. It then looks the evidence up in the source. A click on the citation opens the PDF with the passage marked, also on scanned pages where OCR can find it.
@@ -84,7 +84,7 @@ See **[docs/RESULTS.md](docs/RESULTS.md)** for retrieval (tender and page recall
 | Tender metadata was never attached to chunks (the `DTAD-ID` column was never matched) | tender recall check | metadata joined by tender id |
 | Identical files in different tenders overwrote each other (1,537 chunks, 4.7%) | point-id audit | point ids include the tender |
 | Tender-id questions returned chunks from other tenders | per-question review | tender filter on both vector and keyword search |
-| The reranker only saw as many candidates as the final answer used (5 to 16) | code review against the evaluation | search 100 candidates, rerank, then cut |
+| The reranker only saw as many candidates as the final answer used (5 to 16) | code review against the evaluation | search 100 candidates, rerank the best 40, then cut |
 | The evaluation measured plain search, not the pipeline users get | code review | `run_eval.py --pipeline`, shared `answer()` |
 | The app compared a fusion score (about 0.03) with a 0.35 threshold, so it always fell back | code review | refusal decided on the reranker score, in one shared function |
 | Only PDFs were indexed; 73 of 105 tenders also carry GAEB bills of quantities | file-type inventory | Word, Excel and GAEB readers, collection `_v2` (page in the top 5 up, page ranking down on the dev set, so `_v1` stays the default) |
