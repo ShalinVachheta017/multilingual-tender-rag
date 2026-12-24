@@ -48,7 +48,8 @@ def _all(_version: tuple) -> Dict[str, Dict[str, Any]]:
         out[tid] = {"id": tid, "title": str(row.get("titel") or tid).strip(), "issuer": _issuer(str(row.get("vergabestelle_komplett") or "")),
                     "place": str(row.get("region") or "").strip(), "procedure": str(row.get("verfahrensart") or "").strip(),
                     "kind": next((v for k, v in KINDS.items() if kind.startswith(k)), "other"),
-                    "published": str(row.get("datum") or "").strip(), "dates": _dates(facts.get(tid, []))}
+                    "published": str(row.get("datum") or "").strip(), "trades": str(row.get("kategorien") or "").strip(),
+                    "dates": _dates(facts.get(tid, []))}
     return out
 
 

@@ -136,20 +136,23 @@ function proofFor(citations, label, before) {
 
 function answerText(text, citations) {
   const box = el("p", { className: "answer-text" });
+  const isTender = new Set(citations.map((c) => c.tender_id)), known = (id) => isTender.has(id) || tenders?.some((t) => t.id === id);
+  const withLinks = (part) => part.split(/\b(\d{8})\b/).map((s, i) => (i % 2 && known(s) ? el("a", { href: `#/tender/${s}`, textContent: s }) : s));
   let last = 0;
   for (const m of text.matchAll(CITE)) {
-    box.append(text.slice(last, m.index), " ");
+    box.append(...withLinks(text.slice(last, m.index)), " ");
     const label = m[0].trim().slice(1, -1), c = proofFor(citations, label, text.slice(0, m.index));
     if (m[4]) box.append(el("span", { className: "cite", textContent: "Tender notice" }));
     else if (c) box.append(el("button", { type: "button", className: "cite", textContent: m[2] ? `Page ${m[2]}` : "Open file", title: m[1] || m[5], on: { click: () => openDocument(c, c.page_start || 1, c.quote, c.page_end) } }));
     else box.append(el("span", { className: "cite", textContent: m[2] ? `${m[1]}, page ${m[2]}` : label }));
     last = m.index + m[0].length;
   }
-  box.append(text.slice(last));
+  box.append(...withLinks(text.slice(last)));
   return box;
 }
 
 function proof(data) {
+  if (data.reason === "table") return el("p", { className: "muted", textContent: "Read from the tender list and the stored dates by the program, not written by the language model." });
   const box = el("div", { className: "proof" });
   const quoted = data.citations.filter((c) => c.quote);
   if (!data.verified) box.append(el("p", { className: "proof-none", textContent: "No exact proof found. Please read the source before you rely on this." }));
@@ -234,7 +237,7 @@ function showAnswer(box, data, sources, turn, question) {
     el("div", { className: "answer-actions" }, copy, el("span", { className: "muted", textContent: data.cached ? "Answered before" : `Answered in ${seconds(data.timings?.total || 0)}` })),
     otherPlaces(sources) || "");
   const first = citations.find((c) => c.rel_path && c.quote);
-  if (first && wide.matches && turn.isConnected) openDocument(first, first.page_start || 1, first.quote, first.page_end);     // the proof appears beside the answer
+  if (first && data.reason !== "table" && wide.matches && turn.isConnected) openDocument(first, first.page_start || 1, first.quote, first.page_end);     // the proof appears beside the answer
   requestAnimationFrame(() => turn.scrollIntoView({ block: "start" }));       // opening the document narrows the text and moves it
 }
 
@@ -311,8 +314,9 @@ async function tenderView(view, id) {
 }
 
 async function askView(view) {
-  view.append(el("h1", { textContent: "Ask all tenders" }), el("p", { className: "about", textContent: "Use this when you do not know which tender holds the answer. If you know it, open that tender: the answers are better there." }),
-    ...askArea("all", { scope: "library" }, "What do you want to know?", ["Welche Ausschreibung betrifft ein Salzlager?", "Which tender is about furniture for a laboratory?"]));
+  if (!tenders) api("/tenders").then((r) => { tenders = r.tenders; }).catch(() => {});     // so that tender numbers in an answer become links
+  view.append(el("h1", { textContent: "Ask all tenders" }), el("p", { className: "about", textContent: "Filter and count tenders by town, trade, kind and date, or search all documents. If you know the tender, open it: the answers are better there." }),
+    ...askArea("all", { scope: "library" }, "What do you want to know?", ["Which tenders are in Leipzig?", "How many tenders are there for roofing work?", "Welche Ausschreibungen haben eine Angebotsfrist im Mai 2023?"]));
 }
 
 async function documentsView(view) {
