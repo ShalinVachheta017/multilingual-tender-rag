@@ -7,9 +7,9 @@ Generated on 2026-12-25 from the complete local Git object graph after refreshin
 ## Current checkpoint
 
 - Branch: `feature/v2.1-facts-and-context`
-- HEAD: `1c92cec9`
+- HEAD: `06260cc1`
 - Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **133**
+- Unique commits: **137**
 - Active commit dates: **24**
 - Latest commit date in the graph: `2026-12-25`
 - Product checkpoint: **version 2.1, built and reviewed**. See `NEXT_STEPS.md`.
@@ -17,7 +17,7 @@ Generated on 2026-12-25 from the complete local Git object graph after refreshin
 ### Refs included
 
 - `feature/checked-citations -> 86954e09`
-- `feature/v2.1-facts-and-context -> 1c92cec9`
+- `feature/v2.1-facts-and-context -> 06260cc1`
 - `feature/web-ui -> 768da1da`
 - `main -> e1a5b197`
 - `origin -> e1a5b197`
@@ -38,7 +38,7 @@ Generated on 2026-12-25 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 98 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 102 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -1693,10 +1693,10 @@ Every unique commit appears once below. File operations come directly from Git n
 
 ### 2026-12-25
 
-**Current: PageProof 2.0.** Without Ollama, English questions are translated by a small model and the closest four lines are shown. Wrote 320 harder search questions (by gemma3:4b, not checked by hand) and compared Jina v3, Qwen3-0.6B, BGE-M3 and Snowflake Arctic L v2. The first Arctic result was unfair because only its index held cleaned text; after rebuilding BGE-M3 from cleaned text the full search is a tie (right page first 43% against 41%, in the top 5 65% against 65%), so BGE-M3 stays. Details in docs/EMBEDDING_MODELS.md. Tried four smaller answer models: none beat gemma3:4b. Then a review of the whole repository from five sides (answer code, evaluation, API and web app, newcomer, clean-up) and the fixes: one question at a time on the models, small translation and closest lines when Ollama is down, no answers from another tender, exact page numbers (new index _v4), failed uploads removed, no contact data in API replies, unused files deleted. Found why answers took 10 to 30 s: Ollama also loaded the picture part of gemma3, which overfilled the 8 GB card; the text-only copy answers in about 2 s. Repeated BGE-M3 against Arctic with the answer model: 21 of 28 each on the practice questions, 11 and 10 of 14 on the old test, so BGE-M3 stays. Corrective and agentic RAG looked at and not built.
+**Current: PageProof 2.0.** Without Ollama, English questions are translated by a small model and the closest four lines are shown. Wrote 320 harder search questions (by gemma3:4b, not checked by hand) and compared Jina v3, Qwen3-0.6B, BGE-M3 and Snowflake Arctic L v2. The first Arctic result was unfair because only its index held cleaned text; after rebuilding BGE-M3 from cleaned text the full search is a tie (right page first 43% against 41%, in the top 5 65% against 65%), so BGE-M3 stays. Details in docs/EMBEDDING_MODELS.md. Tried four smaller answer models: none beat gemma3:4b. Then a review of the whole repository from five sides (answer code, evaluation, API and web app, newcomer, clean-up) and the fixes: one question at a time on the models, small translation and closest lines when Ollama is down, no answers from another tender, exact page numbers (new index _v4), failed uploads removed, no contact data in API replies, unused files deleted. Found why answers took 10 to 30 s: Ollama also loaded the picture part of gemma3, which overfilled the 8 GB card; the text-only copy answers in about 2 s. Repeated BGE-M3 against Arctic with the answer model: 21 of 28 each on the practice questions, 11 and 10 of 14 on the old test, so BGE-M3 stays. Corrective and agentic RAG looked at and not built. Later the same day: less graphics memory (questions embedded on the processor, half of the reranker in main memory, all models unloaded after 5 minutes without a question; about 5.2 GB in total while answering, nothing from PageProof when idle; still 21 of 28 and 4 of 4, about 0.3 s slower per question). Keyword scores from a word table: 1.4 ms instead of 130 ms, same results. Measured and dropped: an automatic second search in the likely tenders (85 of 160 before and after), asking again after a refusal (3 of 10 new answers right), reranking 20 instead of 40, removing the tender number from the search text (120 and 118 of 160). Built instead: the app offers the likely tenders when nothing is found. New web app layout with list, chat and PDF page in one window. Answers were slower that day (7 to 10 s from the model), with the old code too: the laptop ran in its Silent power plan.
 
-- Commits: **11**
-- File events: added 24, modified 78, deleted 16, renamed 1
+- Commits: **15**
+- File events: added 27, modified 97, deleted 16, renamed 1
 - Areas touched: `.gitignore`, `docker-compose.yml`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `e602b22e` Long functions in across.py and index.py split up; same answers on 5,568 questions and the same points for 25 files
@@ -1872,7 +1872,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `1c92cec9` BGE-M3 stays after the comparison with the answer model; plan, results and model notes up to date
 
 - Full hash: `1c92cec96b651885b93efbe1ae67ccf7975a462d`
-- Refs: `HEAD -> feature/v2.1-facts-and-context`
 - Modified (7):
   - `NEXT_STEPS.md`
   - `docs/EMBEDDING_MODELS.md`
@@ -1880,6 +1879,50 @@ Every unique commit appears once below. File operations come directly from Git n
   - `docs/results_numbers.json`
   - `evaluation/results/answers_g_de_en_48_dev_gemma3-text-4b_after-v2.0_bge-m3.json`
   - `evaluation/results/answers_g_de_en_48_test_gemma3-text-4b_after-v2.0_bge-m3.json`
+  - `scripts/project_tracking/build_work_log.py`
+
+#### `fcc721fb` Work log refreshed
+
+- Full hash: `fcc721fbc1fe42d034a4a4e17a589bc84d087eff`
+- Modified (1):
+  - `WORK_LOG.md`
+
+#### `74bd4a7c` Less graphics memory: questions embedded on the processor, half of the reranker in main memory, models unloaded after 5 idle minutes; faster keyword scores
+
+- Full hash: `74bd4a7c9c785073cafb9ea46eceacfaef5d7e5d`
+- Modified (10):
+  - `src/api/routes/chat.py`
+  - `src/core/__init__.py`
+  - `src/core/config.py`
+  - `src/core/hybrid_search.py`
+  - `src/core/qa.py`
+  - `src/core/retrieval.py`
+  - `src/core/search.py`
+  - `src/core/uploads.py`
+  - `tests/unit/test_reliability.py`
+  - `tests/unit/test_retrieval_basics.py`
+
+#### `fc21b67d` New web app layout: tenders, chat and PDF page in one window, Stop button, likely tenders offered when nothing is found, dark mode, phone
+
+- Full hash: `fc21b67d6b6da3a1ee4a636be2c72473d30a11a6`
+- Modified (3):
+  - `ui/web/app.css`
+  - `ui/web/app.js`
+  - `ui/web/index.html`
+
+#### `06260cc1` Results with less graphics memory: same answers; second search and retry measured and not built
+
+- Full hash: `06260cc1f8c4a8d25045b6e7ab1ea13ebc81e01e`
+- Refs: `HEAD -> feature/v2.1-facts-and-context`
+- Added (3):
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-text-4b_less-gpu.json`
+  - `evaluation/results/hard_320_all_tender_bge-m3_v4_light_rr20.json`
+  - `evaluation/results/hard_320_all_tender_bge-m3_v4_light_rr40.json`
+- Modified (5):
+  - `NEXT_STEPS.md`
+  - `docs/EMBEDDING_MODELS.md`
+  - `docs/RESULTS.md`
+  - `docs/results_numbers.json`
   - `scripts/project_tracking/build_work_log.py`
 
 ## Rebuild
