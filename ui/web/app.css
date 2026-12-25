@@ -1,5 +1,5 @@
 /* PageProof web app. One idea carries the design: the yellow marker is the proof, in the answer and on the page.
-   Yellow is used for nothing else. Three columns: the tenders, the questions, the page. */
+   Yellow is used for nothing else. Two columns: the questions and the page. */
 :root {
   color-scheme: light dark;
   --ground: light-dark(#f6f8f8, #111817); --side: light-dark(#eaf0ef, #0c1211); --surface: light-dark(#fff, #1a2423); --desk: light-dark(#dbe3e2, #0a0f0e);
@@ -42,36 +42,19 @@ input:not([type=radio], [type=file]), select, textarea { min-height: 44px; paddi
 textarea { width: 100%; resize: none; line-height: 1.45; }
 ::placeholder { color: var(--muted); opacity: 1; }
 
-/* the three columns */
-body { display: grid; grid-template: auto 1fr / 19rem minmax(0, 1fr); }
-.banner { grid-column: 2; padding: 10px 24px; background: var(--brand-tint); color: var(--brand-dark); text-align: center; font-size: 0.95rem; }
+/* a bar on top, then the questions and the page */
+body { display: flex; flex-direction: column; }
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 52px; padding-inline: 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; font-weight: 650; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+.nav { display: flex; gap: 4px; }
+.nav a, .nav button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.nav a:hover, .nav button:hover { background: var(--brand-tint); }
+.nav a[aria-current] { background: var(--brand-tint); }
+.banner { padding: 10px 24px; background: var(--brand-tint); color: var(--brand-dark); text-align: center; font-size: 0.95rem; }
 .banner[data-bad] { background: var(--bad-tint); color: var(--bad); }
-.top { display: none; }
-.side { grid-row: 1 / -1; position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--side); border-right: 1px solid var(--line); }
-.stage { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr); }
+.stage { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
 .view { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 50rem; min-height: 100%; margin-inline: auto; padding: 32px 24px 0; outline: none; }
 .viewer { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--desk); border-left: 1px solid var(--line); }
-
-/* left: what to ask about */
-.brand { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; font-size: 1.15rem; font-weight: 650; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
-.nav { display: grid; padding: 0 8px 12px; border-bottom: 1px solid var(--line); }
-.nav a, .tenders a { display: block; padding: 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
-.nav a { font-weight: 600; }
-.nav a:hover, .tenders a:hover { background: light-dark(#dfe8e7, #18211f); }
-.side a[aria-current] { background: var(--brand-tint); box-shadow: inset 3px 0 0 var(--brand); }
-.side a:focus-visible { outline-offset: -3px; }
-.finder { display: grid; gap: 8px; padding: 12px 12px 6px; }
-.finder input { width: 100%; }
-.finder select { min-height: 40px; padding: 6px 8px; font-size: 0.88rem; border-color: var(--line); }
-.tenders { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; }
-.tenders li { content-visibility: auto; contain-intrinsic-size: auto 86px; }
-.tender-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; font-size: 0.95rem; line-height: 1.35; }
-.tender-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-[aria-current] .tender-title { font-weight: 600; }
-.side-foot { min-height: 48px; padding: 0 20px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; }
-.side-foot:hover { background: var(--brand-tint); }
-.side-foot:focus-visible { outline-offset: -3px; }
-.scrim { position: fixed; inset: 0; z-index: 35; background: var(--shade); }
 
 /* right: the page that proves it */
 .viewer-head, .viewer-foot { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -119,7 +102,7 @@ body { display: grid; grid-template: auto 1fr / 19rem minmax(0, 1fr); }
 .thread:not(:empty) + .ideas { display: none; }
 .view:not([data-start]) > .thread:empty + .ideas:not(:empty) { margin-top: auto; }
 .view > .thread:empty + .ideas:not(:empty) + .ask { margin-top: 0; }
-.turn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; scroll-margin-top: 16px; }
+.turn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; scroll-margin-top: 68px; }
 .turn > h2 { overflow-wrap: anywhere; }
 .answer { padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .answer-text { font-size: 1.08rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -137,6 +120,7 @@ button.cite:hover { background: var(--brand); color: var(--on-brand); }
 span.cite { border-color: var(--line); background: var(--ground); color: var(--ink-2); cursor: default; }
 .proof { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .proof mark { padding: 2px 4px; background: var(--marker); color: var(--on-marker); box-decoration-break: clone; -webkit-box-decoration-break: clone; line-height: 1.75; overflow-wrap: anywhere; }
+.proof .link { justify-self: start; }
 .proof-none { color: var(--bad); font-weight: 600; }
 .answer-actions { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; }
 .which { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -169,23 +153,15 @@ progress { width: 100%; height: 8px; accent-color: var(--brand); }
 
 @media (min-width: 68rem) {
   .stage:has(.viewer:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 48%); }
-  .viewer { position: sticky; top: 0; height: 100dvh; }
+  .viewer { position: sticky; top: 52px; height: calc(100dvh - 52px); }
 }
 @media (max-width: 67.99rem) { .viewer { position: fixed; inset: 0; z-index: 30; } }
-@media (max-width: 54rem) {
-  body { grid-template: auto auto 1fr / minmax(0, 1fr); }
-  .top { position: sticky; top: 0; z-index: 20; grid-column: 1; display: flex; align-items: center; gap: 4px; height: 52px; padding-inline: 4px; background: var(--surface); border-bottom: 1px solid var(--line); }
-  .banner, .stage { grid-column: 1; }
-  .banner { grid-row: 2; }
-  .stage { grid-row: 3; }
-  .side { position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(20rem, 88vw); visibility: hidden; translate: -100% 0; }
-  [data-side] .side { visibility: visible; translate: 0 0; box-shadow: var(--shadow); }
+@media (max-width: 40rem) {
+  .brand span { display: none; }
   .view { padding: 20px 16px 0; }
-  .turn { scroll-margin-top: 68px; }
   .answer { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .steps [data-is=now]::before { animation-duration: 3s; } }
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .nav a, .tenders a, .ideas button { transition: background-color 0.15s, border-color 0.15s; }
-  .side { transition: translate 0.18s ease-out; }
+  .btn, .nav a, .nav button, .ideas button { transition: background-color 0.15s, border-color 0.15s; }
 }

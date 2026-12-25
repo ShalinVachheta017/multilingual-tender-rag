@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PageProof</title>
-<meta name="description" content="Find a tender, ask about it in German or English, and see the page the answer comes from. Everything stays on your computer.">
+<meta name="description" content="Ask about tender documents in German or English, and see the page the answer comes from. Everything stays on your computer.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230e5a5e'/%3E%3Cpath d='M6 8h12M6 16h8' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M6 12h12' stroke='%23ffe25e' stroke-width='3.4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="app.css">
 </head>
@@ -12,26 +12,16 @@
 <a class="skip" href="#view">Skip to content</a>
 
 <header class="top">
-  <button class="icon-btn" id="side-open" type="button" aria-label="Show the tenders" aria-expanded="false" aria-controls="side">
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
-  </button>
-  <strong>PageProof</strong>
-</header>
-
-<aside class="side" id="side" aria-label="Tenders and documents">
   <a class="brand" href="#/" aria-label="PageProof, start">
     <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0e5a5e"/><path d="M6 8h12M6 16h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M6 12h12" stroke="#ffe25e" stroke-width="3.4"/></svg>
     <span>PageProof</span>
   </a>
   <nav class="nav" aria-label="Main">
-    <a href="#/" data-nav="ask">Ask all tenders</a>
+    <a href="#/" data-nav="ask">Ask</a>
     <a href="#/documents" data-nav="documents">My documents</a>
+    <button id="settings-btn" type="button">Settings</button>
   </nav>
-  <div class="finder" id="finder"></div>
-  <ul class="tenders" id="tenders"></ul>
-  <button class="side-foot" id="settings-btn" type="button">Settings</button>
-</aside>
-<div class="scrim" id="scrim" hidden></div>
+</header>
 
 <p class="banner" id="banner" role="status" hidden></p>
 
@@ -42,6 +32,7 @@
     <div class="viewer-head">
       <div class="viewer-name"><strong id="viewer-file"></strong><span id="viewer-note" role="status"></span></div>
       <button class="btn btn-quiet btn-small" id="viewer-open" type="button">Open file</button>
+      <button class="btn btn-quiet btn-small" id="viewer-save" type="button">Download</button>
       <button class="icon-btn" id="viewer-close" type="button" aria-label="Close the document">
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>

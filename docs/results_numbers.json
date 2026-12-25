@@ -449,6 +449,69 @@
         "p95_s": 1.256
       }
     },
+    "g_de_en_48_dev_tender_bge-m3_v4_current": {
+      "settings": {
+        "mode": "pipeline",
+        "collection": "tender_bge-m3_v4",
+        "embed_model": "BAAI/bge-m3",
+        "pool": 100,
+        "rerank": true,
+        "reranker_model": "BAAI/bge-reranker-v2-m3",
+        "dual_query": true,
+        "translation_model": "gemma3-text:4b",
+        "use_facts": true,
+        "use_llm": true,
+        "final_k": 5,
+        "rerank_candidates": 40,
+        "rerank_weight": 0.8,
+        "embed_query_prefix": "",
+        "bm25_ngram": 0,
+        "commit": "bbe18a08",
+        "uncommitted_changes": true
+      },
+      "all": {
+        "questions": 28,
+        "with_page_evidence": 20,
+        "tender_recall@1": 1.0,
+        "evidence_recall@1": 0.6,
+        "tender_recall@5": 1.0,
+        "evidence_recall@5": 0.8,
+        "tender_recall@10": 1.0,
+        "evidence_recall@10": 0.85,
+        "tender_mrr@10": 1.0,
+        "evidence_mrr@10": 0.6863095238095238
+      },
+      "by_language": {
+        "de": {
+          "questions": 14,
+          "with_page_evidence": 10,
+          "tender_recall@1": 1.0,
+          "evidence_recall@1": 0.6,
+          "tender_recall@5": 1.0,
+          "evidence_recall@5": 0.9,
+          "tender_recall@10": 1.0,
+          "evidence_recall@10": 0.9,
+          "tender_mrr@10": 1.0,
+          "evidence_mrr@10": 0.7083333333333333
+        },
+        "en": {
+          "questions": 14,
+          "with_page_evidence": 10,
+          "tender_recall@1": 1.0,
+          "evidence_recall@1": 0.6,
+          "tender_recall@5": 1.0,
+          "evidence_recall@5": 0.7,
+          "tender_recall@10": 1.0,
+          "evidence_recall@10": 0.8,
+          "tender_mrr@10": 1.0,
+          "evidence_mrr@10": 0.6642857142857144
+        }
+      },
+      "latency": {
+        "p50_s": 3.796,
+        "p95_s": 10.974
+      }
+    },
     "g_de_en_48_test_tender_bge-m3_v1_rerank-on": {
       "settings": {
         "mode": "pipeline",

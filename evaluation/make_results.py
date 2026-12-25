@@ -57,7 +57,9 @@ def main() -> None:
         data = json.loads(f.read_text(encoding="utf-8"))
         if "settings" not in data:      # older files without settings cannot be reproduced: left out
             continue
-        if f.name.startswith("answers_"):
+        if f.name.startswith("judge_"):     # written by judge.py, has its own shape
+            continue
+        elif f.name.startswith("answers_"):
             answers.append((f.stem, data))
         elif f.name.startswith("robustness_"):
             robustness.append((f.stem, data))

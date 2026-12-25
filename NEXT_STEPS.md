@@ -114,7 +114,8 @@ Review of the whole repository on 25 December 2026 (code, evaluation, API and we
   - asking the model again after "not found", one passage at a time: 10 refusals turned into answers, only 3 of them right
 - [x] When a question names no tender and nothing is found, the app offers the likely tenders to choose from: 95 of 160 instead of 85 when the right one is chosen
 - [x] Less graphics memory: about 5.2 GB in total while answering, nothing from PageProof after 5 minutes without a question ([details](docs/EMBEDDING_MODELS.md))
-- [x] New web app layout: tender list, chat and PDF page in one window, dark mode, phone, a Stop button
+- [x] New web app layout: chat and PDF page in one window, no tender list, a download button for each cited PDF, dark mode, phone, a Stop button
+- [x] Multi-query (3 rewrites per question) measured, not built: right page in the top 5 for 134 of 197 questions, 137 without it (top 10: 153 and 148)
 
 Known limits, to pick up later in this order:
 

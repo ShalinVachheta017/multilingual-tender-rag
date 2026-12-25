@@ -119,9 +119,9 @@ function closeDocument() {
   if (shown.opener?.isConnected && !wide.matches) shown.opener.focus();
   shown.opener = null;
 }
-/** The original file: a PDF opens in a new tab, anything else is downloaded. */
-async function openFile(doc, page = 1) {
-  const pdf = /\.pdf$/i.test(doc.rel_path), tab = pdf ? window.open("", "_blank") : null;
+/** The original file: a PDF opens in a new tab unless `save` is set, anything else is downloaded. */
+async function openFile(doc, page = 1, save = false) {
+  const tab = !save && /\.pdf$/i.test(doc.rel_path) ? window.open("", "_blank") : null;
   try {
     const url = URL.createObjectURL(await (await call(`/source?${new URLSearchParams({ collection: doc.collection, rel_path: doc.rel_path })}`)).blob());
     if (tab) tab.location = `${url}#page=${page}`; else el("a", { href: url, download: doc.rel_path.split("/").pop() }).click();
@@ -176,6 +176,7 @@ function proof(data) {
   for (const c of quoted.slice(0, 3)) {
     box.append(el("q", { lang: "de" }, el(data.verified ? "mark" : "span", { textContent: c.quote.replace(/[.\s]{4,}/g, " … ") })),
       c.rel_path ? place(c, data.verified ? "Word for word in" : "Closest passage in") : el("p", { className: "muted", textContent: "From the tender notice" }));
+    if (c.rel_path) box.append(button(/\.pdf$/i.test(c.rel_path) ? "Download PDF" : "Download file", () => openFile(c, 1, true)));
   }
   return box;
 }
@@ -183,7 +184,7 @@ function proof(data) {
 function otherPlaces(sources) {
   const list = sources.filter((s) => s.rel_path && s.collection);
   if (!list.length) return null;
-  return el("details", { className: "places" }, el("summary", { textContent: `Passages that were read (${list.length})` }),
+  return el("details", { className: "places" }, el("summary", { textContent: `Related pages (${list.length})` }),
     ...list.map((s) => el("div", { className: "place" }, el("strong", { textContent: `${s.file}${s.page_start ? `, page ${s.page_start}` : ""}` }),
       el("p", { lang: "de", textContent: s.text }), button("Show in the document", () => openDocument(s, s.page_start || 1, s.text, s.page_end)))));
 }
@@ -264,8 +265,8 @@ async function ask(question, context, thread, form) {
 }
 
 /** A question to all tenders can land in the wrong one. The reader knows which one is meant: one click asks again inside it. */
-function whichTender(sources, askIn, context) {
-  if (context.tender || context.scope !== "library") return null;
+function whichTender(sources, askIn, context, question) {
+  if (context.tender || context.scope !== "library" || /(?<!\d)\d{8}(?!\d)/.test(question)) return null;   // the question already names its tender
   const ids = [...new Set(sources.map((s) => s.tender_id).filter(Boolean))].slice(0, 4);
   if (!ids.length) return null;
   const name = (id) => tenders?.find((t) => t.id === id)?.title || sources.find((s) => s.tender_id === id)?.title || id;
@@ -278,7 +279,7 @@ function showAnswer(box, data, sources, turn, question, askIn, context) {
   if (data.refused) {
     box.replaceChildren(el("p", { className: "answer-text", textContent: "Not found in the documents." }),
       el("p", { className: "muted", textContent: data.reason === "outcome" ? "Tender documents are written before the contract is awarded, so they do not say how the tender ended."
-        : "PageProof only answers when it finds the passage. Try other words, ask in German, or look at the passages it read." }), whichTender(sources, askIn, context) || "", otherPlaces(sources) || "");
+        : "PageProof only answers when it finds the passage. Try other words, ask in German, or look at the related pages." }), whichTender(sources, askIn, context, question) || "", otherPlaces(sources) || "");
     return;
   }
   const copy = button("Copy answer", async () => {
@@ -286,7 +287,7 @@ function showAnswer(box, data, sources, turn, question, askIn, context) {
   });
   box.replaceChildren(answerText(data.text, citations), proof({ ...data, citations }),
     el("div", { className: "answer-actions" }, copy, el("span", { className: "muted", textContent: data.cached ? "Answered before" : data.timings?.total >= 0.1 ? `Answered in ${seconds(data.timings.total)}` : "Answered at once" })),
-    whichTender(sources, askIn, context) || "", otherPlaces(sources) || "");
+    whichTender(sources, askIn, context, question) || "", otherPlaces(sources) || "");
   if (context.tender && turn.parentNode === threads.get("all")) turn.querySelector("h2").after(el("p", { className: "muted", lang: "de", textContent: tenders?.find((t) => t.id === context.tender)?.title || context.tender }));
   const first = citations.find((c) => c.rel_path && c.quote);
   if (first && data.reason !== "table" && wide.matches && turn.isConnected) openDocument(first, first.page_start || 1, first.quote, first.page_end);     // the proof appears beside the answer
@@ -315,45 +316,9 @@ function askArea(key, context, placeholder, ideas) {
 
 /* ---------- views ---------- */
 let tenders = null;
-const finder = { text: "", kind: "", sort: "submission" };
-const day = (value) => (value ? value.split(".").reverse().join("") : "");
-const plain = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-
-/** The list on the left. It stays while the questions change, so the next tender is always one click away. */
-async function drawSide() {
-  tenders ??= (await api("/tenders")).tenders;
-  const count = (kind) => tenders.filter((t) => !kind || t.kind === kind).length;
-  const status = el("p", { className: "muted", attrs: { role: "status" } });
-  const draw = () => {
-    const words = plain(finder.text).split(/\s+/).filter(Boolean);
-    const found = tenders.filter((t) => (!finder.kind || t.kind === finder.kind) && words.every((w) => plain(`${t.title} ${t.issuer} ${t.place} ${t.id}`).includes(w)));
-    if (finder.sort === "title") found.sort((a, b) => a.title.localeCompare(b.title, "de"));
-    else found.sort((a, b) => (day(a.dates[finder.sort]?.value) || "9").localeCompare(day(b.dates[finder.sort]?.value) || "9"));
-    status.textContent = found.length ? `${found.length} ${found.length === 1 ? "tender" : "tenders"}` : "No tender matches. Try fewer words.";
-    const date = finder.sort === "binding" ? ["binding", "Valid until"] : ["submission", "Submit by"];
-    $("tenders").replaceChildren(...found.map((t) => el("li", {}, el("a", { href: `#/tender/${t.id}`, data: { tender: t.id } },
-      el("span", { className: "tender-title", lang: "de", textContent: t.title }), el("span", { className: "tender-sub", lang: "de", textContent: t.place || t.issuer }),
-      t.dates[date[0]] ? el("span", { className: "tender-sub", textContent: `${date[1]} ${t.dates[date[0]].value}` }) : null))));
-    markCurrent();
-  };
-  const choice = (label, key, options) => el("select", { attrs: { "aria-label": label }, on: { change: (e) => { finder[key] = e.target.value; draw(); } } },
-    ...options.map(([value, text]) => el("option", { value, textContent: text, selected: finder[key] === value })));
-  $("finder").replaceChildren(
-    el("input", { type: "search", value: finder.text, placeholder: "Find a tender", attrs: { "aria-label": "Find a tender by title, place, issuer or number" }, on: { input: (e) => { finder.text = e.target.value; draw(); } } }),
-    el("div", { className: "row" }, choice("Kind of tender", "kind", [["", "All kinds"], ["construction", "Construction"], ["services", "Services"], ["supplies", "Supplies"]].map(([v, t]) => [v, `${t} (${count(v)})`])),
-      choice("Sort by", "sort", [["submission", "By deadline"], ["binding", "By bid validity"], ["title", "By title"]])), status);
-  draw();
-}
 function markCurrent() {
-  const [, name = "", id = ""] = location.hash.split("/");
-  document.querySelectorAll(".side a[data-nav], .side a[data-tender]").forEach((a) => {
-    if (a.dataset.tender ? name === "tender" && a.dataset.tender === id : a.dataset.nav === (name || "ask")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-  });
-  document.querySelector(".tenders [aria-current]")?.scrollIntoView({ block: "nearest" });
-}
-function showSide(open) {
-  document.body.toggleAttribute("data-side", open); $("scrim").hidden = !open; $("side-open").setAttribute("aria-expanded", String(open));
-  if (open) $("side").querySelector("input, a").focus();
+  const name = location.hash.split("/")[1] || "ask";
+  document.querySelectorAll("a[data-nav]").forEach((a) => { if (a.dataset.nav === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
 }
 
 async function tenderView(view, id) {
@@ -377,7 +342,7 @@ async function tenderView(view, id) {
 }
 
 async function askView(view) {
-  view.append(el("h1", { textContent: "What do you want to know?" }), el("p", { className: "about", textContent: "Ask in German or English. PageProof shows the page that proves the answer. For one tender, choose it from the list first." }),
+  view.append(el("h1", { textContent: "What do you want to know?" }), el("p", { className: "about", textContent: "Ask in German or English. PageProof shows the page that proves the answer. For one tender, put its number in the question." }),
     ...askArea("all", { scope: "library" }, "Ask about all tenders", ["Which tenders are in Leipzig?", "How many tenders are there for roofing work?", "Welche Ausschreibungen haben eine Angebotsfrist im Mai 2023?"]));
   if (!threads.get("all").children.length) view.dataset.start = "";
 }
@@ -447,7 +412,7 @@ async function route() {
   const mine = ++drawing;
   closeDocument();
   document.title = "PageProof";
-  markCurrent(); showSide(false);
+  markCurrent();
   const page = el("div");                    // drawn off screen, then swapped in, so a slow answer never lands on another view
   try {
     if (name === "tender") await tenderView(page, id);
@@ -472,18 +437,17 @@ $("key-form").addEventListener("submit", (e) => {
 });
 $("viewer-close").addEventListener("click", closeDocument);
 $("viewer-open").addEventListener("click", () => openFile(shown.doc, shown.page));
+$("viewer-save").addEventListener("click", () => openFile(shown.doc, 1, true));
 $("page-prev").addEventListener("click", () => openDocument(shown.doc, shown.page - 1));
 $("page-zoom").addEventListener("click", () => {
   const on = $("viewer-body").classList.toggle("zoomed");
   $("page-zoom").textContent = on ? "Zoom out" : "Zoom in";
 });
 $("page-next").addEventListener("click", () => openDocument(shown.doc, shown.page + 1));
-addEventListener("keydown", (e) => { if (e.key === "Escape" && "side" in document.body.dataset) showSide(false);
-  else if (e.key === "Escape" && !$("viewer").hidden && !$("settings").open) closeDocument(); });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewer").hidden && !$("settings").open) closeDocument(); });
 document.querySelector(".skip").addEventListener("click", (e) => { e.preventDefault(); $("view").focus(); });    // "#view" would be read as an address
-$("side-open").addEventListener("click", () => showSide(true));
-$("scrim").addEventListener("click", () => showSide(false));
 addEventListener("hashchange", route);
-const start = () => { route(); drawSide().catch((e) => $("finder").replaceChildren(el("p", { className: "muted", textContent: e.message }), button("Try again", start))); };
+// The tender names and numbers make the numbers in an answer into links. Without them the answer still shows.
+const start = () => { route(); api("/tenders").then((r) => { tenders = r.tenders; }).catch(() => {}); };
 start();
 watchServer();
