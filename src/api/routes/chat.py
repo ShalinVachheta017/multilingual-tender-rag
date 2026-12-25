@@ -32,7 +32,7 @@ def chat(request: ChatRequest):  # plain def: FastAPI runs it in a thread, so a 
         with answer_slot():
             result = answer(request.query, limit=request.top_k, collections=collections_for(request.scope), use_cache=request.use_cache)
         STATS.add(result.timings, result.cached, result.refused)
-        sources = [Document(id=str(h.payload.get("id") or h.payload.get("doc_id") or "unknown"), content=h.text, score=h.score,
+        sources = [Document(id=f"{h.payload.get('rel_path') or 'unknown'}#{h.payload.get('chunk_idx', '')}", content=h.text, score=h.score,
                             metadata=public_metadata(h.payload)) for h in result.hits]
         return ChatResponse(query=request.query, answer=result.text, sources=sources,
                             confidence=result.hits[0].rerank_score if result.hits else None, refused=result.refused,
@@ -76,8 +76,3 @@ def chat_stream(request: ChatRequest):
 
     stream = events()      # closed at the end: a reader who leaves early must give the answer slot back at once
     return StreamingResponse(stream, background=BackgroundTask(stream.close), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
-
-
-@router.get("/chat/health", summary="QA engine health check")
-def chat_health():
-    return {"status": "healthy"}

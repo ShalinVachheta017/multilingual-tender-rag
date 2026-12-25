@@ -85,13 +85,3 @@ def search_documents(request: SearchRequest):  # plain def: FastAPI runs it in a
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="The search failed. Details are in the server log."
         )
-
-
-@router.get("/search/health", summary="Search engine health check")
-async def search_health():
-    """Check that the search modules import (models load on the first real request)."""
-    try:
-        from src.core import hybrid_search, search  # noqa: F401
-        return {"status": "healthy"}
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"Search engine unhealthy: {e}")

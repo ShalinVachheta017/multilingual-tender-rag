@@ -76,21 +76,10 @@ def fetch_all_documents() -> list[dict]:
                 print(f" Warning: Point {point.id} has no text content, skipping")
                 continue
             
-            # Extract metadata
-            metadata = {
-                'dtad_id': payload.get('dtad_id'),
-                'title': payload.get('title'),
-                'source_path': payload.get('source_path'),
-                'page_start': payload.get('page_start'),
-                'page_end': payload.get('page_end'),
-                'region': payload.get('region'),
-                'date': payload.get('publication_date'),
-            }
-            
             documents.append({
                 'id': str(point.id),
                 'text': text,
-                'metadata': metadata,
+                'metadata': {'dtad_id': payload.get('dtad_id')},   # the search inside one tender needs it
             })
         
         print(f"  Fetched {len(documents)}/{total_docs} documents...", end='\r')

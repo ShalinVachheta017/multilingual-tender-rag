@@ -5,7 +5,7 @@
 
 Why it is hard: a local model writes every question in other words than the text, and half of the questions ("open") do not
 name the tender, so one page has to be found among all tenders. Only passages that stand in one file are used, so the
-expected page is the only right one. Made for comparing search settings (many questions, small differences), NOT for judging
+expected page is almost always the only right one. Made for comparing search settings (many questions, small differences), NOT for judging
 answers: the questions are machine-written and not checked by hand, and the scores are lower bounds.
 """
 from __future__ import annotations
@@ -29,6 +29,8 @@ OUT = Path(__file__).parent / "datasets" / "hard_320.json"
 KEYS = ("frage", "antwort", "question_en", "answer_en")
 REPLY = {"type": "object", "properties": {k: {"type": "string"} for k in KEYS}, "required": list(KEYS)}
 VAGUE = re.compile(r"ausschnitt|abschnitt|dokument|textstelle|\btext\b|excerpt|document|passage|section|diese[rms]? ausschreibung|this tender", re.I)
+
+MAIL = re.compile(r"[\w.+-]+@[\w.-]+")           # the file is public: no addresses of people
 
 
 def fingerprint(text: str) -> str:
@@ -91,7 +93,7 @@ def main() -> None:
         for kind, de, en in (("open", "", ""), ("named", f" (Ausschreibung {tid})", f" (tender {tid})")):
             rows += record(f"h{n:03d}_{kind}", "dev", kind, [tid], [c["file"]], [c["page"]],
                            (data["frage"].rstrip("? ") + de + "?", data["antwort"]), (data["question_en"].rstrip("? ") + en + "?", data["answer_en"]),
-                           ocr=c["ocr"], evidence=f"{c['file']} S.{c['page']}: {norm(c['text'])[:160]}")
+                           ocr=c["ocr"], evidence=MAIL.sub("[e-mail]", f"{c['file']} S.{c['page']}: {norm(c['text'])[:160]}"))
         if n % 20 == 0:
             print(f"{n} facts from {tried} passages", flush=True)
     Path(args.out).write_text(json.dumps({"name": "hard_320", "seed": args.seed, "model": args.model,
