@@ -306,7 +306,7 @@ function askArea(key, context, placeholder, ideas) {
     if (!text) return;
     field.value = ""; grow(); ask(text, context, thread, form);
   } } }, el("div", { className: "ask-box" }, field, el("button", { className: "btn", type: "submit", textContent: busy ? "Stop" : "Ask" })),
-    el("p", { className: "muted", textContent: "German or English. Answers can be wrong: check the marked passage." }));
+    el("p", { className: "muted", textContent: "English or German. Please verify important details on the marked page." }));
   field.addEventListener("input", grow);
   field.addEventListener("focus", wake);
   field.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) form.requestSubmit(); } });
@@ -342,8 +342,8 @@ async function tenderView(view, id) {
 }
 
 async function askView(view) {
-  view.append(el("h1", { textContent: "What do you want to know?" }), el("p", { className: "about", textContent: "Ask in German or English. PageProof shows the page that proves the answer. For one tender, put its number in the question." }),
-    ...askArea("all", { scope: "library" }, "Ask about all tenders", ["Which tenders are in Leipzig?", "How many tenders are there for roofing work?", "Welche Ausschreibungen haben eine Angebotsfrist im Mai 2023?"]));
+  view.append(el("h1", { textContent: "Find your tender details" }), el("p", { className: "about", textContent: "Search deadlines, requirements and quantities in English or German. Every answer shows its source page. For a single tender, include its number." }),
+    ...askArea("all", { scope: "library" }, "Search all tenders", ["Which tenders are in Leipzig?", "How many tenders are there for roofing work?", "Welche Ausschreibungen haben eine Angebotsfrist im Mai 2023?"]));
   if (!threads.get("all").children.length) view.dataset.start = "";
 }
 
