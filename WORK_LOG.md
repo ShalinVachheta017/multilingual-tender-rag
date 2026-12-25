@@ -7,17 +7,17 @@ Generated on 2026-12-25 from the complete local Git object graph after refreshin
 ## Current checkpoint
 
 - Branch: `feature/v2.1-facts-and-context`
-- HEAD: `2654e4ee`
+- HEAD: `1c92cec9`
 - Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **126**
+- Unique commits: **133**
 - Active commit dates: **24**
 - Latest commit date in the graph: `2026-12-25`
-- Product checkpoint: **Gate 0, restore a safe reproducible baseline**. See `NEXT_STEPS.md`.
+- Product checkpoint: **version 2.1, built and reviewed**. See `NEXT_STEPS.md`.
 
 ### Refs included
 
 - `feature/checked-citations -> 86954e09`
-- `feature/v2.1-facts-and-context -> 2654e4ee`
+- `feature/v2.1-facts-and-context -> 1c92cec9`
 - `feature/web-ui -> 768da1da`
 - `main -> e1a5b197`
 - `origin -> e1a5b197`
@@ -38,7 +38,7 @@ Generated on 2026-12-25 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 91 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 98 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -1693,11 +1693,11 @@ Every unique commit appears once below. File operations come directly from Git n
 
 ### 2026-12-25
 
-**Current: PageProof 2.0.** Without Ollama, English questions are translated by a small model and the closest four lines are shown. Wrote 320 harder search questions (by gemma3:4b, not checked by hand) and compared Jina v3, Qwen3-0.6B, BGE-M3 and Snowflake Arctic L v2. The first Arctic result was unfair because only its index held cleaned text; after rebuilding BGE-M3 from cleaned text the full search is a tie (right page first 43% against 41%, in the top 5 65% against 65%), so BGE-M3 stays. Details in docs/EMBEDDING_MODELS.md. Tried four smaller answer models: none beat gemma3:4b.
+**Current: PageProof 2.0.** Without Ollama, English questions are translated by a small model and the closest four lines are shown. Wrote 320 harder search questions (by gemma3:4b, not checked by hand) and compared Jina v3, Qwen3-0.6B, BGE-M3 and Snowflake Arctic L v2. The first Arctic result was unfair because only its index held cleaned text; after rebuilding BGE-M3 from cleaned text the full search is a tie (right page first 43% against 41%, in the top 5 65% against 65%), so BGE-M3 stays. Details in docs/EMBEDDING_MODELS.md. Tried four smaller answer models: none beat gemma3:4b. Then a review of the whole repository from five sides (answer code, evaluation, API and web app, newcomer, clean-up) and the fixes: one question at a time on the models, small translation and closest lines when Ollama is down, no answers from another tender, exact page numbers (new index _v4), failed uploads removed, no contact data in API replies, unused files deleted. Found why answers took 10 to 30 s: Ollama also loaded the picture part of gemma3, which overfilled the 8 GB card; the text-only copy answers in about 2 s. Repeated BGE-M3 against Arctic with the answer model: 21 of 28 each on the practice questions, 11 and 10 of 14 on the old test, so BGE-M3 stays. Corrective and agentic RAG looked at and not built.
 
-- Commits: **4**
-- File events: added 12, modified 19, deleted 4, renamed 1
-- Areas touched: `.gitignore`, `docs`, `evaluation`, `README.md`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
+- Commits: **11**
+- File events: added 24, modified 78, deleted 16, renamed 1
+- Areas touched: `.gitignore`, `docker-compose.yml`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `e602b22e` Long functions in across.py and index.py split up; same answers on 5,568 questions and the same points for 25 files
 
@@ -1735,7 +1735,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `2654e4ee` Embedding models compared on 320 hard questions: Arctic L v2 ties with BGE-M3, BGE-M3 stays; the story is in docs/EMBEDDING_MODELS.md
 
 - Full hash: `2654e4eeaa1955f61f83c51b2efe931bfd775769`
-- Refs: `HEAD -> feature/v2.1-facts-and-context`
 - Added (12):
   - `docs/EMBEDDING_MODELS.md`
   - `evaluation/datasets/hard_320.json`
@@ -1758,6 +1757,130 @@ Every unique commit appears once below. File operations come directly from Git n
   - `scripts/project_tracking/build_work_log.py`
   - `src/core/embedder_presets.py`
   - `src/core/llm.py`
+
+#### `6da536c5` Work log refreshed
+
+- Full hash: `6da536c5adaaabbd051832b11580286bf14aab21`
+- Modified (1):
+  - `WORK_LOG.md`
+
+#### `fdef6747` Bugs from the review: one question at a time on the models, small translation and closest lines when Ollama is down, unknown tenders are not answered from others, other dates are not answered with the stored one, true start page of a passage, failed uploads removed, free answer slots, no contact data in the API, Qdrant only on this computer
+
+- Full hash: `fdef67473750318cb28150edcd3f66bf3d6839be`
+- Added (1):
+  - `tests/unit/test_reliability.py`
+- Modified (26):
+  - `docker-compose.yml`
+  - `evaluation/check_regression.py`
+  - `evaluation/make_results.py`
+  - `evaluation/run_answers.py`
+  - `evaluation/run_eval.py`
+  - `scripts/data_processing/ingest.py`
+  - `scripts/data_processing/prepare_chunks.py`
+  - `scripts/deployment/build_bm25_index.py`
+  - `src/api/common.py`
+  - `src/api/main.py`
+  - `src/api/routes/chat.py`
+  - `src/api/routes/documents.py`
+  - `src/api/routes/search.py`
+  - `src/api/security.py`
+  - `src/core/chunking.py`
+  - `src/core/citations.py`
+  - `src/core/embedder_presets.py`
+  - `src/core/facts.py`
+  - `src/core/qa.py`
+  - `src/core/retrieval.py`
+  - `src/core/search.py`
+  - `src/core/tenders.py`
+  - `src/core/uploads.py`
+  - `tests/unit/test_answer_logic.py`
+  - `tests/unit/test_tenders.py`
+  - `ui/web/app.js`
+- Deleted (10):
+  - `docs/img/change_loop.svg`
+  - `docs/img/data_split.svg`
+  - `docs/img/defects_by_stage.svg`
+  - `docs/img/failure_funnel.svg`
+  - `docs/img/hours.svg`
+  - `docs/img/one_page.svg`
+  - `docs/img/p1_p2_link.svg`
+  - `docs/img/roadmap.svg`
+  - `docs/img/timeline.svg`
+  - `tests/test_id_lookup.py`
+
+#### `4336d557` Clean-up: unused scripts, images and health routes removed; contact data taken out of the question file
+
+- Full hash: `4336d5579333547265e4efa09249fb1e9cc9a289`
+- Modified (7):
+  - `evaluation/datasets/hard_320.json`
+  - `evaluation/generate_hard_questions.py`
+  - `scripts/deployment/build_bm25_index.py`
+  - `scripts/manual_checks/check_api.py`
+  - `src/api/routes/chat.py`
+  - `src/api/routes/search.py`
+  - `src/core/io.py`
+- Deleted (2):
+  - `docs/archive/manual_evaluation_v1.py`
+  - `scripts/manual_checks/check_multilingual.py`
+
+#### `d2a98fae` gemma3 without its picture part: answers in 2 to 3 s instead of 10 to 30 on an 8 GB card; pages no longer glued together
+
+- Full hash: `d2a98fae8729ed08cada735d22fa3802a51f9d88`
+- Added (1):
+  - `scripts/deployment/text_only_model.py`
+- Modified (8):
+  - `NEXT_STEPS.md`
+  - `README.md`
+  - `docs/EMBEDDING_MODELS.md`
+  - `evaluation/generate_questions.py`
+  - `evaluation/make_results.py`
+  - `src/core/chunking.py`
+  - `src/core/config.py`
+  - `tests/unit/test_reliability.py`
+
+#### `4499998c` Pipeline diagrams show today's system
+
+- Full hash: `4499998c7acad7b11f49440590870b1df7a07595`
+- Modified (2):
+  - `docs/img/pipeline_offline.svg`
+  - `docs/img/pipeline_online.svg`
+
+#### `f832f4cc` Default index _v4: cleaned text and exact page numbers. Arctic and BGE-M3 compared again with it, with and without the answer model
+
+- Full hash: `f832f4ccbf238780ca20ca1ac0bf6d1250a1f1a2`
+- Added (10):
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-text-4b_after-v2.0_arctic-l-v2.json`
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-text-4b_after-v2.0_bge-m3.json`
+  - `evaluation/results/answers_g_de_en_48_dev_granite4-1b-h_after-v2.0_bge-m3.json`
+  - `evaluation/results/answers_g_de_en_48_dev_qwen3.5-2b_after-v2.0_bge-m3.json`
+  - `evaluation/results/answers_g_de_en_48_test_gemma3-text-4b_after-v2.0_arctic-l-v2.json`
+  - `evaluation/results/answers_g_de_en_48_test_gemma3-text-4b_after-v2.0_bge-m3.json`
+  - `evaluation/results/hard_320_dev_tender_arctic-l-v2_v4_dense.json`
+  - `evaluation/results/hard_320_dev_tender_arctic-l-v2_v4_pipeline.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v4_dense.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v4_pipeline.json`
+- Modified (8):
+  - `evaluation/compare_embedders.py`
+  - `evaluation/make_results.py`
+  - `evaluation/run_eval.py`
+  - `scripts/data_processing/build_collections.py`
+  - `src/core/config.py`
+  - `src/core/embedder_presets.py`
+  - `src/core/facts.py`
+  - `tests/unit/test_reliability.py`
+
+#### `1c92cec9` BGE-M3 stays after the comparison with the answer model; plan, results and model notes up to date
+
+- Full hash: `1c92cec96b651885b93efbe1ae67ccf7975a462d`
+- Refs: `HEAD -> feature/v2.1-facts-and-context`
+- Modified (7):
+  - `NEXT_STEPS.md`
+  - `docs/EMBEDDING_MODELS.md`
+  - `docs/RESULTS.md`
+  - `docs/results_numbers.json`
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-text-4b_after-v2.0_bge-m3.json`
+  - `evaluation/results/answers_g_de_en_48_test_gemma3-text-4b_after-v2.0_bge-m3.json`
+  - `scripts/project_tracking/build_work_log.py`
 
 ## Rebuild
 
