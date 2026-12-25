@@ -45,6 +45,8 @@ class PageAwareChunker:
 
         for p in pages:
             t = p.text or ""
+            if t and p is not pages[-1]:
+                t += "\n"          # or the last word of a page grows together with the first word of the next
             if not t:
                 continue
             cursor = 0

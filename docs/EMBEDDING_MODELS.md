@@ -10,7 +10,7 @@ The embedding model turns text into numbers, so a question can find a passage wi
 | --- | --- | --- |
 | September 2025 | Jina v3 | The first model that worked across German and English in this project |
 | 11 November 2026 | **BGE-M3 (default today)** | Loads without running code from the internet, and its licence (MIT) allows commercial use. Jina v3 is non-commercial |
-| 24 and 25 December 2026 | Arctic Embed L v2 (tested) | Free licence (Apache 2.0), same vector size, and it looked better on 20 hand-checked questions |
+| 24 and 25 December 2026 | Arctic Embed L v2 (tested) | Free licence (Apache 2.0), same vector size, and it looked better in a first small check (20 questions, not saved) |
 
 ## Result on 320 hard questions
 
@@ -28,25 +28,27 @@ Compare models only when the index text is the same. "Cleaned" means that split 
 
 ## Is the difference real?
 
-Each pair below was tested on the same questions. "Wins" counts the questions that only one of the two models got right. A p-value above 0.05 means the gap can be chance.
+The 320 questions are 80 facts, each asked in four ways, so I count per fact: a fact goes to the model that found it for more of its four questions. A p-value above 0.05 means the gap can be chance.
 
-| Full search | Place | Wins | p |
+| Full search | Place | Facts won | p |
 | --- | --- | --- | ---: |
-| Arctic against BGE-M3, both cleaned | 1st | 9 to 3 | 0.15 |
-| Arctic against BGE-M3, both cleaned | top 5 | 8 to 9 | 1.00 |
-| BGE-M3 against Jina v3, both original | 1st | 17 to 8 | 0.11 |
-| BGE-M3 against Jina v3, both original | top 5 | 22 to 9 | 0.03 |
-| BGE-M3 cleaned against original | 1st | 10 to 2 | 0.04 |
+| Arctic against BGE-M3, both cleaned | 1st | 7 to 3 | 0.34 |
+| Arctic against BGE-M3, both cleaned | top 5 | 7 to 7 | 1.00 |
+| BGE-M3 against Jina v3, both original | 1st | 14 to 6 | 0.12 |
+| BGE-M3 against Jina v3, both original | top 5 | 16 to 7 | 0.09 |
+| BGE-M3 cleaned against original | 1st | 9 to 2 | 0.07 |
+
+**No difference here is proven.** The most likely real ones are BGE-M3 over Jina v3, and cleaned over original text.
 
 ## What I learned
 
 - **The first Arctic test was unfair.** Arctic seemed to win by 4 points, but its index held cleaned text and the BGE-M3 index did not. After I rebuilt BGE-M3 from the cleaned text, the gap fell to 2 points, which can be chance.
-- **Cleaning the text helped about as much as a new model.** It moved more right pages to first place, but found no more pages in the top 5.
+- **Cleaning the text may help as much as a new model.** It moved more right pages to first place, but found no more pages in the top 5.
 - **The reranker hides most of the difference between models.** It reads the candidates again and decides the final order.
 
 ## Limits
 
-- The questions were written by gemma3:4b and not checked by hand. They are 80 facts, each asked in German and English, with and without the tender number. The four versions are related, so the p-values are somewhat optimistic.
+- The questions were written by gemma3:4b and not checked by hand. They are 80 facts, each asked in German and English, with and without the tender number.
 - They are good for comparing models, not for saying how good the product is. For that, see the sealed test in [RESULTS.md](RESULTS.md).
 - Jina v3 was run the way this project used it: with text prefixes, and without the model's own retrieval mode. Set up properly, it may do better.
 - The app still uses the index with the original text. The cleaned one needs its deadlines extracted and a check on the hand-checked questions before it can become the default.

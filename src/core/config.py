@@ -30,7 +30,9 @@ class AppConfig(BaseSettings):
     #   gemma3:4b     3.4 GB  answer 75%, right page cited 58%, refused 4/4, refused 4% by mistake  (24 Dec 2026, 32 dev questions)
     #   qwen2.5:1.5b  1.0 GB  answer 32%, right page cited 80%, refused 4/4, refused 61% by mistake  (too small for the answer check)
     # To switch without editing code:  set RAGBOT_LLM_MODEL=qwen2.5:1.5b
-    llm_model:         str  = "gemma3:4b"
+    # The text-only copy (scripts/deployment/text_only_model.py): the same model without its 0.9 GB for pictures, which overfilled
+    # an 8 GB card next to the search models (25 Dec 2026: 2 to 3 s per question instead of 10 to 30 s).
+    llm_model:         str  = "gemma3-text:4b"
     qdrant_url: str = "http://127.0.0.1:6333"   # not "localhost": on Windows that adds a fixed delay to new connections
 
 

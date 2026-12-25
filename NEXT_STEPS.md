@@ -77,7 +77,7 @@ GitHub shows the verified results of the sealed test, both videos, the new name 
 
 ## Immediate next action
 
-Rename the GitHub repository and update its description, then make the two videos.
+Make the two videos, then rename the GitHub repository (optional).
 
 ## After version 2.0 (not needed for the tag)
 
@@ -86,8 +86,8 @@ Rename the GitHub repository and update its description, then make the two video
 - Exact page ranking, questions that add up several pages
 - User accounts with access per tender, HTTPS, secret storage
 - Tracing (Phoenix or Langfuse), metrics and alerts; evaluation gate inside CI
-- Qdrant snapshots, alias switching and rollback; timeouts and a sources-only mode when the model is down
-- OCR error rate, table extraction, embedder comparison on the full question set
+- Qdrant snapshots, alias switching and rollback; timeouts
+- OCR error rate, table extraction
 
 ## Version 2.1 - built, then parked (24 Dec 2026)
 

@@ -121,7 +121,7 @@ python -m venv .venv312; .\.venv312\Scripts\activate
 pip install torch                       # CUDA build if you have an NVIDIA GPU
 pip install -r requirements.txt; pip install -e .
 docker compose up -d                    # Qdrant 1.20
-ollama pull gemma3:4b                   # another model: RAGBOT_LLM_MODEL (qwen2.5:1.5b is too small, it refuses most questions)
+ollama pull gemma3:4b; python scripts/deployment/text_only_model.py   # leaves out the picture part, which overfills an 8 GB card; another model: RAGBOT_LLM_MODEL (qwen2.5:1.5b is too small, it refuses most questions)
 
 # Index (put the tender zips and the metadata Excel into data/raw first)
 python scripts/data_processing/ingest.py                         # unzip: one folder per tender
@@ -178,7 +178,7 @@ docs/            RESULTS.md, EMBEDDING_MODELS.md, reference document, diagrams
 - **OCR returns nothing:** install Tesseract with the `deu` language pack and put it on `PATH`.
 - **CUDA out of memory while indexing:** `build_collections.py` retries and resumes where it stopped; lower `RAGBOT_EMBED_BATCH_SIZE` if it keeps failing.
 - **The first answer is slow:** models load at server start (about 40 s); `/health` shows `models_loaded`.
-- **`/health` returns 503:** Qdrant is not running or the collection is empty.
+- **`/health` returns 503:** Qdrant is not running. With `points: 0` there is no tender library yet; uploads still work.
 - **API returns 503 "RAGBOT_API_KEY is not set":** set the key; there is deliberately no default.
 
 ---

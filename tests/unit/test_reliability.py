@@ -171,3 +171,14 @@ def test_health_tells_an_empty_library_from_a_dead_database(monkeypatch):
 def test_contact_data_and_local_paths_stay_on_the_server():
     from src.api.common import public_metadata
     assert public_metadata({"titel": "Neubau", "e_mail": "a@example.org", "source_path": r"D:\x.pdf", "text": "t"}) == {"titel": "Neubau"}
+
+
+def test_the_text_only_model_keeps_the_language_model_and_drops_the_pictures():
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).parents[2] / "scripts" / "deployment" / "text_only_model.py"
+    spec = importlib.util.spec_from_file_location("text_only_model", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    shown = "# made by ollama\nFROM language.gguf\nFROM pictures.gguf\nTEMPLATE x\nPARAMETER stop y\n"
+    assert module.text_only(shown) == "FROM language.gguf\nTEMPLATE x\nPARAMETER stop y\n"
