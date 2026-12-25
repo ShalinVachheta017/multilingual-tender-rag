@@ -30,8 +30,8 @@ ERRORS = {401: {"model": ErrorResponse, "description": "Invalid API key"},
 def chat(request: ChatRequest):  # plain def: FastAPI runs it in a thread, so a slow answer does not block other requests
     start = time.time()
     try:
-        with answer_slot():
-            result = answer(request.query, limit=request.top_k, collections=collections_for(request.scope), use_cache=request.use_cache)
+        result = answer(request.query, limit=request.top_k, collections=collections_for(request.scope), use_cache=request.use_cache,
+                        gate=answer_slot)
         STATS.add(result.timings, result.cached, result.refused)
 
         sources = []
@@ -88,22 +88,21 @@ def _event(name: str, data: dict) -> str:
 def chat_stream(request: ChatRequest):
     def events():
         try:
-            with answer_slot():
-                for event in answer_stream(request.query, limit=request.top_k, collections=collections_for(request.scope),
-                                           use_cache=request.use_cache):
-                    if event["type"] == "sources":
-                        found = []
-                        for hit in event["hits"]:
-                            found.append(source_dict(hit))
-                        yield _event("sources", {"sources": found})
-                    elif event["type"] == "token":
-                        yield _event("token", {"text": event["text"]})
-                    else:
-                        result = event["answer"]
-                        STATS.add(result.timings, result.cached, result.refused)
-                        yield _event("done", {"text": result.text, "citations": result.citations, "verified": result.verified,
-                                              "refused": result.refused, "reason": result.reason, "cached": result.cached,
-                                              "timings": _rounded(result.timings)})
+            for event in answer_stream(request.query, limit=request.top_k, collections=collections_for(request.scope),
+                                       use_cache=request.use_cache, gate=answer_slot):
+                if event["type"] == "sources":
+                    found = []
+                    for hit in event["hits"]:
+                        found.append(source_dict(hit))
+                    yield _event("sources", {"sources": found})
+                elif event["type"] == "token":
+                    yield _event("token", {"text": event["text"]})
+                else:
+                    result = event["answer"]
+                    STATS.add(result.timings, result.cached, result.refused)
+                    yield _event("done", {"text": result.text, "citations": result.citations, "verified": result.verified,
+                                          "refused": result.refused, "reason": result.reason, "cached": result.cached,
+                                          "timings": _rounded(result.timings)})
         except HTTPException as e:
             yield _event("error", {"status": e.status_code, "detail": e.detail})
         except Exception as e:  # noqa: BLE001

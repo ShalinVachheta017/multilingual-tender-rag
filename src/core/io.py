@@ -1,7 +1,7 @@
 # core/io.py
 from __future__ import annotations
 from pathlib import Path
-import csv, logging, re, shutil, zipfile
+import csv, logging, re, shutil, threading, zipfile
 from datetime import datetime
 from typing import List
 
@@ -166,6 +166,10 @@ class ExcelCleaner:
         return out_xlsx
 
 
+# PyMuPDF is not thread-safe: the upload worker and the page viewer take turns.
+PDF_LOCK = threading.RLock()
+
+
 class PDFLoader:
     """PDF loader with OCR fallback for scanned documents"""
     def __init__(self, use_ocr: bool = True):
@@ -174,10 +178,13 @@ class PDFLoader:
 
     def load_pages(self, pdf_path: Path) -> List[DocumentPage]:
         pages: List[DocumentPage] = []
-        with fitz.open(pdf_path) as doc:
+        with PDF_LOCK:
+            doc = fitz.open(pdf_path)
+        try:
             for page_num in range(len(doc)):
-                page = doc[page_num]
-                native_text = (page.get_text() or "").strip()
+                with PDF_LOCK:
+                    page = doc[page_num]
+                    native_text = (page.get_text() or "").strip()
                 text = native_text
                 used_ocr = False
 
@@ -200,16 +207,21 @@ class PDFLoader:
                             meta={"loader": "pymupdf", "used_ocr": used_ocr},
                         )
                     )
+        finally:
+            with PDF_LOCK:
+                doc.close()
         return pages
 
     def _ocr_page(self, page, page_num: int, filename: str) -> str:
         """Extract text from page using OCR (pytesseract fallback)"""
         self.ocr_stats["attempted"] += 1
         try:
-            # 300 DPI render is a good balance
-            pix = page.get_pixmap(dpi=300)
-            img_data = pix.tobytes("png")
-            del pix
+            # 300 DPI render is a good balance; less for a building plan (A0), which would be 140 million pixels
+            with PDF_LOCK:
+                dpi = min(300, int(72 * 7000 / max(page.rect.width, page.rect.height)))
+                pix = page.get_pixmap(dpi=dpi)
+                img_data = pix.tobytes("png")
+                del pix
 
             image = Image.open(io.BytesIO(img_data))
             try:
@@ -217,6 +229,7 @@ class PDFLoader:
                     image,
                     lang=_OCR_LANGS,
                     config="--oem 1 --psm 6",
+                    timeout=120,                 # a stuck page must not stop the only upload worker
                 )
             finally:
                 image.close()

@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
@@ -217,7 +218,6 @@ def _from_facts(question: str, hits: List[Hit], timings: Dict[str, float], cfg=C
 
     if not text:
         return None
-    timings["llm"] = 0.0
     return _finish(text, question, sources, hits, timings)
 
 
@@ -247,7 +247,9 @@ def _best_page(question: str, hits: List[Hit], timings: Dict[str, float], cfg, d
         texts = []
         for page in pages:
             texts.append(page.text)
-        number, lines = closest_lines(german_question(question, cfg), texts)
+        # Ollama down: translate with the small model, or the reader waits for a second time-out
+        translate_with = cfg.model_copy(update={"use_llm": False}) if down else cfg
+        number, lines = closest_lines(german_question(question, translate_with), texts)
         best = pages[number]
     except Exception as e:  # noqa: BLE001
         logger.warning("Choosing the closest lines failed, showing the first page: %s", e)
@@ -270,21 +272,22 @@ def _best_page(question: str, hits: List[Hit], timings: Dict[str, float], cfg, d
 
 
 def answer(question: str, cfg=CFG, limit: Optional[int] = None, model: Optional[str] = None,
-           collections: Optional[Sequence[str]] = None, use_cache: bool = False) -> Answer:
+           collections: Optional[Sequence[str]] = None, use_cache: bool = False, gate=nullcontext) -> Answer:
     """The whole pipeline: retrieve, decide whether the evidence is good enough, then answer with a citation or refuse.
 
     The cache is off by default so evaluation runs always measure the real pipeline; the API turns it on.
     """
-    for event in answer_stream(question, cfg, limit, model, collections, use_cache):
+    for event in answer_stream(question, cfg, limit, model, collections, use_cache, gate):
         last = event
     return last["answer"]
 
 
 def answer_stream(question: str, cfg=CFG, limit: Optional[int] = None, model: Optional[str] = None,
-                  collections: Optional[Sequence[str]] = None, use_cache: bool = True) -> Iterator[Dict[str, Any]]:
+                  collections: Optional[Sequence[str]] = None, use_cache: bool = True, gate=nullcontext) -> Iterator[Dict[str, Any]]:
     """The same pipeline, as events: {"type": "sources", "hits"}, then {"type": "token", "text"}, then {"type": "done", "answer"}.
 
     The sources arrive as soon as retrieval is done, so the page can show them while the model is still working.
+    `gate` is entered before the models are used: table answers and cached answers do not wait in the server's queue.
     """
     started = time.perf_counter()
     names = _resolve_collections(collections, cfg)
@@ -310,31 +313,32 @@ def answer_stream(question: str, cfg=CFG, limit: Optional[int] = None, model: Op
             yield {"type": "done", "answer": result}
             return
 
-    # 3. Search.
-    timings: Dict[str, float] = {}
-    hits = retrieve_candidates(question, cfg, limit=limit, timings=timings, collections=names)
-    yield {"type": "sources", "hits": hits}
+    with gate():
+        # 3. Search.
+        timings: Dict[str, float] = {}
+        hits = retrieve_candidates(question, cfg, limit=limit, timings=timings, collections=names)
+        yield {"type": "sources", "hits": hits}
 
-    # 4. Refuse, or answer from stored facts, or show the best page, or ask the model.
-    reason = _refusal_reason(question, hits, cfg)
-    if reason:
-        result = Answer(REFUSAL[language_of(question)], hits, True, reason, timings)
-    else:
-        result = _from_facts(question, hits, timings, cfg)
-        if result is None and not cfg.use_llm:
-            result = _best_page(question, hits, timings, cfg)
-        if result is None:
-            # Not word by word: the text is shown only after the check, so a made-up answer never appears and disappears.
-            llm_started = time.perf_counter()
-            sources = build_sources(hits, cfg.max_context_chars)
-            text = ask_model(question, sources, model or cfg.llm_model, cfg)
-            timings["llm"] = time.perf_counter() - llm_started
-            if text.startswith(UNAVAILABLE):
-                result = _best_page(question, hits, timings, cfg, down=True)
-            else:
-                result = _finish(text, question, sources, hits, timings)
-    yield {"type": "token", "text": result.text}
-    timings["total"] = time.perf_counter() - started
+        # 4. Refuse, or answer from stored facts, or show the best page, or ask the model.
+        reason = _refusal_reason(question, hits, cfg)
+        if reason:
+            result = Answer(REFUSAL[language_of(question)], hits, True, reason, timings)
+        else:
+            result = _from_facts(question, hits, timings, cfg)
+            if result is None and not cfg.use_llm:
+                result = _best_page(question, hits, timings, cfg)
+            if result is None:
+                # Not word by word: the text is shown only after the check, so a made-up answer never appears and disappears.
+                llm_started = time.perf_counter()
+                sources = build_sources(hits, cfg.max_context_chars)
+                text = ask_model(question, sources, model or cfg.llm_model, cfg)
+                timings["llm"] = time.perf_counter() - llm_started
+                if text.startswith(UNAVAILABLE):
+                    result = _best_page(question, hits, timings, cfg, down=True)
+                else:
+                    result = _finish(text, question, sources, hits, timings)
+        yield {"type": "token", "text": result.text}
+        timings["total"] = time.perf_counter() - started
 
     # 5. Remember the answer. An answer made while a model was down must not outlive the outage.
     reranked = not cfg.use_rerank or not hits

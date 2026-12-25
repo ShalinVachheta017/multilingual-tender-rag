@@ -10,11 +10,11 @@ from .config import CFG
 UNAVAILABLE = "[LLM unavailable"
 
 
-@lru_cache(maxsize=1)
-def client():
+@lru_cache(maxsize=2)
+def client(timeout_s: int = 0):
     """Ollama with a time limit. Without one a stuck model blocks the question, and its place in the queue, for ever."""
     import ollama
-    return ollama.Client(timeout=CFG.llm_timeout_s)
+    return ollama.Client(timeout=timeout_s or CFG.llm_timeout_s)
 
 
 def llm_options(cfg=CFG, **extra) -> Dict[str, Any]:

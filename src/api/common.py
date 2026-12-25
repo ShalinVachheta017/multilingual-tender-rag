@@ -11,7 +11,9 @@ from fastapi import HTTPException, status
 from src.core.config import CFG
 from src.core.qa import STATS, Hit
 
+MAX_WAITING = 16      # a waiting request holds one of the server's 40 threads; with all of them taken even /health hangs
 _slots = threading.BoundedSemaphore(CFG.max_concurrent_answers)
+_places = threading.BoundedSemaphore(CFG.max_concurrent_answers + MAX_WAITING)
 
 
 def collections_for(scope: str) -> List[str]:
@@ -28,18 +30,25 @@ def collections_for(scope: str) -> List[str]:
 @contextmanager
 def answer_slot():
     """At most `max_concurrent_answers` answers run at once; the others wait, and give up with 503 after `queue_timeout_s`."""
-    STATS.waiting += 1
-    got = _slots.acquire(timeout=CFG.queue_timeout_s)
-    STATS.waiting -= 1
-    if not got:
+    busy = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The server is busy. Please try again in a moment.")
+    if not _places.acquire(blocking=False):
         STATS.rejected += 1
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The server is busy. Please try again in a moment.")
-    STATS.active += 1
+        raise busy
     try:
-        yield
+        STATS.waiting += 1
+        got = _slots.acquire(timeout=CFG.queue_timeout_s)
+        STATS.waiting -= 1
+        if not got:
+            STATS.rejected += 1
+            raise busy
+        STATS.active += 1
+        try:
+            yield
+        finally:
+            STATS.active -= 1
+            _slots.release()
     finally:
-        STATS.active -= 1
-        _slots.release()
+        _places.release()
 
 
 PUBLIC_FIELDS = ("dtad_id", "titel", "title", "region", "verfahrensart", "auftragsart", "datum", "rel_path", "collection", "chunk_idx", "page_start", "page_end", "upload_id", "fact", "value")

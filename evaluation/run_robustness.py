@@ -31,7 +31,7 @@ def typos(text: str, rng: random.Random, n: int = 2) -> str:
     words = text.split()
     longer = []                                   # positions of words with 6 letters or more
     for i, word in enumerate(words):
-        if len(re.sub(r"\W", "", word)) >= 6:
+        if len(re.sub(r"\W", "", word)) >= 6 and not any(c.isdigit() for c in word):    # a changed tender number is another question
             longer.append(i)
     for i in rng.sample(longer, min(n, len(longer))):
         word = words[i]
@@ -100,7 +100,7 @@ def main() -> None:
 
 def rank_of_page(q: dict, text: str) -> int | None:
     def right_page(hit):
-        return evidence_match(hit, q["required_files"], q["required_pages"])
+        return evidence_match(hit, q["required_files"], q["required_pages"], q.get("required_tender_ids") or ())
 
     hits = retrieve_candidates(text[:1000], CFG, limit=10)
     return first_rank(hits, right_page)

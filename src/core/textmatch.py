@@ -13,12 +13,22 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from .io import PDF_LOCK
+
 logger = logging.getLogger(__name__)
 MIN_CHARS = 4            # "40 mm" is the shortest useful quote
 
 
+_INSIDE_A_NUMBER = re.compile(r"(?<=\d)(?:[.,:]|\. | ?[/\-] ?)(?=\d)")   # 18.04.2023, 1.500, "06.04. 2023", "65 / 10"
+_BETWEEN_NUMBERS = re.compile(r"(?<=\d)[\W_]+(?=\d)")
+
+
 def squash(text: str) -> str:
-    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", text or "").lower())
+    """Lower-case letters and digits only. Two separate numbers stay apart ("2023, 11:00" -> "2023|1100"),
+    or the date in front of a time would look like part of a longer number and never be found."""
+    text = unicodedata.normalize("NFKC", text or "").lower()
+    text = _BETWEEN_NUMBERS.sub("|", _INSIDE_A_NUMBER.sub("", text))
+    return re.sub(r"[^\w|]+|_+|(?<!\d)\||\|(?!\d)", "", text)
 
 
 def find_squashed(quote: str, text: str) -> int:
@@ -66,7 +76,12 @@ def _matching_words(words: List[Word], quote: str) -> List[int]:
     body = ""
     word_of_letter = []
     for index, word in enumerate(words):
-        for letter in squash(word[4]):
+        letters = squash(word[4])
+        # the same boundary as inside one text: two numbers in neighbouring words are not one number
+        if body and letters and body[-1].isdigit() and letters[0].isdigit() and not words[index - 1][4].endswith("."):
+            body += "|"
+            word_of_letter.append(index)
+        for letter in letters:
             body += letter
             word_of_letter.append(index)
 
@@ -160,7 +175,7 @@ def highlight_pdf(path: Path, quote: str, first: int, last: Optional[int] = None
     Only the pages of the passage are searched. The original file is never changed.
     """
     import pymupdf
-    with pymupdf.open(path) as doc:
+    with PDF_LOCK, pymupdf.open(path) as doc:
         start = max(first, 1)
         end = min(max(last or first, first), len(doc))
         for number in range(start, end + 1):
@@ -176,6 +191,11 @@ def highlight_pdf(path: Path, quote: str, first: int, last: Optional[int] = None
 
 def render_page(path: Path, page: int, quote: str = "", last: Optional[int] = None, width: int = 1500) -> Tuple[bytes, int, int, Optional[float]]:
     """One page as a PNG, with the quote marked when it is found: (picture, page shown, pages in the file, top of the mark from 0 to 1)."""
+    with PDF_LOCK:
+        return _render(path, page, quote, last, width)
+
+
+def _render(path: Path, page: int, quote: str, last: Optional[int], width: int) -> Tuple[bytes, int, int, Optional[float]]:
     import pymupdf
     data, found = None, None
     if quote:

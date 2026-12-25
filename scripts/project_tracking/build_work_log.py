@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 DAILY_NOTES = {
+    "2026-12-26": "Reviewed bugs, robustness, scalability and design, then fixed: a failed re-upload deleted the good copy; dates before a time were reported as not found; citations in library-wide answers could not be opened; unfinished uploads are removed at start; limits on waiting uploads, pages and unpacked size; failed OCR is reported; a full answer queue says busy at once and cached or table answers skip it; keyword index written safely and reloaded when it changes; lines that give the model orders never reach the prompt. Dev answers unchanged (75% correct, 68% right page cited); page@5 stays 80% (removing duplicate passages did not help). Added an Evaluation section to the README and updated its results table. Measured model routing and semantic caching and built neither: the small models answered nothing the 4B model missed, and questions about another deadline looked more alike than the same question in English.",
     "2025-08-07": "Created the first RAG repository shape, configuration, GPU batch embedding, requirements, and a Milvus-ready pipeline.",
     "2025-08-12": "Replaced Milvus with Qdrant and added the first Qdrant pipeline, Compose setup, tests, and privacy ignores.",
     "2025-08-13": "Added a Qdrant RAG API and Streamlit UI, then merged the migration work.",

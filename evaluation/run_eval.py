@@ -32,10 +32,12 @@ HERE = Path(__file__).parent
 K_LIST = (1, 5, 10)
 
 
-def evidence_match(hit, files, pages) -> bool:
+def evidence_match(hit, files, pages, tender_ids=()) -> bool:
     """True when the passage is from a required file and its page range holds the required page."""
     payload = hit.payload or {}
     name = Path(payload.get("rel_path", "")).name
+    if tender_ids and payload.get("dtad_id") not in tender_ids:     # many tenders attach a file of the same name
+        return False
     start, end = int(payload.get("page_start") or 0), int(payload.get("page_end") or 0)
     for file, page in zip(files, pages):
         if name == file and start <= page <= max(end, start):
@@ -203,7 +205,7 @@ def score_one(q: dict, hits) -> dict:
         return (hit.payload or {}).get("dtad_id") in q["required_tender_ids"]
 
     def right_page(hit):
-        return evidence_match(hit, q["required_files"], q["required_pages"])
+        return evidence_match(hit, q["required_files"], q["required_pages"], q.get("required_tender_ids") or ())
 
     has_pages = bool(q["required_files"])
     evidence_rank = None

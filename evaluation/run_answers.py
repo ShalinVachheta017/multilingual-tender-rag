@@ -295,6 +295,9 @@ def check_one(q: dict, expected: dict, model: str) -> dict:
         answer_match = (not result.refused) and is_right(q, expected[q["id"]], result.text)
     if files and not result.refused:
         right_citation = citation_correct(result.text, files, pages)
+        wanted = q.get("required_tender_ids")
+        if right_citation and wanted:          # the same file name in another tender is another page
+            right_citation = any(c.get("tender_id") in wanted for c in result.citations)
     if not result.refused:
         verified = result.verified
 
@@ -330,9 +333,9 @@ def check_one(q: dict, expected: dict, model: str) -> dict:
     return row
 
 
-def _any_evidence(hits, files: list[str], pages: list[int]) -> bool:
+def _any_evidence(hits, files: list[str], pages: list[int], tender_ids=()) -> bool:
     for hit in hits:
-        if evidence_match(hit, files, pages):
+        if evidence_match(hit, files, pages, tender_ids):
             return True
     return False
 
@@ -381,7 +384,10 @@ def summarise(rows: list[dict]) -> dict:
     for stage in ["translate", "search", "rerank", "llm", "total"]:
         values = []
         for row in rows:
-            values.append(row["seconds"].get(stage, 0.0))
+            if stage in row["seconds"]:            # a refusal or a code answer skips stages: that is not 0 seconds
+                values.append(row["seconds"][stage])
+        if not values:
+            continue
         latency[stage] = {"p50": round(percentile(values, 0.5), 3), "p95": round(percentile(values, 0.95), 3)}
 
     return {

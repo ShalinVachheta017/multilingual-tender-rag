@@ -77,6 +77,7 @@ def _all(_version: tuple) -> Dict[str, Dict[str, Any]]:
             "published": str(row.get("datum") or "").strip(),
             "trades": str(row.get("kategorien") or "").strip(),
             "dates": _dates(facts.get(tender_id, [])),
+            "collection": CFG.qdrant_collection,        # a citation needs it to open the page
         }
     return result
 

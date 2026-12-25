@@ -65,6 +65,8 @@ def _stored_file(collection: str, rel_path: str) -> Path:
     base = {CFG.qdrant_collection: CFG.extract_dir, CFG.uploads_collection: CFG.uploads_dir}.get(collection)
     if base is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown collection.")
+    if rel_path.startswith(("/", "\\")) or Path(rel_path).drive:      # before resolve(): it would contact a UNC host
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found.")
     path = (base / rel_path).resolve()
     if not path.is_relative_to(base.resolve()) or not path.is_file():   # no ../ escapes, only real files under the base folder
         raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found.")

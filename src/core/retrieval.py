@@ -82,7 +82,8 @@ def _translate_to_de(text: str) -> str:
     try:
         prompt = ("Übersetze exakt ins Deutsche. Erhalte Namen, Zahlen, Fachbegriffe. "
                   "Nicht zusammenfassen oder umformulieren.\n\nTEXT:\n" + text + "\n\nDEUTSCH:")
-        out = client().chat(model=CFG.llm_model, messages=[{"role": "user", "content": prompt}],
+        # a short limit: there is a small translator to fall back on (30 s still covers loading the model cold)
+        out = client(30).chat(model=CFG.llm_model, messages=[{"role": "user", "content": prompt}],
                           options=llm_options(temperature=0.0, num_predict=160), keep_alive=CFG.llm_keep_alive)
         return out["message"]["content"].strip()
     except Exception as e:
@@ -357,7 +358,9 @@ def retrieve_candidates(user_text: str, cfg=CFG, limit: Optional[int] = None,
 
     # 4. A question about a stored deadline gets that line first.
     if cfg.use_facts and cfg.qdrant_collection in names:
-        hits = _fact_hits(user_text, tender_ids, cfg.qdrant_collection) + hits
+        stored = _fact_hits(user_text, tender_ids, cfg.qdrant_collection)
+        hits = stored + hits
+        limit = max(limit, len(stored))       # a question naming three tenders must not lose one tender's dates
     return hits[:limit]
 
 

@@ -847,9 +847,9 @@ function upload(file) {
     jobs.hidden = !jobs.children.length;
   }
 
-  function fail(text) {
+  function fail(text, lead = "Not added: ") {
     bar.remove();
-    stage.textContent = `Not added: ${text}`;
+    stage.textContent = `${lead}${text}`;
     item.append(button("Dismiss", close));
   }
 
@@ -877,6 +877,11 @@ function upload(file) {
         return;
       }
       if (job.status === "ready") {
+        if (job.warning) {
+          fail(job.warning, "");             // the text stays on screen: the document is incomplete, or was already there
+          if (jobs.isConnected) refreshDocuments();
+          return;
+        }
         close();
         if (jobs.isConnected) refreshDocuments();
         return;

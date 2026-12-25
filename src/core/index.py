@@ -101,6 +101,7 @@ class Indexer:
             optimizers_config=qmodels.OptimizersConfigDiff(indexing_threshold=20_000),
             on_disk_payload=False,
         )
+        self.client.create_payload_index(self.cfg.qdrant_collection, "dtad_id", qmodels.PayloadSchemaType.KEYWORD)
         tqdm.write(f"Created collection: {self.cfg.qdrant_collection} (dim={dim})")
 
     def _ensure_collection(self, dim: int) -> None:

@@ -13,7 +13,7 @@ services:
   api:
     build: .
     profiles: ["api"]          # docker compose --profile api up -d --build   (Qdrant alone: docker compose up -d)
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]   # this computer only; put a proxy with TLS in front to share it
     environment:
       RAGBOT_API_KEY: ${RAGBOT_API_KEY:-}   # empty = the API answers 503 until a key is set; Qdrant alone needs none
       RAGBOT_QDRANT_URL: http://qdrant:6333

@@ -19,11 +19,14 @@ def _configured_key() -> str | None:
     return os.getenv("RAGBOT_API_KEY") or None  # no default key: an unset key must not mean "open"
 
 
-async def verify_api_key(api_key: str = Security(api_key_header)) -> str:
+async def verify_api_key(api_key: str = Security(api_key_header), request: Request = None) -> str:
     expected = _configured_key()
     if expected is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "RAGBOT_API_KEY is not set on the server")
     if not secrets.compare_digest(api_key.encode(), expected.encode()):
+        client = request.client.host if request and request.client else "unknown"
+        if not wrong_keys.allow(client):               # guessing is slowed down too
+            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many wrong keys. Try again in a minute.")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid API key")
     return api_key
 
@@ -49,6 +52,7 @@ class RateLimiter:
 
 
 rate_limiter = RateLimiter()
+wrong_keys = RateLimiter(per_minute=20)
 
 
 async def check_rate_limit(request: Request) -> None:

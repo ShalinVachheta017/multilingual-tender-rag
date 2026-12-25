@@ -29,6 +29,11 @@ async def lifespan(app):
     """Load the models in the background at start, so the first user does not wait for them."""
     def warm():
         from src.core.qa import warm_up
+        from src.core.uploads import UPLOADS
+        try:
+            UPLOADS.recover()
+        except Exception as e:  # noqa: BLE001   Qdrant may not be up yet: the next start tries again
+            logger.warning("cleaning up unfinished uploads failed: %s", e)
         seconds = warm_up()                              # model name -> load time, None when it failed
         failed = []
         for name, took in seconds.items():

@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import PureWindowsPath
 from typing import Any, Dict, List, Optional
 
+from .guard import without_orders
 from .retrieval import Hit
 from .textmatch import contains, find_squashed, squash
 
@@ -115,7 +116,7 @@ def render_sources(sources: List[Source]) -> str:
             tender_id = source.hit.payload.get("dtad_id")
             if tender_id:
                 heading += f" Ausschreibung {tender_id}"
-        blocks.append(f"{heading}\n{source.text}")
+        blocks.append(f"{heading}\n{without_orders(source.text)}")
     if not blocks:
         return "(no context)"
     return "\n\n---\n\n".join(blocks)

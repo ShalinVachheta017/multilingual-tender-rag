@@ -8,7 +8,9 @@ This module provides:
 """
 from __future__ import annotations
 
+import os
 import pickle
+import threading
 import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -168,20 +170,19 @@ class BM25Index:
         if not query_tokens:
             return []
 
+        scores = self._scores(query_tokens)
+        found = np.flatnonzero(scores > 0)                   # no word in common: that is no keyword hit
+        found = found[np.argsort(-scores[found], kind="stable")]
         hits = []
-        for doc_id, score in zip(self.doc_ids, self._scores(query_tokens)):
-            if score <= 0:                                   # no word in common: that is no keyword hit
-                continue
+        for number in found:                                 # best first, so the loop stops after top_k
+            doc_id = self.doc_ids[number]
             if tender_id is not None and self.doc_metadata.get(doc_id, {}).get("dtad_id") != tender_id:
                 continue
-            hits.append((doc_id, float(score)))
+            hits.append((doc_id, float(scores[number])))
+            if len(hits) >= top_k:
+                break
+        return hits
 
-        def score_of(hit):
-            return hit[1]
-
-        hits.sort(key=score_of, reverse=True)
-        return hits[:top_k]
-    
     def save(self, filepath: Path) -> None:
         """Save BM25 index to disk."""
         if not self._is_built:
@@ -194,8 +195,10 @@ class BM25Index:
         }
         
         filepath.parent.mkdir(parents=True, exist_ok=True)
-        with open(filepath, 'wb') as f:
+        partial = filepath.with_suffix(".tmp")               # a stop while writing must not leave half a file
+        with open(partial, 'wb') as f:
             pickle.dump(data, f)
+        os.replace(partial, filepath)
         
         print(f"BM25 index saved to {filepath}")
     
@@ -220,20 +223,27 @@ class BM25Index:
 
 # ─── One BM25 index per collection, loaded once ─────────────────────────────
 _indexes: Dict[str, BM25Index] = {}
+_loaded_at: Dict[str, int] = {}                 # the file's time when it was read
+_load_lock = threading.Lock()
 
 
 def get_bm25_index(collection: Optional[str] = None) -> BM25Index:
-    """Get or load the BM25 index of a collection (default: the main one)."""
+    """Get or load the BM25 index of a collection (default: the main one). Read again when its file changes."""
     collection = collection or CFG.qdrant_collection
-    if collection not in _indexes:
-        path = CFG.bm25_path_for(collection)
-        if not path.exists():
-            raise RuntimeError(
-                f"BM25 index not found at {path}. "
-                "Run 'python scripts/deployment/build_bm25_index.py' to create it."
-            )
-        _indexes[collection] = BM25Index.load(path)
-    return _indexes[collection]
+    path = CFG.bm25_path_for(collection)
+    with _load_lock:
+        changed = path.stat().st_mtime_ns if path.exists() else None
+        if collection not in _indexes or (changed and _loaded_at.get(collection) != changed):
+            if changed is None:
+                raise RuntimeError(
+                    f"BM25 index not found at {path}. "
+                    "Run 'python scripts/deployment/build_bm25_index.py' to create it."
+                )
+            index = BM25Index.load(path)
+            index._postings = index._build_postings()      # now, not inside the first question
+            _indexes[collection] = index
+            _loaded_at[collection] = changed
+        return _indexes[collection]
 
 
 def rebuild_bm25_index(collection: str, documents: List[Dict]) -> None:
@@ -247,6 +257,7 @@ def rebuild_bm25_index(collection: str, documents: List[Dict]) -> None:
     index.build_index(documents)
     index.save(path)
     _indexes[collection] = index
+    _loaded_at[collection] = path.stat().st_mtime_ns
 
 
 # ─── Search  ─────────────────────────────────────────────────
