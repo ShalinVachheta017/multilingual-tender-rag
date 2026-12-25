@@ -191,3 +191,30 @@ def test_the_build_script_fills_the_collection_the_app_reads():
     fields, env = AppConfig.model_fields, env_for("bge-m3")
     assert fields["qdrant_collection"].default == env["RAGBOT_QDRANT_COLLECTION"]
     assert fields["uploads_collection"].default == env["RAGBOT_UPLOADS_COLLECTION"]
+
+
+def test_the_models_are_unloaded_when_nobody_asks(monkeypatch):
+    unloaded = []
+
+    class Model:
+        def __init__(self, name):
+            self.cache_clear = lambda: unloaded.append(name)
+
+        def __call__(self):
+            return self
+
+        def compute_score(self, pairs, **_):
+            return [0.5] * len(pairs)
+    for name in ("_reranker", "_embedder", "_translator"):
+        monkeypatch.setattr(retrieval, name, Model(name))
+    assert retrieval.rerank_scores([("a", "b")]) == [0.5]
+    first = retrieval._idle
+    retrieval.rerank_scores([("a", "b")])
+    assert first.finished.is_set() and retrieval._idle is not first       # a new question starts the wait again
+    retrieval._unload()                                                   # called by anything but the waiting timer: nothing happens
+    assert unloaded == []
+    retrieval._idle.cancel()
+    monkeypatch.setattr(retrieval, "_idle", threading.Timer(0, retrieval._unload))
+    retrieval._idle.start()
+    retrieval._idle.join(20)
+    assert unloaded == ["_reranker", "_embedder", "_translator"]

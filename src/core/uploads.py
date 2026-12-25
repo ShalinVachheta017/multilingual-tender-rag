@@ -145,6 +145,8 @@ class UploadManager:
             self._update(job, status="failed", stage="failed", error=str(e) if isinstance(e, UploadError) else f"{type(e).__name__}: {e}")
 
     def _index(self, job: Dict[str, Any], data: bytes) -> None:
+        import torch
+
         from .qa import CACHE
         from .search import MODEL_LOCK, _client, _embedder
 
@@ -172,11 +174,12 @@ class UploadManager:
         self._forget(doc_id)      # the same file under a new name, or the rest of a failed upload
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         batch = max(8, int(CFG.embed_batch_size))
+        fast = "cuda" if torch.cuda.is_available() else "cpu"
         for i in range(0, len(chunks), batch):
             part = chunks[i:i + batch]
             with MODEL_LOCK:                # one batch at a time, so questions get their turn
                 vecs = embedder.encode([CFG.embed_doc_prefix + (c["text"] or "") for c in part], batch_size=int(CFG.embed_batch_size),
-                                       normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False)
+                                       normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False, device=fast)
             client.upsert(CFG.uploads_collection, wait=True, points=[qmodels.PointStruct(
                 id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{rec['rel_path']}|{rec['doc_hash']}|{c['chunk_idx']}")),
                 vector=[float(x) for x in v],
@@ -185,6 +188,12 @@ class UploadManager:
                          "page_start": c["page_start"], "page_end": c["page_end"], "doc_hash": rec["doc_hash"],
                          "text": (c["text"] or "")[:1500]}) for c, v in zip(part, vecs)])
             self._update(job, progress=0.2 + 0.7 * min(1.0, (i + batch) / len(chunks)))
+
+        if fast == "cuda" and not CFG.embed_on_gpu:
+            with MODEL_LOCK:                # questions load a fresh one into main memory, so the card is free again
+                _embedder.cache_clear()
+                del embedder
+                torch.cuda.empty_cache()
 
         self._update(job, stage="building the keyword index", progress=0.95)
         self._rebuild_keywords()

@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import numpy as np
 from rank_bm25 import BM25Okapi
 
 from .config import CFG
@@ -66,6 +67,7 @@ class BM25Index:
         self.bm25: Optional[BM25Okapi] = None
         self.doc_ids: List[str] = []
         self.doc_metadata: Dict[str, Dict] = {}
+        self._postings: Optional[Dict[str, Tuple[np.ndarray, np.ndarray]]] = None     # made at the first search
         self._is_built = False
     
     def build_index(self, documents: List[Dict]) -> None:
@@ -110,10 +112,29 @@ class BM25Index:
         
         # Build BM25 index
         self.bm25 = BM25Okapi(tokenized_docs)
+        self._postings = None
         self._is_built = True
         
         print(f"BM25 index built with {len(self.doc_ids)} documents")
     
+    def _scores(self, query_tokens: List[str]) -> np.ndarray:
+        """The scores of BM25Okapi.get_scores, read from a table word -> passages. The library looks at every passage for every word."""
+        if self._postings is None:
+            found: Dict[str, Tuple[List[int], List[int]]] = {}
+            for n, counts in enumerate(self.bm25.doc_freqs):
+                for word, count in counts.items():
+                    docs, freqs = found.setdefault(word, ([], []))
+                    docs.append(n)
+                    freqs.append(count)
+            self._postings = {w: (np.array(d, dtype=np.int32), np.array(c, dtype=np.float32)) for w, (d, c) in found.items()}
+        b, scores = self.bm25, np.zeros(len(self.doc_ids))
+        weight = b.k1 * (1 - b.b + b.b * np.array(b.doc_len) / b.avgdl)
+        for word in query_tokens:
+            if word in self._postings:
+                docs, freqs = self._postings[word]
+                scores[docs] += (b.idf.get(word) or 0) * freqs * (b.k1 + 1) / (freqs + weight[docs])
+        return scores
+
     def search(self, query: str, top_k: int = 100, tender_id: Optional[str] = None) -> List[Tuple[str, float]]:
         """
         Search BM25 index with query.
@@ -136,8 +157,7 @@ class BM25Index:
             # Empty query after tokenization
             return []
         
-        # Get BM25 scores
-        scores = self.bm25.get_scores(query_tokens)
+        scores = self._scores(query_tokens)
         
         # Sort by score and return top_k
         # A score of 0 means no word in common: that is no keyword hit.

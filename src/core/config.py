@@ -98,7 +98,8 @@ class AppConfig(BaseSettings):
     translate_model:       str  = "Helsinki-NLP/opus-mt-en-de"   # English questions into German when use_llm is False (300 MB, CC-BY-4.0)
     translate_revision:    str  = "6183067f769a302e3861815543b9f312c71b0ca4"
     llm_timeout_s:         int  = 120     # one model call; a cold start alone takes about a minute
-    llm_keep_alive:        str  = "30m"   # Ollama keeps the model loaded between questions (no reload, no cold start)
+    embed_on_gpu:          bool = False   # one question takes 46 ms on the processor and 17 ms on the graphics card, but the model needs 1.3 GB there. Uploads and indexing always use the card
+    gpu_idle_minutes:      int  = 5       # after this long without a question every model is unloaded, from the graphics card and from main memory. Loading them again takes about 8 s
     cache_enabled:         bool = True    # answer cache; the key contains the index version, model and settings
     cache_max_entries:     int  = 500
     cache_ttl_s:           int  = 3600
@@ -129,6 +130,10 @@ class AppConfig(BaseSettings):
     @property
     def bm25_path(self) -> Path:
         return self.bm25_path_for(self.qdrant_collection)
+
+    @property
+    def llm_keep_alive(self) -> str:
+        return f"{self.gpu_idle_minutes}m"
 
     @property
     def top_k(self) -> int:

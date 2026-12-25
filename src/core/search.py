@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Sequence
@@ -41,14 +42,21 @@ def _client() -> QdrantClient:
     return QdrantClient(url=CFG.qdrant_url, prefer_grpc=False, timeout=60.0)
 
 
+def in_own_thread(make):
+    """Load a model in a thread that ends afterwards. The memory of an unloaded model only goes back to Windows when the thread
+    that loaded it is gone: loaded by a worker thread, it stayed (1.4 GB after one upload)."""
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(make).result()
+
+
 @lru_cache(maxsize=1)
 def _embedder() -> SentenceTransformer:
     import torch
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    # half precision on the GPU: the index was built under fp16 autocast too, and it saves about 1 GB of the 8 GB
-    kwargs = {"model_kwargs": {"dtype": torch.float16}} if device == "cuda" else {}
-    return SentenceTransformer(CFG.embed_model, revision=CFG.embed_revision,
-                               trust_remote_code=CFG.embed_trust_remote_code, device=device, **kwargs)
+    device = "cuda" if CFG.embed_on_gpu and torch.cuda.is_available() else "cpu"
+    # Half the memory of full precision, and the same vectors to three digits. On the processor bfloat16 is also twice as fast.
+    kwargs = {"model_kwargs": {"dtype": torch.float16 if device == "cuda" else torch.bfloat16}}
+    return in_own_thread(lambda: SentenceTransformer(CFG.embed_model, revision=CFG.embed_revision,
+                                                     trust_remote_code=CFG.embed_trust_remote_code, device=device, **kwargs))
 
 
 @lru_cache(maxsize=16)

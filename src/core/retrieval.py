@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 import time
 from dataclasses import dataclass
 from functools import lru_cache
@@ -20,7 +21,7 @@ from langdetect import DetectorFactory, detect
 from . import facts
 from .config import CFG
 from .llm import client, llm_options
-from .search import MODEL_LOCK, collection_ready, detect_tender_ids, rrf, search_dense, search_hybrid
+from .search import MODEL_LOCK, _embedder, collection_ready, detect_tender_ids, in_own_thread, rrf, search_dense, search_hybrid
 
 logger = logging.getLogger(__name__)
 DetectorFactory.seed = 0   # langdetect is random by default: the same question could change language between two calls
@@ -121,24 +122,72 @@ def closest_lines(question: str, texts: Sequence[str], size: int = 4) -> tuple[i
     for n, text in enumerate(texts):
         lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
         windows += [(n, " ".join(lines[i:i + size])[:900]) for i in range(max(1, len(lines) - size + 1)) if lines]
-    with MODEL_LOCK:
-        scores = _reranker().compute_score([(question, w) for _, w in windows], normalize=True, batch_size=32, max_length=256)
+    scores = rerank_scores([(question, w) for _, w in windows], batch_size=32, max_length=256)
     return max(zip(scores, windows), key=lambda x: x[0])[1]
 
 
 @lru_cache(maxsize=1)
 def _reranker():
+    import torch
     from FlagEmbedding import FlagReranker
-    return FlagReranker(CFG.reranker_model, use_fp16=True)
+
+    class WordTable(torch.nn.Module):
+        """Half of the model (512 MB) is its table of word vectors. Looked up in main memory it gives the same scores and leaves the
+        graphics card to the rest: next to Ollama, Windows gives this program only about 1.2 GB there, and above that everything
+        is 15 times slower or worse (measured 25 Dec 2026 on an 8 GB card)."""
+
+        def __init__(self, table):
+            super().__init__()
+            self.kept = [table.half()]      # in a list, so that model.to("cuda") does not move it
+
+        def forward(self, ids):
+            return self.kept[0](ids.cpu()).to(ids.device)
+
+    def load():
+        reranker = FlagReranker(CFG.reranker_model, use_fp16=torch.cuda.is_available())
+        if torch.cuda.is_available():
+            embeddings = reranker.model.base_model.embeddings
+            embeddings.word_embeddings = WordTable(embeddings.word_embeddings)
+            reranker.model.half()
+        return reranker
+    return in_own_thread(load)
+
+
+_idle: Optional[threading.Timer] = None
+
+
+def rerank_scores(pairs: List[tuple], **options) -> List[float]:
+    """0..1 for each (question, text). After `gpu_idle_minutes` without a question the search models are unloaded."""
+    global _idle
+    with MODEL_LOCK:
+        if _idle:
+            _idle.cancel()
+        try:
+            return _reranker().compute_score(pairs, normalize=True, **options)
+        finally:
+            _idle = threading.Timer(60 * CFG.gpu_idle_minutes, _unload)
+            _idle.daemon = True
+            _idle.start()
+
+
+def _unload() -> None:
+    """Ollama does the same for the answer model (`llm_keep_alive`)."""
+    import gc
+
+    import torch
+    with MODEL_LOCK:
+        if threading.current_thread() is _idle:     # not when a new question came in while waiting for the lock
+            for model in (_reranker, _embedder, _translator):
+                model.cache_clear()
+            gc.collect()
+            torch.cuda.empty_cache()
 
 
 def _rerank(question: str, hits: List[Hit], cfg) -> List[Hit]:
     """Blend reranker score and search score, keep the best `rerank_keep`. On failure keep the search order."""
     hits = hits[: int(cfg.rerank_candidates)]   # the cross-encoder is the slow step: score only the best of the pool
     try:
-        pairs = [(question, h.text[:1800]) for h in hits]
-        with MODEL_LOCK:
-            scores = _reranker().compute_score(pairs, normalize=True, batch_size=int(cfg.rerank_batch), max_length=512)
+        scores = rerank_scores([(question, h.text[:1800]) for h in hits], batch_size=int(cfg.rerank_batch), max_length=512)
     except Exception as e:
         logger.warning("Reranker unavailable, keeping search order: %s", e)
         return hits

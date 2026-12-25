@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -13,7 +14,7 @@ from src.api.common import answer_slot, collections_for, public_metadata, source
 from src.api.models.requests import ChatRequest
 from src.api.models.responses import ChatResponse, Document, ErrorResponse
 from src.api.security import check_rate_limit, verify_api_key
-from src.core.qa import STATS, answer, answer_stream
+from src.core.qa import STATS, answer, answer_stream, warm_up
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -44,6 +45,22 @@ def chat(request: ChatRequest):  # plain def: FastAPI runs it in a thread, so a 
     except Exception as e:
         logger.error("Chat error: %s", e, exc_info=True)
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "The question could not be answered. Details are in the server log.")
+
+
+_waking = threading.Lock()
+
+
+@router.post("/wake", status_code=202, summary="Load the models", description="The web app calls this when somebody starts to type: after a pause the models are not in memory",
+             dependencies=[Depends(verify_api_key), Depends(check_rate_limit)])
+def wake():
+    def load():
+        try:
+            warm_up()
+        finally:
+            _waking.release()
+    if _waking.acquire(blocking=False):
+        threading.Thread(target=load, daemon=True, name="wake").start()
+    return {"status": "loading"}
 
 
 def _event(name: str, data: dict) -> str:

@@ -21,8 +21,8 @@ from .config import CFG
 from .facts import direct_answer, facts_version, table_values
 from .guard import asks_for_outcome, without_links
 from .llm import UNAVAILABLE, ask_json, client, llm_options
-from .retrieval import Hit, _reranker, _resolve_collections, _small_translation, closest_lines, german_question, language_of, retrieve_candidates
-from .search import MODEL_LOCK, detect_tender_id, detect_tender_ids, index_version
+from .retrieval import Hit, _resolve_collections, _small_translation, closest_lines, german_question, language_of, rerank_scores, retrieve_candidates
+from .search import detect_tender_id, detect_tender_ids, index_version
 from .tenders import tenders
 
 logger = logging.getLogger(__name__)
@@ -260,17 +260,17 @@ def answer_stream(question: str, cfg=CFG, limit: Optional[int] = None, model: Op
 
 
 def warm_up(cfg=CFG) -> Dict[str, Optional[float]]:
-    """Load everything once at server start (embedder, reranker, keyword index, the LLM), so the first user is not the one waiting.
+    """Load everything (embedder, reranker, keyword index, the LLM) at server start, and again when somebody starts typing after a pause.
 
     Returns the seconds per step, None for a step that failed.
     """
     from .hybrid_search import get_bm25_index
-    from .search import _check_collection, embed_query
+    from .search import MODEL_LOCK, _check_collection, _embedder
     seconds: Dict[str, Optional[float]] = {}
 
-    def _warm_reranker():
+    def _load_embedder():       # not embed_query: its cache would answer without loading the model
         with MODEL_LOCK:
-            _reranker().compute_score([("a", "b")], normalize=True)
+            _embedder()
 
     def step(name, fn):
         t0 = time.perf_counter()
@@ -282,11 +282,11 @@ def warm_up(cfg=CFG) -> Dict[str, Optional[float]]:
             return
         seconds[name] = round(time.perf_counter() - t0, 2)
 
-    step("embedder", lambda: embed_query("warm up"))
+    step("embedder", _load_embedder)
     step("collection", lambda: _check_collection(cfg.qdrant_collection))
     step("keyword_index", get_bm25_index)
     if cfg.use_rerank:
-        step("reranker", _warm_reranker)
+        step("reranker", lambda: rerank_scores([("a", "b")]))
 
     def llm():
         client().chat(model=cfg.llm_model, messages=[{"role": "user", "content": "ok"}],

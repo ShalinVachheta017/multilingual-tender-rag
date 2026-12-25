@@ -84,3 +84,11 @@ def test_the_api_offers_the_model_as_many_passages_as_the_evaluation():
     from src.api.models.requests import ChatRequest
     from src.core.config import CFG
     assert ChatRequest(query="Frist?").top_k == CFG.final_k
+
+
+def test_the_word_table_gives_the_scores_of_the_library():
+    from src.core.hybrid_search import BM25Index, tokenize_german
+    index = BM25Index()
+    index.build_index([{"id": str(n), "text": t} for n, t in enumerate(["Asphalt und Fugen im Asphalt", "Dach decken", "Fugen am Dach, Fugen im Bad", "Maler"])])
+    words = tokenize_german("Fugen Fugen Dach unbekannt")
+    assert index._scores(words) == pytest.approx(index.bm25.get_scores(words))
