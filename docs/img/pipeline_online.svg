@@ -1,52 +1,55 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE svg
-  PUBLIC '-//W3C//DTD SVG 1.0//EN'
-  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
-<svg width="791.2" height="112.80000000000001" preserveAspectRatio="xMinYMin meet" viewBox="0 0 791 112" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
-	<title>...</title>
-	<desc>...</desc>
-	<clipPath id="clip">
-		<rect x="0" y="0" width="791.2" height="112.80000000000001"/>
-	</clipPath>
-	<g id="group" transform="scale(1,-1) translate(0,-112)" style="clip-path: url(#clip)">
-		<g transform="">
-			<rect x="0.5" y="0.5" width="790.2" height="111.80000000000001" rx="10" ry="10" style="stroke: rgb(83%,87%,89%); stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;"/>
-			<g transform=" matrix(1.6,0,0,1.6,10,10)">
-				<rect x="0.0" y="2" width="69.5" height="54" rx="4" ry="4" style="stroke: rgb(4%,12%,22%); stroke-linecap: butt; stroke-width: 0.5; fill: rgb(4%,12%,22%); fill-rule: evenodd;"/>
-				<text x="19.7994384765625" y="35.754000000000005" style="font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,71) scale(1,-1)">Question</text>
-				<text x="18.261425781249997" y="26.654000000000003" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,53) scale(1,-1)">German or</text>
-				<text x="23.4347412109375" y="17.554000000000002" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,35) scale(1,-1)">English</text>
-				<path d="M 70.5,29 L 81.5,29 Z" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1.1;"/>
-				<polygon points="81.5 29, 77.71812 30.82686, 77.71812 27.17314" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,41%,48%); fill-rule: evenodd;"/>
-				<rect x="82.5" y="2" width="69.5" height="54" rx="4" ry="4" style="stroke: rgb(72%,10%,10%); stroke-linecap: butt; stroke-width: 1.8; fill: rgb(5%,54%,55%); fill-rule: evenodd;"/>
-				<text x="107.476123046875" y="35.754000000000005" style="font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,71) scale(1,-1)">Route</text>
-				<text x="97.3063720703125" y="26.654000000000003" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,53) scale(1,-1)">ID or region?</text>
-				<text x="88.87509765625" y="17.554000000000002" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,35) scale(1,-1)">answer from Excel</text>
-				<path d="M 153,29 L 164,29 Z" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1.1;"/>
-				<polygon points="164 29, 160.2181 30.82686, 160.2181 27.17314" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,41%,48%); fill-rule: evenodd;"/>
-				<rect x="165.0" y="2" width="69.5" height="54" rx="4" ry="4" style="stroke: rgb(72%,10%,10%); stroke-linecap: butt; stroke-width: 1.8; fill: rgb(5%,54%,55%); fill-rule: evenodd;"/>
-				<text x="176.7404541015625" y="35.754000000000005" style="font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,71) scale(1,-1)">Hybrid search</text>
-				<text x="175.6859130859375" y="26.654000000000003" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,53) scale(1,-1)">vectors + BM25</text>
-				<text x="174.828466796875" y="17.554000000000002" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,35) scale(1,-1)">merge with RRF</text>
-				<path d="M 235.5,29 L 246.5,29 Z" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1.1;"/>
-				<polygon points="246.5 29, 242.7181 30.82686, 242.7181 27.17314" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,41%,48%); fill-rule: evenodd;"/>
-				<rect x="247.5" y="2" width="69.5" height="54" rx="4" ry="4" style="stroke: rgb(72%,10%,10%); stroke-linecap: butt; stroke-width: 1.8; fill: rgb(5%,54%,55%); fill-rule: evenodd;"/>
-				<text x="270.55234375" y="35.754000000000005" style="font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,71) scale(1,-1)">Rerank</text>
-				<text x="264.6142333984375" y="26.654000000000003" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,53) scale(1,-1)">BGE cross-</text>
-				<text x="269.7824951171875" y="17.554000000000002" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,35) scale(1,-1)">encoder</text>
-				<path d="M 318,29 L 329,29 Z" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1.1;"/>
-				<polygon points="329 29, 325.2181 30.82686, 325.2181 27.17314" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,41%,48%); fill-rule: evenodd;"/>
-				<rect x="330.0" y="2" width="69.5" height="54" rx="4" ry="4" style="stroke: rgb(72%,10%,10%); stroke-linecap: butt; stroke-width: 1.8; fill: rgb(5%,54%,55%); fill-rule: evenodd;"/>
-				<text x="341.654541015625" y="35.754000000000005" style="font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,71) scale(1,-1)">Prompt + LLM</text>
-				<text x="353.8221923828125" y="26.654000000000003" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,53) scale(1,-1)">Ollama</text>
-				<text x="343.6507568359375" y="17.554000000000002" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,35) scale(1,-1)">qwen2.5 1.5B</text>
-				<path d="M 400.5,29 L 411.5,29 Z" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1.1;"/>
-				<polygon points="411.5 29, 407.7181 30.82686, 407.7181 27.17314" style="stroke: rgb(35%,41%,48%); stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,41%,48%); fill-rule: evenodd;"/>
-				<rect x="412.5" y="2" width="69.5" height="54" rx="4" ry="4" style="stroke: rgb(4%,12%,22%); stroke-linecap: butt; stroke-width: 0.5; fill: rgb(4%,12%,22%); fill-rule: evenodd;"/>
-				<text x="434.787548828125" y="35.754000000000005" style="font-family: Arial, Helvetica, sans-serif; font-weight: bold; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,71) scale(1,-1)">Answer</text>
-				<text x="428.076220703125" y="26.654000000000003" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,53) scale(1,-1)">with sources</text>
-				<text x="431.135400390625" y="17.554000000000002" style="font-family: Arial, Helvetica, sans-serif; font-size: 6.9px;fill: rgb(100%,100%,100%); stroke:none;" transform="translate(0,35) scale(1,-1)">and pages</text>
-			</g>
-		</g>
-	</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1222 400" width="1222" height="400" role="img" aria-labelledby="t d" font-family="Arial, Helvetica, sans-serif">
+<title id="t">Online pipeline: from question to answer</title><desc id="d">Filters and counts are answered by code. Other questions are translated, searched by meaning and words, reranked, and refused when the evidence is weak. The answer comes from stored facts, from the language model, or as the closest lines when no language model is used.</desc>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#5a6878"/></marker></defs>
+<rect x=".5" y=".5" width="1221" height="399" rx="10" fill="#fff" stroke="#d4dee3"/>
+<path d="M192 151H207V57H219" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M192 151H219" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M394 151H421" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M596 151H623" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M798 151H813V57H825" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M798 151H825" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M813 151V241H825" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M813 151V331H825" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1000 151H1015V196H1027" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1000 241H1015V196H1027" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1000 331H1015V196H1027" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M394 57H510V10H1116V156" fill="none" stroke="#5a6878" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="20" y="114" width="172" height="74" rx="7" fill="#0b1f38"/>
+<text x="106.0" y="146" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">Question</text>
+<text x="106.0" y="164" text-anchor="middle" font-size="12.5" fill="#fff">German or English</text>
+<rect x="222" y="20" width="172" height="74" rx="7" fill="#e8eef3"/>
+<text x="308.0" y="44" text-anchor="middle" font-size="14" font-weight="bold" fill="#0b1f38">Filter or count?</text>
+<text x="308.0" y="62" text-anchor="middle" font-size="12.5" fill="#0b1f38">answered from</text>
+<text x="308.0" y="80" text-anchor="middle" font-size="12.5" fill="#0b1f38">the tender table</text>
+<rect x="222" y="114" width="172" height="74" rx="7" fill="#0c6f70"/>
+<text x="308.0" y="146" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">Translate</text>
+<text x="308.0" y="164" text-anchor="middle" font-size="12.5" fill="#fff">English to German</text>
+<rect x="424" y="114" width="172" height="74" rx="7" fill="#0c6f70"/>
+<text x="510.0" y="138" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">Hybrid search</text>
+<text x="510.0" y="156" text-anchor="middle" font-size="12.5" fill="#fff">BGE-M3 and BM25,</text>
+<text x="510.0" y="174" text-anchor="middle" font-size="12.5" fill="#fff">joined with RRF</text>
+<rect x="626" y="114" width="172" height="74" rx="7" fill="#0c6f70"/>
+<text x="712.0" y="138" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">Rerank</text>
+<text x="712.0" y="156" text-anchor="middle" font-size="12.5" fill="#fff">best 40 read again,</text>
+<text x="712.0" y="174" text-anchor="middle" font-size="12.5" fill="#fff">5 kept</text>
+<rect x="828" y="20" width="172" height="74" rx="7" fill="#0b1f38"/>
+<text x="914.0" y="52" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">Refuse</text>
+<text x="914.0" y="70" text-anchor="middle" font-size="12.5" fill="#fff">evidence too weak</text>
+<rect x="828" y="114" width="172" height="74" rx="7" fill="#e8eef3"/>
+<text x="914.0" y="146" text-anchor="middle" font-size="14" font-weight="bold" fill="#0b1f38">Stored fact</text>
+<text x="914.0" y="164" text-anchor="middle" font-size="12.5" fill="#0b1f38">dates, issuer, place</text>
+<rect x="828" y="204" width="172" height="74" rx="7" fill="#0c6f70"/>
+<text x="914.0" y="228" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">gemma3:4b</text>
+<text x="914.0" y="246" text-anchor="middle" font-size="12.5" fill="#fff">writes the answer,</text>
+<text x="914.0" y="264" text-anchor="middle" font-size="12.5" fill="#fff">then checks the quote</text>
+<rect x="828" y="294" width="172" height="74" rx="7" fill="#e8eef3"/>
+<text x="914.0" y="318" text-anchor="middle" font-size="14" font-weight="bold" fill="#0b1f38">Closest lines</text>
+<text x="914.0" y="336" text-anchor="middle" font-size="12.5" fill="#0b1f38">no language model</text>
+<text x="914.0" y="354" text-anchor="middle" font-size="12.5" fill="#0b1f38">needed</text>
+<rect x="1030" y="159" width="172" height="74" rx="7" fill="#0b1f38"/>
+<text x="1116.0" y="191" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">Answer</text>
+<text x="1116.0" y="209" text-anchor="middle" font-size="12.5" fill="#fff">with file and page</text>
+<rect x="20" y="374" width="13" height="13" rx="3" fill="#0c6f70" stroke="#8a97a5" stroke-width=".6"/><text x="39" y="385" font-size="12.5" fill="#3b4856">uses a model</text>
+<rect x="150" y="374" width="13" height="13" rx="3" fill="#e8eef3" stroke="#8a97a5" stroke-width=".6"/><text x="169" y="385" font-size="12.5" fill="#3b4856">plain code</text>
+<rect x="280" y="374" width="13" height="13" rx="3" fill="#0b1f38" stroke="#8a97a5" stroke-width=".6"/><text x="299" y="385" font-size="12.5" fill="#3b4856">input, store or result</text>
 </svg>
