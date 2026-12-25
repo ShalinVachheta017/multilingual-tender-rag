@@ -89,7 +89,7 @@ Make the two videos, then rename the GitHub repository (optional).
 - Qdrant snapshots, alias switching and rollback; timeouts
 - OCR error rate, table extraction
 
-## Version 2.1 - built, then parked (24 Dec 2026)
+## Version 2.1 - built (24 and 25 Dec 2026)
 
 On branch `feature/v2.1-facts-and-context`. No sealed test has been run on it: the sealed result (8 of 14) belongs to v2.0.
 
@@ -98,11 +98,22 @@ On branch `feature/v2.1-facts-and-context`. No sealed test has been run on it: t
 - [x] Questions about how a tender ended are refused by code
 - [x] Keyword search inside the named tender; English questions reranked in German
 - [x] Same number of passages in the app and the evaluation; time limit for the model
-- [x] Practice questions: 21 of 28 right (as v2.0), right page in the top 5 for 95% (v2.0: 90%), 4 of 4 trick questions refused
+- [x] Practice questions: 21 of 28 right (as v2.0), 4 of 4 trick questions refused
+
+Review of the whole repository on 25 December 2026 (code, evaluation, API and web app, newcomer's view, clean-up):
+
+- [x] Two questions at once no longer break the reranker; answers made during an outage are not kept
+- [x] A question about an unknown tender is not answered from other tenders; bidder-question dates and the like are not answered with the stored deadline
+- [x] Exact page numbers for every passage; new index `_v4`
+- [x] With Ollama down, the app translates with the small model and shows the closest lines
+- [x] Slow answers explained and fixed: gemma3 without its picture part, from 9 to 13 s down to about 2 s
+- [x] Embedding models compared again: BGE-M3 stays, Arctic ties ([details](docs/EMBEDDING_MODELS.md))
+- [x] Corrective and agentic RAG considered, not built: in 11 of 13 wrong answers the page was already found, and only 7 of 111 missed pages would start a second search
 
 Known limits, to pick up later in this order:
 
-- [ ] Answers from the model were slow on 24 Dec (12 to 18 s with the 8 GB card full; 3 s in the morning): cause not proven
-- [ ] New sealed questions, some without a tender id, before any new model is compared
+- [ ] New sealed questions, some without a tender id, with every page that holds the answer
+- [ ] When a question names no tender, offer the likely ones to choose from
 - [ ] Tables and sums (q11), Word/Excel/GAEB files and 50 inner zip files not in the live index
-- [ ] `/health` does not check Ollama; no follow-up questions; one shared key
+- [ ] A planted line can still make the model say "not found" (1 of 12 attacks); none could change an answer
+- [ ] Load test and robustness test again with the current code; no follow-up questions; one shared key

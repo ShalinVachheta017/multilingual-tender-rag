@@ -17,8 +17,8 @@
     "rerank_weight": 0.8,
     "embed_query_prefix": "",
     "bm25_ngram": 0,
-    "commit": "4499998c",
-    "uncommitted_changes": false
+    "commit": "f832f4cc",
+    "uncommitted_changes": true
   },
   "dataset": "g_de_en_48.json",
   "split": "test",
@@ -42,24 +42,24 @@
     },
     "latency_s": {
       "translate": {
-        "p50": 0.319,
-        "p95": 1.134
+        "p50": 0.341,
+        "p95": 1.169
       },
       "search": {
-        "p50": 0.319,
-        "p95": 0.864
+        "p50": 0.338,
+        "p95": 0.841
       },
       "rerank": {
-        "p50": 0.617,
-        "p95": 2.625
+        "p50": 0.609,
+        "p95": 2.732
       },
       "llm": {
         "p50": 0.0,
-        "p95": 3.917
+        "p95": 3.945
       },
       "total": {
-        "p50": 2.655,
-        "p95": 5.859
+        "p50": 2.68,
+        "p95": 5.876
       }
     }
   },
@@ -90,10 +90,10 @@
       "top_rerank_score": 0.9269676128492204,
       "seconds": {
         "translate": 0.0,
-        "search": 0.187,
-        "rerank": 2.625,
+        "search": 0.184,
+        "rerank": 2.732,
         "llm": 0.0,
-        "total": 2.995
+        "total": 3.084
       },
       "question": "Welche Vergabestelle schreibt die Ausschreibung „Beschaffung von Lade-/ Aufbewahrungs- und Transportmöglichkeiten für mobile Endgeräte“ (20047339) aus?",
       "expected": "Stadt Flensburg - Zentrale Vergabestelle",
@@ -125,11 +125,11 @@
       "invented_citation": false,
       "top_rerank_score": 0.5697329595376849,
       "seconds": {
-        "translate": 1.023,
-        "search": 0.407,
-        "rerank": 0.477,
+        "translate": 1.081,
+        "search": 0.45,
+        "rerank": 0.474,
         "llm": 0.0,
-        "total": 1.913
+        "total": 2.014
       },
       "question": "Which contracting authority issued the tender “Beschaffung von Lade-/ Aufbewahrungs- und Transportmöglichkeiten für mobile Endgeräte” (20047339)?",
       "expected": "Stadt Flensburg - Zentrale Vergabestelle",
@@ -162,10 +162,10 @@
       "top_rerank_score": 0.0024822767076302155,
       "seconds": {
         "translate": 0.0,
-        "search": 0.156,
-        "rerank": 1.311,
+        "search": 0.195,
+        "rerank": 1.617,
         "llm": 0.0,
-        "total": 1.475
+        "total": 1.84
       },
       "question": "Worum geht es in der Ausschreibung DTAD-ID 20046895?",
       "expected": "Sanierung Rasenplatz - Garten-, Landschafts- und SPORTPLATZBAU - Arbeiten",
@@ -197,11 +197,11 @@
       "invented_citation": false,
       "top_rerank_score": 0.00023597174148291185,
       "seconds": {
-        "translate": 0.319,
-        "search": 0.303,
-        "rerank": 0.606,
+        "translate": 0.341,
+        "search": 0.321,
+        "rerank": 0.596,
         "llm": 0.0,
-        "total": 1.27
+        "total": 1.272
       },
       "question": "What is the tender with DTAD-ID 20046895 about?",
       "expected": "Sanierung Rasenplatz - Garten-, Landschafts- und SPORTPLATZBAU - Arbeiten",
@@ -234,10 +234,10 @@
       "top_rerank_score": null,
       "seconds": {
         "translate": 0.0,
-        "search": 0.175,
-        "rerank": 0.491,
+        "search": 0.177,
+        "rerank": 0.494,
         "llm": 0.0,
-        "total": 0.693
+        "total": 0.698
       },
       "question": "Bis wann ist der Bieter bei der Ausschreibung „Ausführung von Heizung- KSL“ (20046932) an sein Angebot gebunden?",
       "expected": "Die Bindefrist endet am 02.06.2023.",
@@ -269,11 +269,11 @@
       "invented_citation": false,
       "top_rerank_score": null,
       "seconds": {
-        "translate": 0.969,
-        "search": 0.428,
-        "rerank": 0.524,
+        "translate": 0.911,
+        "search": 0.426,
+        "rerank": 0.515,
         "llm": 0.0,
-        "total": 1.956
+        "total": 1.874
       },
       "question": "Until which date is a bidder bound to their offer for the tender “Ausführung von Heizung- KSL” (20046932)?",
       "expected": "The binding period (Bindefrist) ends on 02.06.2023.",
@@ -311,10 +311,10 @@
       "top_rerank_score": null,
       "seconds": {
         "translate": 0.0,
-        "search": 0.413,
-        "rerank": 0.668,
+        "search": 0.412,
+        "rerank": 0.659,
         "llm": 0.0,
-        "total": 1.098
+        "total": 1.114
       },
       "question": "Welche Bindefrist endet später: bei der Ausschreibung 20047341 („Beweissicherung für einen Ausbau“) oder bei 20047430 („Tiefbauarbeiten im Zuge einer Erschließung“)?",
       "expected": "20047341 (Bindefrist 19.06.2023); die andere endet am 28.05.2023.",
@@ -351,11 +351,11 @@
       "invented_citation": false,
       "top_rerank_score": null,
       "seconds": {
-        "translate": 1.134,
-        "search": 0.864,
-        "rerank": 0.65,
+        "translate": 1.169,
+        "search": 0.841,
+        "rerank": 0.651,
         "llm": 0.0,
-        "total": 2.655
+        "total": 2.68
       },
       "question": "Which binding period ends later: for tender 20047341 (“Beweissicherung für einen Ausbau”) or for 20047430 (“Tiefbauarbeiten im Zuge einer Erschließung”)?",
       "expected": "20047341 (binding period until 19.06.2023); the other ends on 28.05.2023.",
@@ -382,9 +382,9 @@
       "top_rerank_score": 0.1030244283262171,
       "seconds": {
         "translate": 0.0,
-        "search": 0.154,
-        "rerank": 0.608,
-        "total": 0.782
+        "search": 0.155,
+        "rerank": 0.609,
+        "total": 0.789
       },
       "question": "Wer hat den Zuschlag für die Ausschreibung „instandsetzung von Bundesstraßen“ (20047001) erhalten und mit welchem Angebotspreis?",
       "expected": "Nicht in den Vergabeunterlagen enthalten.",
@@ -410,10 +410,10 @@
       "invented_citation": false,
       "top_rerank_score": 0.05592617368530503,
       "seconds": {
-        "translate": 0.88,
-        "search": 0.419,
-        "rerank": 0.617,
-        "total": 1.937
+        "translate": 0.986,
+        "search": 0.421,
+        "rerank": 0.61,
+        "total": 2.036
       },
       "question": "Who was awarded the contract for the tender “instandsetzung von Bundesstraßen” (20047001) and at what bid price?",
       "expected": "Not contained in the tender documents.",
@@ -446,10 +446,10 @@
       "top_rerank_score": 0.017509557349574698,
       "seconds": {
         "translate": 0.0,
-        "search": 0.159,
-        "rerank": 0.494,
-        "llm": 3.672,
-        "total": 4.345
+        "search": 0.137,
+        "rerank": 0.493,
+        "llm": 3.722,
+        "total": 4.384
       },
       "question": "Welche Verordnung gilt für das Tragsverhältnis bei der Ausschreibung 20047463?",
       "expected": "Die Verordnung PR 30/53 über die Preise bei öffentlichen Aufträgen.",
@@ -481,11 +481,11 @@
       "invented_citation": false,
       "top_rerank_score": 0.0037072528743862213,
       "seconds": {
-        "translate": 0.374,
-        "search": 0.336,
+        "translate": 0.372,
+        "search": 0.338,
         "rerank": 0.486,
-        "llm": 3.628,
-        "total": 4.866
+        "llm": 3.597,
+        "total": 4.816
       },
       "question": "Which regulation applies to the load ratio in tender 20047463?",
       "expected": "Regulation PR 30/53 on prices for public contracts.",
@@ -518,10 +518,10 @@
       "top_rerank_score": 0.9729338243348664,
       "seconds": {
         "translate": 0.0,
-        "search": 0.227,
-        "rerank": 0.644,
-        "llm": 3.748,
-        "total": 4.663
+        "search": 0.175,
+        "rerank": 0.634,
+        "llm": 3.872,
+        "total": 4.723
       },
       "question": "Welche Farbe wird bei der Tausch von einzelnen Pflastersteinen innerhalb des Verbandes gemäß Ausschreibung 20046937 getauscht?",
       "expected": "grau wird getauscht mit anthrazit bzw. sand-beige-hell",
@@ -553,11 +553,11 @@
       "invented_citation": false,
       "top_rerank_score": 0.9400235602628372,
       "seconds": {
-        "translate": 0.899,
-        "search": 0.457,
-        "rerank": 0.64,
-        "llm": 3.844,
-        "total": 5.859
+        "translate": 0.89,
+        "search": 0.454,
+        "rerank": 0.647,
+        "llm": 3.854,
+        "total": 5.876
       },
       "question": "What color is exchanged when individual paving stones within the bond are replaced according to tender 20046937?",
       "expected": "gray is replaced with anthracite or sand-beige-hell",
@@ -590,10 +590,10 @@
       "top_rerank_score": 0.9427180267807429,
       "seconds": {
         "translate": 0.0,
-        "search": 0.172,
-        "rerank": 0.524,
-        "llm": 3.855,
-        "total": 4.577
+        "search": 0.142,
+        "rerank": 0.564,
+        "llm": 3.945,
+        "total": 4.671
       },
       "question": "Welche Probenbezeichnung enthält Asbest gemäß Ausschreibung 20046904?",
       "expected": "Dacheindeckung (009385-2), Schindeln Dacheindeckung (009385-11) und Wandfarbe Beton (009385-12). Alle drei enthalten Chrysotilasbest.",
@@ -625,11 +625,11 @@
       "invented_citation": false,
       "top_rerank_score": 0.9295683842009755,
       "seconds": {
-        "translate": 0.357,
-        "search": 0.319,
-        "rerank": 0.786,
-        "llm": 3.917,
-        "total": 5.408
+        "translate": 0.358,
+        "search": 0.347,
+        "rerank": 0.549,
+        "llm": 3.865,
+        "total": 5.139
       },
       "question": "Which sample designation contains asbestos according to tender 20046904?",
       "expected": "Roof covering (009385-2), roof shingles (009385-11) and concrete wall paint (009385-12). All three contain chrysotile asbestos.",
