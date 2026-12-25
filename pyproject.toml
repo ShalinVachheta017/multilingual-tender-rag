@@ -22,3 +22,4 @@ select = ["F"]   # pyflakes: unused imports, undefined names
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]   # plain `pytest` (CI) must find `tests.unit`, as `python -m pytest` does
