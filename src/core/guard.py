@@ -14,7 +14,9 @@ ASKS_FOR_LINK = re.compile(r"\b(?:links?|urls?|web\w*|internet\w*|homepage|onlin
 
 
 def without_links(text: str, question: str) -> str:
-    return text if ASKS_FOR_LINK.search(question) else LINK.sub("(link removed)", text)
+    if ASKS_FOR_LINK.search(question):
+        return text
+    return LINK.sub("(link removed)", text)
 
 
 # A call for bids is written before anyone has won, so the library cannot say how a tender ended (searched: no page names a winner).

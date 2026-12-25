@@ -32,14 +32,22 @@ def profile_tender(folder) -> dict:
 
 
 def main() -> None:
-    folders = sorted(p for p in CFG.extract_dir.iterdir() if p.is_dir())
-    rows = [profile_tender(f) for f in tqdm(folders, desc="tenders", unit="tender")]
+    folders = []
+    for path in CFG.extract_dir.iterdir():
+        if path.is_dir():
+            folders.append(path)
+    rows = []
+    for folder in tqdm(sorted(folders), desc="tenders", unit="tender"):
+        rows.append(profile_tender(folder))
     out = CFG.logs_dir / "corpus_profile.csv"
     with out.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    total = {k: sum(r[k] for r in rows) for k in ("pdfs", "pages", "scan_pages", "unreadable")}
+    total = {"pdfs": 0, "pages": 0, "scan_pages": 0, "unreadable": 0}
+    for row in rows:
+        for key in total:
+            total[key] += row[key]
     print(f"{len(rows)} tenders | {total['pdfs']} PDFs | {total['pages']} pages | "
           f"{total['scan_pages']} pages need OCR ({100 * total['scan_pages'] / max(total['pages'], 1):.1f}%) | "
           f"{total['unreadable']} unreadable PDFs\nwritten: {out}")

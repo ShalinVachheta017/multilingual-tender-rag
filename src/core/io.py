@@ -115,8 +115,13 @@ class ZipIngestor:
         A tender that already has an output folder is skipped unless force=True.
         Returns the number of files written.
         """
+        tender_dirs = []
+        for path in self.raw_dir.iterdir():
+            if path.is_dir():
+                tender_dirs.append(path)
+
         total = 0
-        for tender_dir in sorted(p for p in self.raw_dir.iterdir() if p.is_dir()):
+        for tender_dir in sorted(tender_dirs):
             tender_id = tender_dir.name
             if only and tender_id not in only:
                 continue
@@ -145,11 +150,13 @@ def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
 class ExcelCleaner:
     """Find latest Excel (recursively) in raw_dir, clean, and write cleaned_metadata to metadata_dir."""
     def run(self) -> Path:
-        exc = sorted(CFG.raw_dir.rglob("*.xlsx"), key=lambda p: p.stat().st_mtime, reverse=True)
-        if not exc:
+        def changed_at(path):
+            return path.stat().st_mtime
+
+        found = sorted(CFG.raw_dir.rglob("*.xlsx"), key=changed_at, reverse=True)      # newest first
+        if not found:
             raise FileNotFoundError("No .xlsx in data/raw (recursively)")
-        src = exc[0]
-        df = pd.read_excel(src)
+        df = pd.read_excel(found[0])
         df = normalize_columns(df.dropna(how="all"))
         out_csv = CFG.metadata_dir / "cleaned_metadata.csv"
         out_xlsx = CFG.metadata_dir / "cleaned_metadata.xlsx"
@@ -229,12 +236,14 @@ class PDFLoader:
 def _json_safe(row: dict) -> dict:
     """Drop empty cells (NaN) and turn numpy numbers and dates into plain Python values."""
     out = {}
-    for k, v in row.items():
-        if pd.isna(v):
+    for key, value in row.items():
+        if pd.isna(value):
             continue
-        if hasattr(v, "item"):
-            v = v.item()
-        out[k] = v if isinstance(v, (str, int, float, bool)) else str(v)
+        if hasattr(value, "item"):                      # a numpy number
+            value = value.item()
+        if not isinstance(value, (str, int, float, bool)):
+            value = str(value)                          # a date
+        out[key] = value
     return out
 
 
@@ -258,14 +267,14 @@ class ExcelMetadataJoiner:
                 logging.warning(f"ExcelMetadataJoiner: {self.cleaned_path} is empty, continuing without metadata.")
                 return
             df = normalize_columns(df)
-            if "dtad_id" in df.columns:
-                self._map = {
-                    str(row["dtad_id"]).strip(): _json_safe(row.to_dict())
-                    for _, row in df.iterrows()
-                    if pd.notna(row.get("dtad_id", None))
-                }
-            else:
+            if "dtad_id" not in df.columns:
                 logging.warning("ExcelMetadataJoiner: no 'dtad_id' column found.")
+                return
+            rows_by_id = {}
+            for _, row in df.iterrows():
+                if pd.notna(row.get("dtad_id", None)):
+                    rows_by_id[str(row["dtad_id"]).strip()] = _json_safe(row.to_dict())
+            self._map = rows_by_id
         except Exception as e:
             logging.exception(f"ExcelMetadataJoiner: failed to read {self.cleaned_path}: {e}")
 
@@ -276,9 +285,12 @@ class ExcelMetadataJoiner:
             return meta
 
         key = str(meta.get("dtad_id", "")).strip()
-        if not key:
-            stem_digits = "".join(ch for ch in Path(path).stem if ch.isdigit())
-            key = stem_digits[:8] if len(stem_digits) >= 8 else stem_digits
+        if not key:                                          # take the first 8 digits of the file name
+            digits = ""
+            for character in Path(path).stem:
+                if character.isdigit():
+                    digits += character
+            key = digits[:8]
 
         if key and key in self._map:
             merged = {**meta, **self._map[key]}

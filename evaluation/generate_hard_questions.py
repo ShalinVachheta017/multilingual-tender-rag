@@ -27,7 +27,9 @@ from src.core.llm import ask_json
 
 OUT = Path(__file__).parent / "datasets" / "hard_320.json"
 KEYS = ("frage", "antwort", "question_en", "answer_en")
-REPLY = {"type": "object", "properties": {k: {"type": "string"} for k in KEYS}, "required": list(KEYS)}
+REPLY = {"type": "object", "properties": {}, "required": list(KEYS)}
+for key in KEYS:
+    REPLY["properties"][key] = {"type": "string"}
 VAGUE = re.compile(r"ausschnitt|abschnitt|dokument|textstelle|\btext\b|excerpt|document|passage|section|diese[rms]? ausschreibung|this tender", re.I)
 
 MAIL = re.compile(r"[\w.+-]+@[\w.-]+")           # the file is public: no addresses of people
@@ -48,16 +50,33 @@ def ask(model: str, chunk: dict, title: str) -> dict | None:
         "Antworte als JSON: frage, antwort (kurz, genau), question_en, answer_en (gute englische Übersetzung, auch der Fachwörter)."
     )
     try:
-        data = {k: norm(v) for k, v in ask_json(prompt, REPLY, model).items()}
+        data = {}
+        for key, value in ask_json(prompt, REPLY, model).items():
+            data[key] = norm(value)
     except Exception as e:  # noqa: BLE001
         print(f"  model problem: {type(e).__name__}: {e}", file=sys.stderr)
         return None
-    text, words = norm(chunk["text"]).lower(), data["frage"].lower().rstrip("?").split()
-    copied = any(" ".join(words[i:i + 5]) in text for i in range(len(words) - 4))
-    ok = (all(data.values()) and 40 < len(data["frage"]) < 260 and len(data["antwort"]) < 200 and not copied
-          and not VAGUE.search(data["frage"]) and not VAGUE.search(data["question_en"])
-          and all(n.strip(".,") in text for n in NUMBER.findall(data["antwort"])))
-    return data if ok else None
+    if not is_usable(data, norm(chunk["text"]).lower()):
+        return None
+    return data
+
+
+def is_usable(data: dict, text: str) -> bool:
+    """Checks on what the model wrote: complete, sensible length, own words, no invented numbers."""
+    if not all(data.values()):
+        return False
+    if not 40 < len(data["frage"]) < 260 or len(data["antwort"]) >= 200:
+        return False
+    words = data["frage"].lower().rstrip("?").split()
+    for i in range(len(words) - 4):
+        if " ".join(words[i:i + 5]) in text:            # five words in a row copied from the text
+            return False
+    if VAGUE.search(data["frage"]) or VAGUE.search(data["question_en"]):
+        return False
+    for number in NUMBER.findall(data["antwort"]):
+        if number.strip(".,") not in text:
+            return False
+    return True
 
 
 def main() -> None:
@@ -70,13 +89,19 @@ def main() -> None:
 
     titles = normalize_columns(pd.read_excel(CFG.metadata_path, dtype=str)).set_index("dtad_id")["titel"]
     chunks = load_chunks(CFG.chunks_path)
-    files = defaultdict(set)
+    files = defaultdict(set)                      # which files hold this text
     for c in chunks:
         files[fingerprint(c["text"])].add(c["rel_path"])
     boiler = boilerplate_keys(chunks)
-    pool = [c for c in chunks if c["tender_id"] in titles.index and good_evidence(c, boiler) and len(files[fingerprint(c["text"])]) == 1]
+    pool = []                                     # good passages that stand in one file only
+    for c in chunks:
+        if c["tender_id"] in titles.index and good_evidence(c, boiler) and len(files[fingerprint(c["text"])]) == 1:
+            pool.append(c)
     random.Random(args.seed).shuffle(pool)
-    print(f"{len(pool)} usable passages in {len({c['tender_id'] for c in pool})} tenders", flush=True)
+    pool_tenders = set()
+    for c in pool:
+        pool_tenders.add(c["tender_id"])
+    print(f"{len(pool)} usable passages in {len(pool_tenders)} tenders", flush=True)
 
     rows, per_tender, tried = [], defaultdict(int), 0
     for c in pool:
@@ -86,20 +111,30 @@ def main() -> None:
         if per_tender[tid] >= 2:
             continue
         tried += 1
-        if not (data := ask(args.model, c, titles[tid])):
+        data = ask(args.model, c, titles[tid])
+        if not data:
             continue
         per_tender[tid] += 1
         n = len(rows) // 4 + 1
-        for kind, de, en in (("open", "", ""), ("named", f" (Ausschreibung {tid})", f" (tender {tid})")):
-            rows += record(f"h{n:03d}_{kind}", "dev", kind, [tid], [c["file"]], [c["page"]],
-                           (data["frage"].rstrip("? ") + de + "?", data["antwort"]), (data["question_en"].rstrip("? ") + en + "?", data["answer_en"]),
-                           ocr=c["ocr"], evidence=MAIL.sub("[e-mail]", f"{c['file']} S.{c['page']}: {norm(c['text'])[:160]}"))
+        rows += four_questions(n, c, data)
         if n % 20 == 0:
             print(f"{n} facts from {tried} passages", flush=True)
     Path(args.out).write_text(json.dumps({"name": "hard_320", "seed": args.seed, "model": args.model,
                                           "note": "Machine-written, not checked by hand. For comparing search settings only.",
                                           "questions": rows}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{len(rows)} questions from {tried} passages and {len(per_tender)} tenders written to {args.out}")
+
+
+def four_questions(n: int, c: dict, data: dict) -> list[dict]:
+    """One fact as 4 questions: without and with the tender number, each in German and English."""
+    tid = c["tender_id"]
+    evidence = MAIL.sub("[e-mail]", f"{c['file']} S.{c['page']}: {norm(c['text'])[:160]}")
+    rows = []
+    for kind, de, en in (("open", "", ""), ("named", f" (Ausschreibung {tid})", f" (tender {tid})")):
+        rows += record(f"h{n:03d}_{kind}", "dev", kind, [tid], [c["file"]], [c["page"]],
+                       (data["frage"].rstrip("? ") + de + "?", data["antwort"]), (data["question_en"].rstrip("? ") + en + "?", data["answer_en"]),
+                       ocr=c["ocr"], evidence=evidence)
+    return rows
 
 
 if __name__ == "__main__":

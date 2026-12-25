@@ -57,15 +57,14 @@ def search_documents(request: SearchRequest):  # plain def: FastAPI runs it in a
         else:
             raise ValueError(f"Invalid search mode: {request.search_mode}")
 
-        documents = [
-            Document(
-                id=str(p.id),
-                content=(p.payload or {}).get("text", ""),
-                score=float(p.score or 0.0),
-                metadata=public_metadata(p.payload),
-            )
-            for p in points
-        ]
+        documents = []
+        for point in points:
+            documents.append(Document(
+                id=str(point.id),
+                content=(point.payload or {}).get("text", ""),
+                score=float(point.score or 0.0),
+                metadata=public_metadata(point.payload),
+            ))
 
         process_time = time.time() - start_time
         

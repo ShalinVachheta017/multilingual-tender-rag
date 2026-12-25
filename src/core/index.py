@@ -175,9 +175,19 @@ class Indexer:
         return str(uuid5(NAMESPACE_URL, f"{rel_path}|{doc_hash}|{chunk_idx}"))
 
     @staticmethod
+    @staticmethod
     def _list_pdfs(base: Path, tenders: Optional[List[str]]) -> List[Path]:
-        roots = [base / t for t in tenders] if tenders else [base]
-        return sorted(p for r in roots for p in r.rglob("*.pdf") if p.is_file())   # a folder can be named "x.pdf"
+        roots = [base]
+        if tenders:
+            roots = []
+            for tender_id in tenders:
+                roots.append(base / tender_id)
+        pdfs = []
+        for root in roots:
+            for path in root.rglob("*.pdf"):
+                if path.is_file():                       # a folder can be named "x.pdf"
+                    pdfs.append(path)
+        return sorted(pdfs)
 
     def _records_live(self, pdfs: List[Path], base: Path, workers: int):
         """Yield one record per PDF. Reading, OCR and chunking are the CPU part of the work.
@@ -213,7 +223,9 @@ class Indexer:
                           tenders: Optional[List[str]] = None):
         """Embed chunks that prepare_chunks.py saved earlier. No PDF is read and no OCR runs: GPU work only."""
         base = Path(extract_dir or self.cfg.extract_dir)
-        total = sum(1 for _ in read_records(chunks_file, tenders))
+        total = 0
+        for _ in read_records(chunks_file, tenders):         # count first, for the progress bar
+            total += 1
         tqdm.write(f"Found {total} files in {chunks_file}")
         self._index_records(read_records(chunks_file, tenders), total, base)
 
@@ -222,17 +234,29 @@ class Indexer:
         source_path = base / rec["rel_path"]
         meta = self.joiner.enrich(source_path, {"dtad_id": rec["tender_id"]})   # tender row from the Excel
         items = []
-        for c in rec["chunks"]:
-            text = clean_text(c["text"]) or ""        # clean the saved text here, so OCR never has to run again
-            payload = {**meta, "source_path": str(source_path), "chunk_idx": c["chunk_idx"], "page_start": c["page_start"], "page_end": c["page_end"],
-                       "doc_hash": rec["doc_hash"], "dtad_id": rec["tender_id"], "rel_path": rec["rel_path"],
-                       "text": text[:1500]}           # snippet for reranker/UI
-            items.append((self._point_id(rec["rel_path"], rec["doc_hash"], int(c["chunk_idx"])), payload, text))
+        for chunk in rec["chunks"]:
+            text = clean_text(chunk["text"]) or ""        # clean the saved text here, so OCR never has to run again
+            payload = {**meta, "source_path": str(source_path), "chunk_idx": chunk["chunk_idx"], "page_start": chunk["page_start"],
+                       "page_end": chunk["page_end"], "doc_hash": rec["doc_hash"], "dtad_id": rec["tender_id"],
+                       "rel_path": rec["rel_path"], "text": text[:1500]}           # snippet for reranker/UI
+            point_id = self._point_id(rec["rel_path"], rec["doc_hash"], int(chunk["chunk_idx"]))
+            items.append((point_id, payload, text))
         if self.resume and items:                     # points already in Qdrant are not embedded again
-            stored = {str(p.id) for p in self.client.retrieve(
-                self.cfg.qdrant_collection, ids=[pid for pid, _, _ in items], with_payload=False, with_vectors=False)}
-            items = [item for item in items if item[0] not in stored]
+            items = self._not_yet_stored(items)
         return items
+
+    def _not_yet_stored(self, items: list) -> list:
+        wanted_ids = []
+        for point_id, _, _ in items:
+            wanted_ids.append(point_id)
+        stored = set()
+        for point in self.client.retrieve(self.cfg.qdrant_collection, ids=wanted_ids, with_payload=False, with_vectors=False):
+            stored.add(str(point.id))
+        missing = []
+        for item in items:
+            if item[0] not in stored:
+                missing.append(item)
+        return missing
 
     def _upload(self, points: List[qmodels.PointStruct], wait: bool) -> int:
         """Send the buffered points and empty the buffer. Returns how many were sent."""
@@ -260,10 +284,14 @@ class Indexer:
                     tqdm.write(f" Skipped (no text): {name}")
                     continue
                 items = self._prepare_points(rec, base)
-                for i in range(0, len(items), batch):
-                    part = items[i : i + batch]
-                    vectors = self._embed([text for _, _, text in part])
-                    buffer += [qmodels.PointStruct(id=pid, vector=v.tolist(), payload=payload) for v, (pid, payload, _) in zip(vectors, part)]
+                for start in range(0, len(items), batch):
+                    part = items[start : start + batch]
+                    texts = []
+                    for _, _, text in part:
+                        texts.append(text)
+                    vectors = self._embed(texts)
+                    for vector, (point_id, payload, _) in zip(vectors, part):
+                        buffer.append(qmodels.PointStruct(id=point_id, vector=vector.tolist(), payload=payload))
                     if len(buffer) >= int(self.cfg.embed_flush_chunks):
                         total_chunks += self._upload(buffer, wait=False)
                 processed_files += 1

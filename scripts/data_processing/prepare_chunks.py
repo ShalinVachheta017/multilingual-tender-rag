@@ -40,12 +40,15 @@ def main() -> None:
 
     CFG.chunk_size, CFG.chunk_overlap = args.chunk_size, args.chunk_overlap
     base = Path(args.extract_dir)
-    formats = sorted({f.lower().lstrip(".") for f in args.formats})
-    default_out = CFG.chunks_path if formats == ["pdf"] else CFG.chunks_path.with_name(
-        f"{CFG.chunks_path.stem}_{'-'.join(formats)}.jsonl")
+    wanted = set()
+    for name in args.formats:
+        wanted.add(name.lower().lstrip("."))          # "PDF" and ".pdf" mean pdf
+    formats = sorted(wanted)
+    default_out = CFG.chunks_path
+    if formats != ["pdf"]:
+        default_out = CFG.chunks_path.with_name(f"{CFG.chunks_path.stem}_{'-'.join(formats)}.jsonl")
     out = Path(args.out or default_out)
-    roots = [base / t for t in args.tenders] if args.tenders else [base]
-    pdfs = sorted(p for r in roots for f in formats for p in r.rglob(f"*.{f}") if p.is_file())   # a folder can be named "x.pdf"
+    pdfs = find_files(base, args.tenders, formats)
     if not pdfs:
         sys.exit(f"No {', '.join(formats)} files found in {base}")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -74,6 +77,22 @@ def main() -> None:
     for line in problems[:10]:
         print("  error:", line)
     print(f"written: {out}\nNext: python scripts/data_processing/build_collections.py bge-m3")
+
+
+def find_files(base: Path, tenders: list[str] | None, formats: list[str]) -> list[Path]:
+    """All files of these types, under the whole folder or only under the named tenders."""
+    roots = [base]
+    if tenders:
+        roots = []
+        for tender_id in tenders:
+            roots.append(base / tender_id)
+    found = []
+    for root in roots:
+        for extension in formats:
+            for path in root.rglob(f"*.{extension}"):
+                if path.is_file():                     # a folder can be named "x.pdf"
+                    found.append(path)
+    return sorted(found)
 
 
 if __name__ == "__main__":

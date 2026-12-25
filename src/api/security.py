@@ -36,13 +36,15 @@ class RateLimiter:
         self.requests: dict[str, deque] = defaultdict(deque)
 
     def allow(self, client_id: str, now: float | None = None) -> bool:
-        now = time.monotonic() if now is None else now
-        q = self.requests[client_id]
-        while q and q[0] <= now - 60:
-            q.popleft()
-        if len(q) >= self.per_minute:
+        """True when this client may send one more request."""
+        if now is None:
+            now = time.monotonic()
+        recent = self.requests[client_id]                    # times of this client's requests
+        while recent and recent[0] <= now - 60:              # forget what is older than a minute
+            recent.popleft()
+        if len(recent) >= self.per_minute:
             return False
-        q.append(now)
+        recent.append(now)
         return True
 
 
@@ -50,7 +52,10 @@ rate_limiter = RateLimiter()
 
 
 async def check_rate_limit(request: Request) -> None:
-    client = request.client.host if request.client else "unknown"  # per client, not per shared key
+    if request.client:
+        client = request.client.host                     # per client, not per shared key
+    else:
+        client = "unknown"
     if not rate_limiter.allow(client):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                             f"Rate limit exceeded. Maximum {REQUESTS_PER_MINUTE} requests per minute.")

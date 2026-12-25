@@ -38,34 +38,51 @@ STOP = {"der", "die", "das", "und", "the", "and", "for", "ist", "sind", "von", "
 
 def key_terms(text: str) -> list[str]:
     """Dates, numbers and longer words: what must be in a correct answer."""
-    terms = re.findall(r"\d[\d.,/:-]*\d|\d", text) + [w for w in re.findall(r"[^\W\d_]{4,}", text.lower()) if w not in STOP]
-    return list(dict.fromkeys(terms))
+    terms = re.findall(r"\d[\d.,/:-]*\d|\d", text)
+    for word in re.findall(r"[^\W\d_]{4,}", text.lower()):
+        if word not in STOP:
+            terms.append(word)
+    return list(dict.fromkeys(terms))               # removes doubles, keeps the order
 
 
-MONTHS = {m: i for i, names in enumerate(
-    ["january januar", "february februar", "march märz", "april", "may mai", "june juni", "july juli", "august",
-     "september", "october oktober", "november", "december dezember"], 1) for m in names.split()}
+MONTHS = {}
+for number, names in enumerate(["january januar", "february februar", "march märz", "april", "may mai", "june juni", "july juli",
+                                "august", "september", "october oktober", "november", "december dezember"], 1):
+    for name in names.split():
+        MONTHS[name] = number
 _MONTH = "|".join(sorted(MONTHS, key=len, reverse=True))
 
 
 def normalise(text: str) -> str:
     """One spelling per fact: sources in brackets removed, dates as 03.06.2023, numbers without separators (14,46 = 14.46)."""
-    def date(d, m, y):
-        return f" {int(d):02d}.{int(m):02d}.{y} "
+    def date(day, month, year):
+        return f" {int(day):02d}.{int(month):02d}.{year} "
+
+    def written_day_first(m):                      # "3rd June 2023"
+        return date(m[1], MONTHS[m[2]], m[3])
+
+    def written_month_first(m):                    # "June 3, 2023"
+        return date(m[2], MONTHS[m[1]], m[3])
+
+    def year_first(m):                             # "2023-06-03"
+        return date(m[3], m[2], m[1])
+
+    def day_first(m):                              # "3.6.2023"
+        return date(m[1], m[2], m[3])
 
     def number(m):
-        s = m.group()
-        if DATE.fullmatch(s):
-            return s
-        s = re.sub(r"[.,](?=\d{3}(?!\d))", "", s).replace(",", ".")      # 3.000.000,00 and 3,000,000.00 -> 3000000.00
-        return re.sub(r"\.0+$", "", s)
+        written = m.group()
+        if DATE.fullmatch(written):
+            return written
+        written = re.sub(r"[.,](?=\d{3}(?!\d))", "", written).replace(",", ".")   # 3.000.000,00 and 3,000,000.00 -> 3000000.00
+        return re.sub(r"\.0+$", "", written)
 
-    t = re.sub(r"\[[^\]]*\]", " ", text.lower())                          # a page number in a citation is not an answer
-    t = re.sub(rf"\b(\d{{1,2}})(?:st|nd|rd|th|\.)?\s+({_MONTH})\s+(\d{{4}})", lambda m: date(m[1], MONTHS[m[2]], m[3]), t)
-    t = re.sub(rf"\b({_MONTH})\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+(\d{{4}})", lambda m: date(m[2], MONTHS[m[1]], m[3]), t)
-    t = re.sub(r"\b(\d{4})-(\d{2})-(\d{2})\b", lambda m: date(m[3], m[2], m[1]), t)
-    t = re.sub(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b", lambda m: date(m[1], m[2], m[3]), t)
-    return re.sub(r"\d+(?:[.,]\d+)*", number, t)
+    text = re.sub(r"\[[^\]]*\]", " ", text.lower())                          # a page number in a citation is not an answer
+    text = re.sub(rf"\b(\d{{1,2}})(?:st|nd|rd|th|\.)?\s+({_MONTH})\s+(\d{{4}})", written_day_first, text)
+    text = re.sub(rf"\b({_MONTH})\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+(\d{{4}})", written_month_first, text)
+    text = re.sub(r"\b(\d{4})-(\d{2})-(\d{2})\b", year_first, text)
+    text = re.sub(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b", day_first, text)
+    return re.sub(r"\d+(?:[.,]\d+)*", number, text)
 
 
 DATE = re.compile(r"\d{2}\.\d{2}\.\d{4}")
@@ -74,20 +91,35 @@ NUMBER = re.compile(r"\d+(?:\.\d+)*")
 
 def _matches_one(expected: str, got: str, share: float) -> bool:
     expected, got = normalise(expected), normalise(got)
-    need = set(NUMBER.findall(expected))
-    if len(need) == 1 and DATE.fullmatch(next(iter(need))):
-        return set(DATE.findall(got)) == need      # one date is the whole answer; a second date in the reply is hedging
-    words = {w for w in key_terms(expected) if not w[0].isdigit()}
-    terms = need | words
-    have = set(NUMBER.findall(got))
-    if not terms or not need <= have:              # every number must be there as a whole number, not inside another one
+    numbers_needed = set(NUMBER.findall(expected))
+    if len(numbers_needed) == 1 and DATE.fullmatch(next(iter(numbers_needed))):
+        return set(DATE.findall(got)) == numbers_needed     # one date is the whole answer; a second date in the reply is hedging
+
+    words_needed = set()
+    for term in key_terms(expected):
+        if not term[0].isdigit():
+            words_needed.add(term)
+    terms = numbers_needed | words_needed
+    numbers_given = set(NUMBER.findall(got))
+    # every number must be there as a whole number, not inside another one
+    if not terms or not numbers_needed <= numbers_given:
         return False
-    return (len(need) + sum(w in got for w in words)) / len(terms) >= share
+
+    found = len(numbers_needed)
+    for word in words_needed:
+        if word in got:
+            found += 1
+    return found / len(terms) >= share
 
 
 def answer_matches(expected: str | list[str], got: str, share: float = 0.6) -> bool:
     """`expected` may hold the same answer in both languages (the question pair): a right fact is right in either."""
-    return any(_matches_one(e, got, share) for e in ([expected] if isinstance(expected, str) else expected))
+    if isinstance(expected, str):
+        expected = [expected]
+    for one in expected:
+        if _matches_one(one, got, share):
+            return True
+    return False
 
 
 LATER = re.compile(r"später|zuletzt|länger|\blater\b|\blast\b|\blonger\b", re.I)
@@ -97,37 +129,60 @@ def names_the_later_one(expected: str, got: str) -> bool:
     """For "which one ends later?": listing both dates is no answer, the right tender must be named as the later one.
 
     The expected answer starts with that tender's id."""
-    winner, ids = re.search(r"\d{8}", expected)[0], list(re.finditer(r"(?<!\d)\d{8}(?!\d)", got))
-    if {m[0] for m in ids} == {winner}:
+    winner = re.search(r"\d{8}", expected)[0]
+    ids = list(re.finditer(r"(?<!\d)\d{8}(?!\d)", got))
+    named = set()
+    for match in ids:
+        named.add(match[0])
+    if named == {winner}:
         return True
-    word = LATER.search(got)
-    if not word or not ids:
+
+    later_word = LATER.search(got)
+    if not later_word or not ids:
         return False
-    before = [m[0] for m in ids if m.start() < word.start()]
-    return (before[-1] if before else ids[0][0]) == winner
+    chosen = ids[0][0]                           # "later: <id>" - the first id
+    for match in ids:
+        if match.start() < later_word.start():
+            chosen = match[0]                    # "<id> ends later" - the last id before the word
+    return chosen == winner
 
 
 def citation_correct(text: str, files: list[str], pages: list[int]) -> bool:
+    """True when the answer cites a required file with a page range that holds the required page."""
     for name, spans in CITATION.findall(text):
+        cited_file = Path(name.strip()).name
         for start, end in PAGES.findall(spans):
-            lo, hi = int(start), int(end or start)
-            if any(Path(name.strip()).name == f and lo <= p <= hi for f, p in zip(files, pages)):
-                return True
+            low, high = int(start), int(end or start)
+            for file, page in zip(files, pages):
+                if cited_file == file and low <= page <= high:
+                    return True
     return False
 
 
 def invented_citation(text: str, hits) -> bool:
     """True when the answer cites a file that was not in the prompt (a small model copies or makes up names)."""
-    known = {PureWindowsPath((h.payload or {}).get("rel_path") or h.source or "").name for h in hits}
-    return any(Path(name.strip()).name not in known for name, _ in CITATION.findall(text))
+    known = set()
+    for hit in hits:
+        known.add(PureWindowsPath((hit.payload or {}).get("rel_path") or hit.source or "").name)
+    for name, _ in CITATION.findall(text):
+        if Path(name.strip()).name not in known:
+            return True
+    return False
 
 
 def is_right(q: dict, expected: list[str], got: str) -> bool:
     if len(set(q["required_tender_ids"])) > 1 and re.search(r"später|later", q["question"], re.I):
+        if not names_the_later_one(q["expected_answer"], got):
+            return False
         winner_date = re.search(r"\d{2}\.\d{2}\.\d{4}", q["expected_answer"])
-        return names_the_later_one(q["expected_answer"], got) and (not winner_date or winner_date[0] in normalise(got))
+        return not winner_date or winner_date[0] in normalise(got)
+    if answer_matches(expected, got):
+        return True
     # `also_accept`: other wordings of the same fact (a translated title, no postcode). Every word and number must be there.
-    return answer_matches(expected, got) or any(_matches_one(e, got, 1.0) for e in q.get("also_accept", []))
+    for other in q.get("also_accept", []):
+        if _matches_one(other, got, 1.0):
+            return True
+    return False
 
 
 def pair_answers(questions: list[dict]) -> dict[str, list[str]]:
@@ -135,7 +190,10 @@ def pair_answers(questions: list[dict]) -> dict[str, list[str]]:
     pairs: dict[str, list[str]] = {}
     for q in questions:
         pairs.setdefault(q["pair_id"], []).append(q["expected_answer"])
-    return {q["id"]: pairs[q["pair_id"]] for q in questions}
+    answers = {}
+    for q in questions:
+        answers[q["id"]] = pairs[q["pair_id"]]
+    return answers
 
 
 def failure_stage(q: dict, row: dict) -> str:
@@ -167,63 +225,17 @@ def main() -> None:
     dataset = Path(args.dataset)
     all_questions = json.loads(dataset.read_text(encoding="utf-8"))["questions"]
     expected = pair_answers(all_questions)
-    questions = [q for q in all_questions
-                 if not q.get("dropped") and (args.split == "all" or q.get("split", "dev") == args.split)
-                 and (not args.verified_only or q.get("verified_by_user"))]
-    if args.max_questions:
-        questions = questions[: args.max_questions]
+    questions = choose_questions(all_questions, args)
     if questions:
         warm_up(CFG.model_copy(update={"llm_model": args.model}))  # model loading is not answer time
 
     rows = []
     for i, q in enumerate(questions, 1):
-        t0 = time.perf_counter()
-        res = answer(q["question"], model=args.model)
-        total = time.perf_counter() - t0
-        if res.reason == "model_down":   # an outage must not be scored as wrong answers
-            sys.exit(f"{q['id']}: the answer model did not answer. Nothing was written.")
-        files, pages = q["required_files"], q["required_pages"]
-        prompt_hits = [] if res.reason in ("no_hits", "outcome", "low_rerank_score") else context_hits(res.hits, CFG.max_context_chars)
-        row = {
-            "id": q["id"], "language": q.get("language"), "category": q["category"], "answerable": q["answerable"],
-            "has_evidence": bool(files),
-            "tender_retrieved": any((h.payload or {}).get("dtad_id") in q["required_tender_ids"] for h in res.hits),
-            "evidence_retrieved": any(evidence_match(h, files, pages) for h in res.hits) if files else None,
-            "evidence_in_prompt": any(evidence_match(h, files, pages) for h in prompt_hits) if files else None,
-            "refused": res.refused, "refusal_reason": res.reason,
-            "language_ok": language_of(re.sub(r"\[[^\]]*\]", " ", res.text)) == q.get("language"),   # rough on very short answers
-            "answer_match": (not res.refused) and is_right(q, expected[q["id"]], res.text) if q["answerable"] else None,
-            "citation_correct": citation_correct(res.text, files, pages) if files and not res.refused else None,
-            "verified": res.verified if not res.refused else None,
-            "citations": [{k: c[k] for k in ("label", "quote", "quoted_by_model")} for c in res.citations],
-            "invented_citation": invented_citation(res.text, prompt_hits),
-            "top_rerank_score": res.hits[0].rerank_score if res.hits else None,
-            "seconds": {**{k: round(v, 3) for k, v in res.timings.items()}, "total": round(total, 3)},
-            "question": q["question"], "expected": q["expected_answer"], "answer": res.text,
-        }
-        row["failure_stage"] = failure_stage(q, row)
+        row = check_one(q, expected, args.model)
         rows.append(row)
-        print(f"[{i}/{len(questions)}] {q['id']:8} {row['failure_stage']:28} {total:5.1f}s", flush=True)
+        print(f"[{i}/{len(questions)}] {q['id']:8} {row['failure_stage']:28} {row['seconds']['total']:5.1f}s", flush=True)
 
-    ans = [r for r in rows if r["answerable"]]
-    unans = [r for r in rows if not r["answerable"]]
-    cited = [r for r in ans if r["citation_correct"] is not None]
-    refused = [r for r in rows if r["refused"]]
-    stages = ["translate", "search", "rerank", "llm", "total"]
-    summary = {
-        "questions": len(rows), "answerable": len(ans), "unanswerable": len(unans),
-        "answer_match": sum(bool(r["answer_match"]) for r in ans) / max(len(ans), 1),
-        "citation_correct": sum(r["citation_correct"] for r in cited) / max(len(cited), 1), "citation_checked": len(cited),
-        "verified_share": sum(bool(r["verified"]) for r in ans if not r["refused"]) / max(sum(not r["refused"] for r in ans), 1),
-        "wrong_but_verified": sum(bool(r["verified"]) and not r["answer_match"] for r in ans),
-        "invented_citations": sum(r["invented_citation"] for r in rows),
-        "false_refusal_rate": sum(r["refused"] for r in ans) / max(len(ans), 1),
-        "abstention_recall": sum(r["refused"] for r in unans) / max(len(unans), 1),
-        "abstention_precision": sum(not r["answerable"] for r in refused) / max(len(refused), 1),
-        "failure_stages": dict(Counter(r["failure_stage"] for r in rows)),
-        "latency_s": {s: {"p50": round(percentile([r["seconds"].get(s, 0.0) for r in rows], 0.5), 3),
-                          "p95": round(percentile([r["seconds"].get(s, 0.0) for r in rows], 0.95), 3)} for s in stages},
-    }
+    summary = summarise(rows)
     settings = {"model": args.model, "collection": CFG.qdrant_collection, "embed_model": CFG.embed_model,
                 "pool": CFG.topk_candidate, "rerank": CFG.use_rerank, "dual_query": CFG.dual_query,
                 "min_rerank_score": CFG.min_rerank_score, "max_context_chars": CFG.max_context_chars,
@@ -231,10 +243,160 @@ def main() -> None:
 
     print(json.dumps(summary, indent=2))
     safe_model = re.sub(r"[^\w.-]", "-", args.model)
-    out = HERE / "results" / f"answers_{dataset.stem}_{args.split}_{safe_model}{'_' + args.tag if args.tag else ''}.json"
+    name = f"answers_{dataset.stem}_{args.split}_{safe_model}"
+    if args.tag:
+        name += f"_{args.tag}"
+    out = HERE / "results" / f"{name}.json"
     out.write_text(json.dumps({"settings": settings, "dataset": dataset.name, "split": args.split,
                                "summary": summary, "rows": rows}, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"written: {out}")
+
+
+def choose_questions(all_questions: list[dict], args) -> list[dict]:
+    """Not dropped, in the wanted split, and checked by hand when that is asked for."""
+    chosen = []
+    for q in all_questions:
+        if q.get("dropped"):
+            continue
+        if args.split != "all" and q.get("split", "dev") != args.split:
+            continue
+        if args.verified_only and not q.get("verified_by_user"):
+            continue
+        chosen.append(q)
+    if args.max_questions:
+        chosen = chosen[: args.max_questions]
+    return chosen
+
+
+def check_one(q: dict, expected: dict, model: str) -> dict:
+    """Ask one question and record everything about the answer."""
+    started = time.perf_counter()
+    result = answer(q["question"], model=model)
+    total = time.perf_counter() - started
+    if result.reason == "model_down":   # an outage must not be scored as wrong answers
+        sys.exit(f"{q['id']}: the answer model did not answer. Nothing was written.")
+
+    files, pages = q["required_files"], q["required_pages"]
+    prompt_hits = []                     # the passages the model was given
+    if result.reason not in ("no_hits", "outcome", "low_rerank_score"):
+        prompt_hits = context_hits(result.hits, CFG.max_context_chars)
+
+    tender_retrieved = False
+    for hit in result.hits:
+        if (hit.payload or {}).get("dtad_id") in q["required_tender_ids"]:
+            tender_retrieved = True
+    evidence_retrieved, evidence_in_prompt = None, None      # None: the question has no page to find
+    if files:
+        evidence_retrieved = _any_evidence(result.hits, files, pages)
+        evidence_in_prompt = _any_evidence(prompt_hits, files, pages)
+
+    answer_match, right_citation, verified = None, None, None
+    if q["answerable"]:
+        answer_match = (not result.refused) and is_right(q, expected[q["id"]], result.text)
+    if files and not result.refused:
+        right_citation = citation_correct(result.text, files, pages)
+    if not result.refused:
+        verified = result.verified
+
+    citations = []
+    for citation in result.citations:
+        citations.append({k: citation[k] for k in ("label", "quote", "quoted_by_model")})
+    seconds = {}
+    for stage, value in result.timings.items():
+        seconds[stage] = round(value, 3)
+    seconds["total"] = round(total, 3)
+    top_score = None
+    if result.hits:
+        top_score = result.hits[0].rerank_score
+
+    row = {
+        "id": q["id"], "language": q.get("language"), "category": q["category"], "answerable": q["answerable"],
+        "has_evidence": bool(files),
+        "tender_retrieved": tender_retrieved,
+        "evidence_retrieved": evidence_retrieved,
+        "evidence_in_prompt": evidence_in_prompt,
+        "refused": result.refused, "refusal_reason": result.reason,
+        "language_ok": language_of(re.sub(r"\[[^\]]*\]", " ", result.text)) == q.get("language"),   # rough on very short answers
+        "answer_match": answer_match,
+        "citation_correct": right_citation,
+        "verified": verified,
+        "citations": citations,
+        "invented_citation": invented_citation(result.text, prompt_hits),
+        "top_rerank_score": top_score,
+        "seconds": seconds,
+        "question": q["question"], "expected": q["expected_answer"], "answer": result.text,
+    }
+    row["failure_stage"] = failure_stage(q, row)
+    return row
+
+
+def _any_evidence(hits, files: list[str], pages: list[int]) -> bool:
+    for hit in hits:
+        if evidence_match(hit, files, pages):
+            return True
+    return False
+
+
+def share(part: int, whole: int) -> float:
+    return part / max(whole, 1)          # 0 of 0 is 0
+
+
+def summarise(rows: list[dict]) -> dict:
+    """The numbers for the whole question set."""
+    answerable, unanswerable, cited, refused = [], [], [], []
+    for row in rows:
+        if row["answerable"]:
+            answerable.append(row)
+            if row["citation_correct"] is not None:
+                cited.append(row)
+        else:
+            unanswerable.append(row)
+        if row["refused"]:
+            refused.append(row)
+
+    matched = right_citations = verified = answered = wrong_but_verified = wrongly_refused = 0
+    for row in answerable:
+        matched += bool(row["answer_match"])
+        wrongly_refused += row["refused"]
+        wrong_but_verified += bool(row["verified"]) and not row["answer_match"]
+        if not row["refused"]:
+            answered += 1
+            verified += bool(row["verified"])
+    for row in cited:
+        right_citations += row["citation_correct"]
+    rightly_refused = 0
+    for row in unanswerable:
+        rightly_refused += row["refused"]
+    refused_and_unanswerable = 0
+    for row in refused:
+        refused_and_unanswerable += not row["answerable"]
+    invented = 0
+    for row in rows:
+        invented += row["invented_citation"]
+
+    stages = Counter()
+    for row in rows:
+        stages[row["failure_stage"]] += 1
+    latency = {}
+    for stage in ["translate", "search", "rerank", "llm", "total"]:
+        values = []
+        for row in rows:
+            values.append(row["seconds"].get(stage, 0.0))
+        latency[stage] = {"p50": round(percentile(values, 0.5), 3), "p95": round(percentile(values, 0.95), 3)}
+
+    return {
+        "questions": len(rows), "answerable": len(answerable), "unanswerable": len(unanswerable),
+        "answer_match": share(matched, len(answerable)),
+        "citation_correct": share(right_citations, len(cited)), "citation_checked": len(cited),
+        "verified_share": share(verified, answered),
+        "wrong_but_verified": wrong_but_verified,
+        "invented_citations": invented,
+        "false_refusal_rate": share(wrongly_refused, len(answerable)),
+        "abstention_recall": share(rightly_refused, len(unanswerable)),
+        "abstention_precision": share(refused_and_unanswerable, len(refused)),
+        "failure_stages": dict(stages),
+        "latency_s": latency,
+    }
 
 
 if __name__ == "__main__":

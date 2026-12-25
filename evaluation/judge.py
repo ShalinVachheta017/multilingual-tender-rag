@@ -32,7 +32,10 @@ SCHEMA = {"type": "object", "properties": {"reason": {"type": "string"}, "verdic
 
 def change_numbers(text: str) -> str:
     """Every digit moved by 3: "03.06.2023" -> "36.39.5356". The words stay."""
-    return re.sub(r"\d", lambda m: str((int(m[0]) + 3) % 10), text)
+    def moved(match):
+        return str((int(match[0]) + 3) % 10)
+
+    return re.sub(r"\d", moved, text)
 
 
 def another(rows: list[dict], i: int) -> str:
@@ -45,6 +48,7 @@ def another(rows: list[dict], i: int) -> str:
 
 
 def collect(split: str) -> None:
+    """Step 1: answer every question and keep the answer together with the passages the model saw."""
     from run_answers import is_right, pair_answers
 
     from src.core.citations import build_sources, render_sources
@@ -53,20 +57,24 @@ def collect(split: str) -> None:
 
     everything = json.loads((HERE / "datasets" / "g_de_en_48.json").read_text(encoding="utf-8"))["questions"]
     expected = pair_answers(everything)
-    questions = [q for q in everything if not q.get("dropped") and (split == "all" or q.get("split", "dev") == split)]
+    questions = []
+    for q in everything:
+        if not q.get("dropped") and (split == "all" or q.get("split", "dev") == split):
+            questions.append(q)
+
     warm_up()
     rows, refused = [], 0
     for q in questions:
-        res = answer(q["question"])
-        if res.reason == "model_down":
+        result = answer(q["question"])
+        if result.reason == "model_down":
             raise SystemExit("The answer model did not answer. Nothing was written.")
-        if res.refused:
+        if result.refused:
             refused += 1
             continue
         rows.append({"id": q["id"], "tenders": q["required_tender_ids"], "question": q["question"],
-                     "answer": re.sub(r"\s*\[[^\]]*\]", "", res.text).strip(),
-                     "context": render_sources(build_sources(res.hits, CFG.max_context_chars)),
-                     "known_right": bool(q["answerable"] and is_right(q, expected[q["id"]], res.text))})
+                     "answer": re.sub(r"\s*\[[^\]]*\]", "", result.text).strip(),        # without the sources in brackets
+                     "context": render_sources(build_sources(result.hits, CFG.max_context_chars)),
+                     "known_right": bool(q["answerable"] and is_right(q, expected[q["id"]], result.text))})
         print(q["id"], rows[-1]["answer"][:80])
     INPUTS.parent.mkdir(parents=True, exist_ok=True)
     INPUTS.write_text(json.dumps({"split": split, "answerer": CFG.llm_model, "collection": CFG.qdrant_collection,
@@ -74,6 +82,7 @@ def collect(split: str) -> None:
 
 
 def score(judge: str) -> None:
+    """Step 2: the judge model reads each answer and its passages and says yes or no."""
     from src.core.config import CFG
     from src.core.llm import ask_json
 
@@ -83,7 +92,10 @@ def score(judge: str) -> None:
 
     safe = re.sub(r"[^\w.-]", "-", judge)
     path = HERE / "results" / f"judge_{data['split']}_{safe}.json"
-    earlier = {x["id"]: x for x in json.loads(path.read_text(encoding="utf-8"))["rows"]} if path.exists() else {}
+    earlier = {}                       # verdicts of an earlier run, by question id
+    if path.exists():
+        for item in json.loads(path.read_text(encoding="utf-8"))["rows"]:
+            earlier[item["id"]] = item
 
     def ask(key: str, kind: str, row: dict, text: str) -> dict:
         done = earlier.get(row["id"], {}).get(key)
@@ -108,26 +120,47 @@ def score(judge: str) -> None:
         out.append(item)
         print(f"[{i + 1}/{len(rows)}] {row['id']:8} faithful={item['faithful']['verdict']} relevant={item['relevant']['verdict']}", flush=True)
 
-    def count(key: str, want: bool, only_right: bool = False) -> list[int]:
-        seen = [x[key]["verdict"] for x in out if key in x and (x["known_right"] or not only_right)]
-        seen = [v for v in seen if v is not None]          # no verdict is neither a pass nor a fail
-        return [sum(v is want for v in seen), len(seen)]
-
-    summary = {
-        "faithful": count("faithful", True), "relevant": count("relevant", True),
-        "unreadable": sum(v["verdict"] is None for x in out for v in x.values() if isinstance(v, dict)),
-        "judge_test": {
-            "right_answers_passed_faithful": count("faithful", True, only_right=True),
-            "right_answers_passed_relevant": count("relevant", True, only_right=True),
-            "changed_numbers_caught": count("broken_number", False),
-            "swapped_answers_caught_faithful": count("swapped_faithful", False),
-            "swapped_answers_caught_relevant": count("swapped_relevant", False),
-        },
-    }
-    settings = {"judge": judge, **{k: data[k] for k in ("answerer", "collection", "split", "questions", "refused")}}
+    summary = summarise(out)
+    settings = {"judge": judge}
+    for key in ("answerer", "collection", "split", "questions", "refused"):
+        settings[key] = data[key]
     path.write_text(json.dumps({"settings": settings, "summary": summary, "rows": out}, indent=1, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(summary, indent=1))
     print(f"written: {path}")
+
+
+def count(items: list[dict], key: str, want: bool, only_right: bool = False) -> list[int]:
+    """[how many verdicts are `want`, how many verdicts there are]. No verdict is neither a pass nor a fail."""
+    wanted, total = 0, 0
+    for item in items:
+        if key not in item or (only_right and not item["known_right"]):
+            continue
+        verdict = item[key]["verdict"]
+        if verdict is None:
+            continue
+        total += 1
+        if verdict is want:
+            wanted += 1
+    return [wanted, total]
+
+
+def summarise(items: list[dict]) -> dict:
+    unreadable = 0
+    for item in items:
+        for value in item.values():
+            if isinstance(value, dict) and value["verdict"] is None:
+                unreadable += 1
+    return {
+        "faithful": count(items, "faithful", True), "relevant": count(items, "relevant", True),
+        "unreadable": unreadable,
+        "judge_test": {
+            "right_answers_passed_faithful": count(items, "faithful", True, only_right=True),
+            "right_answers_passed_relevant": count(items, "relevant", True, only_right=True),
+            "changed_numbers_caught": count(items, "broken_number", False),
+            "swapped_answers_caught_faithful": count(items, "swapped_faithful", False),
+            "swapped_answers_caught_relevant": count(items, "swapped_relevant", False),
+        },
+    }
 
 
 def demo() -> None:
@@ -142,4 +175,7 @@ if __name__ == "__main__":
     p.add_argument("--split", default="all", choices=["all", "dev", "test"])
     p.add_argument("--judge", default="qwen3.5:2b", help="use a model from another family than the answer model")
     args = p.parse_args()
-    collect(args.split) if args.step == "collect" else score(args.judge)
+    if args.step == "collect":
+        collect(args.split)
+    else:
+        score(args.judge)

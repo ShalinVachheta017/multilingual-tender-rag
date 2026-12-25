@@ -37,8 +37,11 @@ class UploadError(ValueError):
 
 
 def safe_name(filename: str) -> str:
+    """A file name without folders and odd characters."""
     name = Path(re.sub(r"[^\w.\- ]", "_", Path(filename or "").name).strip(" ."))
-    return name.stem[:110].strip(" .") + name.suffix[:10] if name.name else "document"
+    if not name.name:
+        return "document"
+    return name.stem[:110].strip(" .") + name.suffix[:10]
 
 
 def validate(filename: str, head: bytes, size: int) -> str:
@@ -75,34 +78,61 @@ class UploadManager:
                "chunks": 0, "ocr_pages": 0, "error": None, "doc_id": None, "created": time.time()}
         with self._lock:
             self.jobs[job["id"]] = job
-            done = [j for j in self.jobs.values() if j["status"] in ("ready", "failed")]
-            for old in sorted(done, key=lambda j: j["created"])[:-50]:   # keep the last 50 finished jobs
-                self.jobs.pop(old["id"], None)
+            self._drop_old_jobs()
         self._pool.submit(self._process, job, data)
         return dict(job)
 
+    def _drop_old_jobs(self) -> None:
+        """Keep the last 50 finished jobs. Call only while holding the lock."""
+        finished = []
+        for job in self.jobs.values():
+            if job["status"] in ("ready", "failed"):
+                finished.append(job)
+
+        def created(job):
+            return job["created"]
+
+        for old in sorted(finished, key=created)[:-50]:
+            self.jobs.pop(old["id"], None)
+
     def job(self, job_id: str) -> Dict[str, Any] | None:
         with self._lock:
-            return dict(self.jobs[job_id]) if job_id in self.jobs else None
+            if job_id not in self.jobs:
+                return None
+            return dict(self.jobs[job_id])          # a copy, so nobody changes it from outside
 
     def list_documents(self) -> List[Dict[str, Any]]:
+        """One entry per uploaded document, newest first."""
         from .search import _client
         client = _client()
         if not client.collection_exists(CFG.uploads_collection):
             return []
         docs: Dict[str, Dict[str, Any]] = {}
+        for point in self._all_points(with_payload=True):
+            payload = point.payload or {}
+            upload_id = payload.get("upload_id", "?")
+            if upload_id not in docs:
+                docs[upload_id] = {"id": payload.get("upload_id"), "name": payload.get("title"), "chunks": 0,
+                                   "pages": 0, "uploaded_at": payload.get("uploaded_at")}
+            docs[upload_id]["chunks"] += 1
+            docs[upload_id]["pages"] = max(docs[upload_id]["pages"], int(payload.get("page_end") or 0))
+
+        def uploaded_at(doc):
+            return doc.get("uploaded_at") or ""
+
+        return sorted(docs.values(), key=uploaded_at, reverse=True)
+
+    @staticmethod
+    def _all_points(with_payload):
+        """Every stored passage of the uploads, 500 at a time."""
+        from .search import _client
         offset = None
         while True:
-            points, offset = client.scroll(CFG.uploads_collection, limit=500, offset=offset, with_payload=True, with_vectors=False)
-            for p in points:
-                pl = p.payload or {}
-                d = docs.setdefault(pl.get("upload_id", "?"), {"id": pl.get("upload_id"), "name": pl.get("title"), "chunks": 0,
-                                                              "pages": 0, "uploaded_at": pl.get("uploaded_at")})
-                d["chunks"] += 1
-                d["pages"] = max(d["pages"], int(pl.get("page_end") or 0))
+            points, offset = _client().scroll(CFG.uploads_collection, limit=500, offset=offset,
+                                              with_payload=with_payload, with_vectors=False)
+            yield from points
             if offset is None:
                 break
-        return sorted(docs.values(), key=lambda d: d.get("uploaded_at") or "", reverse=True)
 
     def delete(self, doc_id: str) -> bool:
         from .qa import CACHE
@@ -142,14 +172,20 @@ class UploadManager:
                     shutil.rmtree(CFG.uploads_dir / job["doc_id"], ignore_errors=True)
                 except Exception as again:  # noqa: BLE001
                     logger.warning("could not remove the failed upload: %s", again)
-            self._update(job, status="failed", stage="failed", error=str(e) if isinstance(e, UploadError) else f"{type(e).__name__}: {e}")
+            if isinstance(e, UploadError):
+                message = str(e)
+            else:
+                message = f"{type(e).__name__}: {e}"
+            self._update(job, status="failed", stage="failed", error=message)
 
     def _index(self, job: Dict[str, Any], data: bytes) -> None:
+        """Save the file, read it, embed it, store it, rebuild the keyword index."""
         import torch
 
         from .qa import CACHE
         from .search import MODEL_LOCK, _client, _embedder
 
+        # 1. Save the file. The id comes from the content, so the same file gets the same id.
         doc_id = hashlib.sha1(data).hexdigest()[:12]
         folder = CFG.uploads_dir / doc_id
         folder.mkdir(parents=True, exist_ok=True)
@@ -157,14 +193,16 @@ class UploadManager:
         path.write_bytes(data)
         self._update(job, status="running", stage="reading (OCR runs on scanned pages)", progress=0.05, doc_id=doc_id)
 
-        rec = prepare_record(path, CFG.uploads_dir, CFG.chunk_size, CFG.chunk_overlap)
-        if rec["error"]:
-            raise UploadError(f"The file could not be read: {rec['error']}")
-        chunks = rec["chunks"]
+        # 2. Read and chunk it.
+        record = prepare_record(path, CFG.uploads_dir, CFG.chunk_size, CFG.chunk_overlap)
+        if record["error"]:
+            raise UploadError(f"The file could not be read: {record['error']}")
+        chunks = record["chunks"]
         if not chunks:
             raise UploadError("No readable text was found in this file.")
-        self._update(job, stage="embedding", progress=0.2, chunks=len(chunks), ocr_pages=rec["ocr_pages"])
+        self._update(job, stage="embedding", progress=0.2, chunks=len(chunks), ocr_pages=record["ocr_pages"])
 
+        # 3. Embed the chunks and store them.
         client = _client()
         if not client.collection_exists(CFG.uploads_collection):
             client.create_collection(CFG.uploads_collection, vectors_config=qmodels.VectorParams(
@@ -174,27 +212,37 @@ class UploadManager:
         self._forget(doc_id)      # the same file under a new name, or the rest of a failed upload
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         batch = max(8, int(CFG.embed_batch_size))
-        fast = "cuda" if torch.cuda.is_available() else "cpu"
-        for i in range(0, len(chunks), batch):
-            part = chunks[i:i + batch]
+        if torch.cuda.is_available():
+            device = "cuda"
+        else:
+            device = "cpu"
+        for start in range(0, len(chunks), batch):
+            part = chunks[start:start + batch]
+            texts = []
+            for chunk in part:
+                texts.append(CFG.embed_doc_prefix + (chunk["text"] or ""))
             with MODEL_LOCK:                # one batch at a time, so questions get their turn
-                vecs = embedder.encode([CFG.embed_doc_prefix + (c["text"] or "") for c in part], batch_size=int(CFG.embed_batch_size),
-                                       normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False, device=fast)
-            client.upsert(CFG.uploads_collection, wait=True, points=[qmodels.PointStruct(
-                id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{rec['rel_path']}|{rec['doc_hash']}|{c['chunk_idx']}")),
-                vector=[float(x) for x in v],
-                payload={"dtad_id": "", "upload_id": doc_id, "title": job["filename"], "kind": "upload", "uploaded_at": now,
-                         "source_path": str(path), "rel_path": rec["rel_path"], "chunk_idx": c["chunk_idx"],
-                         "page_start": c["page_start"], "page_end": c["page_end"], "doc_hash": rec["doc_hash"],
-                         "text": (c["text"] or "")[:1500]}) for c, v in zip(part, vecs)])
-            self._update(job, progress=0.2 + 0.7 * min(1.0, (i + batch) / len(chunks)))
+                vectors = embedder.encode(texts, batch_size=int(CFG.embed_batch_size), normalize_embeddings=True,
+                                          convert_to_numpy=True, show_progress_bar=False, device=device)
+            points = []
+            for chunk, vector in zip(part, vectors):
+                payload = {"dtad_id": "", "upload_id": doc_id, "title": job["filename"], "kind": "upload", "uploaded_at": now,
+                           "source_path": str(path), "rel_path": record["rel_path"], "chunk_idx": chunk["chunk_idx"],
+                           "page_start": chunk["page_start"], "page_end": chunk["page_end"], "doc_hash": record["doc_hash"],
+                           "text": (chunk["text"] or "")[:1500]}
+                point_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{record['rel_path']}|{record['doc_hash']}|{chunk['chunk_idx']}"))
+                points.append(qmodels.PointStruct(id=point_id, vector=[float(x) for x in vector], payload=payload))
+            client.upsert(CFG.uploads_collection, wait=True, points=points)
+            self._update(job, progress=0.2 + 0.7 * min(1.0, (start + batch) / len(chunks)))
 
-        if fast == "cuda" and not CFG.embed_on_gpu:
+        # 4. Give the graphics card back to the answer model.
+        if device == "cuda" and not CFG.embed_on_gpu:
             with MODEL_LOCK:                # questions load a fresh one into main memory, so the card is free again
                 _embedder.cache_clear()
                 del embedder
                 torch.cuda.empty_cache()
 
+        # 5. Keyword index, and forget old cached answers.
         self._update(job, stage="building the keyword index", progress=0.95)
         self._rebuild_keywords()
         CACHE.clear()
@@ -202,15 +250,13 @@ class UploadManager:
 
     def _rebuild_keywords(self) -> None:
         from .search import _client
-        client = _client()
-        docs, offset = [], None
-        if client.collection_exists(CFG.uploads_collection):
-            while True:
-                points, offset = client.scroll(CFG.uploads_collection, limit=500, offset=offset, with_payload=["text"], with_vectors=False)
-                docs += [{"id": str(p.id), "text": (p.payload or {}).get("text", ""), "metadata": {}} for p in points]
-                if offset is None:
-                    break
-        rebuild_bm25_index(CFG.uploads_collection, [d for d in docs if d["text"]])
+        docs = []
+        if _client().collection_exists(CFG.uploads_collection):
+            for point in self._all_points(with_payload=["text"]):
+                text = (point.payload or {}).get("text", "")
+                if text:
+                    docs.append({"id": str(point.id), "text": text, "metadata": {}})
+        rebuild_bm25_index(CFG.uploads_collection, docs)
 
 
 UPLOADS = UploadManager()

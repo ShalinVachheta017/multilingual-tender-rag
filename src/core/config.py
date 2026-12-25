@@ -124,7 +124,9 @@ class AppConfig(BaseSettings):
 
     def bm25_path_for(self, collection: str) -> Path:
         """Keyword index file. One per collection, so indexes of different experiments never mix."""
-        suffix = f"_ng{self.bm25_ngram}" if self.bm25_ngram else ""
+        suffix = ""
+        if self.bm25_ngram:
+            suffix = f"_ng{self.bm25_ngram}"
         return self.state_dir / f"bm25_{collection}{suffix}.pkl"
 
     @property

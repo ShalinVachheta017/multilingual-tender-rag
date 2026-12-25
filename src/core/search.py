@@ -51,12 +51,22 @@ def in_own_thread(make):
 
 @lru_cache(maxsize=1)
 def _embedder() -> SentenceTransformer:
+    """The embedding model (BGE-M3). Loaded once."""
     import torch
-    device = "cuda" if CFG.embed_on_gpu and torch.cuda.is_available() else "cpu"
+    if CFG.embed_on_gpu and torch.cuda.is_available():
+        device = "cuda"
+        number_type = torch.float16
+    else:
+        device = "cpu"
+        number_type = torch.bfloat16
     # Half the memory of full precision, and the same vectors to three digits. On the processor bfloat16 is also twice as fast.
-    kwargs = {"model_kwargs": {"dtype": torch.float16 if device == "cuda" else torch.bfloat16}}
-    return in_own_thread(lambda: SentenceTransformer(CFG.embed_model, revision=CFG.embed_revision,
-                                                     trust_remote_code=CFG.embed_trust_remote_code, device=device, **kwargs))
+
+    def load():
+        return SentenceTransformer(CFG.embed_model, revision=CFG.embed_revision,
+                                   trust_remote_code=CFG.embed_trust_remote_code, device=device,
+                                   model_kwargs={"dtype": number_type})
+
+    return in_own_thread(load)
 
 
 @lru_cache(maxsize=16)
@@ -88,7 +98,8 @@ def index_version(collections) -> str:
     parts = []
     for name in sorted(collections):
         try:
-            parts.append(f"{name}:{_client().get_collection(name).points_count}")
+            count = _client().get_collection(name).points_count
+            parts.append(f"{name}:{count}")
         except Exception:
             parts.append(f"{name}:missing")
     return "|".join(parts)
@@ -102,28 +113,41 @@ def index_version(collections) -> str:
 def known_tender_ids() -> frozenset:
     """Tender ids = the folder names under extract_dir (one folder per tender)."""
     try:
-        return frozenset(p.name for p in CFG.extract_dir.iterdir() if p.is_dir() and p.name.isdigit())
+        ids = []
+        for path in CFG.extract_dir.iterdir():
+            if path.is_dir() and path.name.isdigit():
+                ids.append(path.name)
+        return frozenset(ids)
     except OSError:
         return frozenset()
 
 
 def detect_tender_id(query: str) -> Optional[str]:
-    """Return the 8-digit tender id in the query ("DTAD-ID 20046891", "Tender ...", "Vergabe ...", just the number,
-    or any 8-digit number that is a known tender, e.g. "... (20047432)"). Dates like 20230406 are not tenders."""
+    """Return the 8-digit tender id in the query, or None.
+
+    Accepted: "DTAD-ID 20046891", "Tender ...", "Vergabe ...", just the number, or any 8-digit number
+    that is a known tender, e.g. "... (20047432)". Dates like 20230406 are not tenders.
+    """
     match = re.search(r"(?:DTAD-ID|Tender|Vergabe)\s*(\d{8})", query, re.IGNORECASE)
     if match:
         return match.group(1)
     if re.fullmatch(r"\d{8}", query.strip()):
         return query.strip()
     known = known_tender_ids()
-    return next((n for n in re.findall(r"(?<!\d)(\d{8})(?!\d)", query) if n in known), None)
+    for number in re.findall(r"(?<!\d)(\d{8})(?!\d)", query):
+        if number in known:
+            return number
+    return None
 
 
 @lru_cache(maxsize=1000)
 def _embed_cached(text: str) -> tuple:
     with MODEL_LOCK:
-        vec = _embedder().encode([CFG.embed_query_prefix + text], normalize_embeddings=True, convert_to_numpy=True)[0]
-    return tuple(float(x) for x in vec)
+        vectors = _embedder().encode([CFG.embed_query_prefix + text], normalize_embeddings=True, convert_to_numpy=True)
+    numbers = []
+    for value in vectors[0]:
+        numbers.append(float(value))
+    return tuple(numbers)                    # a tuple, so the cached value cannot be changed by a caller
 
 
 def embed_query(text: str) -> List[float]:
@@ -133,8 +157,17 @@ def embed_query(text: str) -> List[float]:
 
 def detect_tender_ids(query: str) -> List[str]:
     """Every tender named in the query, in order ("which ends later: 20046977 or 20046645?")."""
-    first, known = detect_tender_id(query), known_tender_ids()
-    return list(dict.fromkeys([n for n in re.findall(r"(?<!\d)(\d{8})(?!\d)", query) if n in known] or ([first] if first else [])))
+    known = known_tender_ids()
+    found = []
+    for number in re.findall(r"(?<!\d)(\d{8})(?!\d)", query):
+        if number in known and number not in found:
+            found.append(number)
+    if found:
+        return found
+    first = detect_tender_id(query)          # "Tender 12345678" also counts when the folder is unknown
+    if first:
+        return [first]
+    return []
 
 
 # ---------------------------------------------------------------------------
@@ -147,41 +180,56 @@ def search_dense(query_text: str, limit: Optional[int] = None, min_score: Option
     collection = collection or CFG.qdrant_collection
     _check_collection(collection)
     limit = int(limit or CFG.topk_candidate)
-    qv = embed_query(query_text)
+    query_vector = embed_query(query_text)
 
     tender_id = tender_id or detect_tender_id(query_text)
     if tender_id:
-        res = _client().query_points(
+        same_tender = qmodels.FieldCondition(key="dtad_id", match=qmodels.MatchValue(value=tender_id))
+        result = _client().query_points(
             collection_name=collection,
-            query=qv,
-            query_filter=qmodels.Filter(
-                must=[qmodels.FieldCondition(key="dtad_id", match=qmodels.MatchValue(value=tender_id))]
-            ),
+            query=query_vector,
+            query_filter=qmodels.Filter(must=[same_tender]),
             limit=limit,
             with_payload=True,
         ).points
-        if res or collection != CFG.uploads_collection:   # uploaded documents carry no tender id
-            return res
+        if result or collection != CFG.uploads_collection:   # uploaded documents carry no tender id
+            return result
 
-    res = _client().query_points(
-        collection_name=collection, query=qv, limit=limit, with_payload=True
+    result = _client().query_points(
+        collection_name=collection, query=query_vector, limit=limit, with_payload=True
     ).points
-    threshold = CFG.min_score if min_score is None else float(min_score)
-    if threshold > 0:
-        res = [r for r in res if r.score is not None and r.score >= threshold]
-    return res
+    if min_score is None:
+        threshold = CFG.min_score
+    else:
+        threshold = float(min_score)
+    if threshold <= 0:
+        return result
+    good = []
+    for point in result:
+        if point.score is not None and point.score >= threshold:
+            good.append(point)
+    return good
 
 
 def rrf(result_sets: List[Sequence], k: int = 60) -> list:
-    """Reciprocal Rank Fusion: merge ranked lists (items need `.id`) into one ranked list."""
+    """Reciprocal Rank Fusion: merge ranked lists (items need `.id`) into one ranked list.
+
+    Each list gives an item 1 / (k + place) points. The scores of the lists are not used.
+    """
     scores: Dict[str, float] = {}
     items: Dict[str, Any] = {}
     for results in result_sets:
-        for rank, item in enumerate(results, start=1):
-            pid = str(item.id)
-            scores[pid] = scores.get(pid, 0.0) + 1.0 / (k + rank)
-            items.setdefault(pid, item)
-    return sorted(items.values(), key=lambda item: scores[str(item.id)], reverse=True)
+        for place, item in enumerate(results, start=1):
+            point_id = str(item.id)
+            if point_id not in scores:
+                scores[point_id] = 0.0
+                items[point_id] = item
+            scores[point_id] += 1.0 / (k + place)
+
+    def points_of(item):
+        return scores[str(item.id)]
+
+    return sorted(items.values(), key=points_of, reverse=True)
 
 
 def search_keywords(query_text: str, limit: int, collection: Optional[str] = None, tender_id: Optional[str] = None) -> List[ScoredHit]:
@@ -189,14 +237,21 @@ def search_keywords(query_text: str, limit: int, collection: Optional[str] = Non
     from .hybrid_search import search_bm25
 
     collection = collection or CFG.qdrant_collection
-    bm25 = search_bm25(query_text, top_k=limit, collection=collection, tender_id=tender_id)  # [(point_id, bm25_score), ...] best first
+    bm25 = search_bm25(query_text, top_k=limit, collection=collection, tender_id=tender_id)  # [(point_id, score), ...] best first
     if not bm25:
         return []
-    points = {str(p.id): p for p in _client().retrieve(
-        collection_name=collection, ids=[pid for pid, _ in bm25], with_payload=True)}
+    wanted_ids = []
+    for point_id, score in bm25:
+        wanted_ids.append(point_id)
+    points = {}
+    for point in _client().retrieve(collection_name=collection, ids=wanted_ids, with_payload=True):
+        points[str(point.id)] = point
     # Keep BM25's order (Qdrant's retrieve() does not).
-    return [ScoredHit(id=pid, score=score, payload=points[str(pid)].payload or {})
-            for pid, score in bm25 if str(pid) in points]
+    hits = []
+    for point_id, score in bm25:
+        if str(point_id) in points:
+            hits.append(ScoredHit(id=point_id, score=score, payload=points[str(point_id)].payload or {}))
+    return hits
 
 
 def search_hybrid(query_text: str, limit: Optional[int] = None, collection: Optional[str] = None, tender_id: Optional[str] = None):

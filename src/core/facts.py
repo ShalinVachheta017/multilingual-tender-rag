@@ -39,28 +39,42 @@ FIELDS: Dict[str, Dict[str, Any]] = {
 
 def extract(record: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The facts in one prepared document (see prepare.py): field, date, page range and the line as written."""
-    facts, seen = [], set()
+    facts = []
+    seen = set()
     for chunk in record["chunks"]:
         for field, spec in FIELDS.items():
-            for m in spec["written"].finditer(chunk["text"]):
-                day, month, year = int(m[1]), int(m[2]), int(m[3])
+            for match in spec["written"].finditer(chunk["text"]):
+                day, month, year = int(match[1]), int(match[2]), int(match[3])
                 if not (1 <= day <= 31 and 1 <= month <= 12):
                     continue
-                value = f"{day:02d}.{month:02d}.{year + 2000 if year < 100 else year}"
-                if (field, value) not in seen:                       # overlapping chunks repeat the same line
-                    seen.add((field, value))
-                    facts.append({"field": field, "value": value, "quote": " ".join(m.group().split()), "rel_path": record["rel_path"],
-                                  "page_start": chunk["page_start"], "page_end": chunk["page_end"]})
+                if year < 100:                                       # "23" means 2023
+                    year += 2000
+                value = f"{day:02d}.{month:02d}.{year}"
+                if (field, value) in seen:                           # overlapping chunks repeat the same line
+                    continue
+                seen.add((field, value))
+                facts.append({"field": field, "value": value, "quote": " ".join(match.group().split()),
+                              "rel_path": record["rel_path"], "page_start": chunk["page_start"], "page_end": chunk["page_end"]})
     return facts
 
 
 def by_support(facts: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """One entry per value, the value found in most documents first."""
     groups: Dict[str, List[Dict[str, Any]]] = {}
-    for f in facts:
-        groups.setdefault(f["value"], []).append(f)
-    return [{**g[0], "documents": len({f["rel_path"] for f in g})} for g in
-            sorted(groups.values(), key=lambda g: -len({f["rel_path"] for f in g}))]
+    for fact in facts:
+        groups.setdefault(fact["value"], []).append(fact)
+
+    entries = []
+    for group in groups.values():
+        files = set()
+        for fact in group:
+            files.add(fact["rel_path"])
+        entries.append({**group[0], "documents": len(files)})
+
+    def document_count(entry):
+        return entry["documents"]
+
+    return sorted(entries, key=document_count, reverse=True)
 
 
 def facts_path(collection: str):
@@ -70,7 +84,9 @@ def facts_path(collection: str):
 def facts_version(collection: str) -> float:
     """When the facts file was written; 0 when there is none."""
     path = facts_path(collection)
-    return path.stat().st_mtime if path.exists() else 0.0
+    if not path.exists():
+        return 0.0
+    return path.stat().st_mtime
 
 
 @lru_cache(maxsize=8)
@@ -87,7 +103,12 @@ def load(collection: str) -> Dict[str, List[Dict[str, Any]]]:
 
 
 def asked_fields(question: str) -> List[str]:
-    return [name for name, spec in FIELDS.items() if spec["asked"].search(question)]
+    """Which stored dates the question asks for, for example ["submission"]."""
+    fields = []
+    for name, spec in FIELDS.items():
+        if spec["asked"].search(question):
+            fields.append(name)
+    return fields
 
 
 _QUOTED = re.compile(r'[„“”"«»][^„“”"«»]*[„“”"«»]')
@@ -124,35 +145,78 @@ def direct_answer(question: str, tender_ids: Sequence[str], facts: Sequence[Dict
     fields = asked_fields(_QUOTED.sub(" ", question))
     if not tender_ids or not only_about_dates(question):
         return ""
-    say, parts = _SAY[lang], []
+    say = _SAY[lang]
+
+    def as_sortable(row):
+        """(tender id, [(date, source number)]) -> ["2023", "06", "03"], so dates sort correctly."""
+        first_date = row[1][0][0]
+        return first_date.split(".")[::-1]
+
+    sentences = []
     for field in fields:
+        # For every tender: its stored values of this field, with their source numbers.
         rows = []
-        for tid in tender_ids:
-            found = [(f["value"], n) for n, f in enumerate(facts, start=1) if f["tender_id"] == tid and f["field"] == field]
+        for tender_id in tender_ids:
+            found = []
+            for number, fact in enumerate(facts, start=1):
+                if fact["tender_id"] == tender_id and fact["field"] == field:
+                    found.append((fact["value"], number))
             if not found:
                 return ""
-            rows.append((tid, found))
-        clear = len(rows) > 1 and all(len(found) == 1 for _, found in rows)
-        day = lambda row: row[1][0][0].split(".")[::-1]  # noqa: E731
-        if clear:
-            rows.sort(key=day, reverse=not _EARLIEST.search(question))
-        days = sorted(map(day, rows))
-        for tid, found in rows:
-            text = say[field].format(", ".join(f"{value} [{n}]" for value, n in found))
-            notes = [say["differ"]] if len(found) > 1 else []
-            if clear and day((tid, found)) in (days[0], days[-1]):
-                notes.append(say["same" if days[0] == days[-1] else "latest" if day((tid, found)) == days[-1] else "earliest"])
-            parts.append((f"{tid}: " if len(rows) > 1 else "") + text + (f" ({', '.join(notes)})" if notes else "") + ".")
-    return "\n".join(parts)
+            rows.append((tender_id, found))
+
+        # Two or more tenders with one date each can be compared.
+        comparable = len(rows) > 1
+        for tender_id, found in rows:
+            if len(found) != 1:
+                comparable = False
+        if comparable:
+            latest_first = not _EARLIEST.search(question)
+            rows.sort(key=as_sortable, reverse=latest_first)
+        all_days = sorted(as_sortable(row) for row in rows)
+
+        for tender_id, found in rows:
+            values = []
+            for value, number in found:
+                values.append(f"{value} [{number}]")
+            sentence = say[field].format(", ".join(values))
+
+            notes = []
+            if len(found) > 1:
+                notes.append(say["differ"])
+            day = as_sortable((tender_id, found))
+            if comparable and day in (all_days[0], all_days[-1]):
+                if all_days[0] == all_days[-1]:
+                    notes.append(say["same"])
+                elif day == all_days[-1]:
+                    notes.append(say["latest"])
+                else:
+                    notes.append(say["earliest"])
+
+            if len(rows) > 1:
+                sentence = f"{tender_id}: " + sentence
+            if notes:
+                sentence += f" ({', '.join(notes)})"
+            sentences.append(sentence + ".")
+    return "\n".join(sentences)
 
 
 def facts_for(question: str, tender_ids: Sequence[str], collection: str, per_field: int = 2) -> List[Dict[str, Any]]:
     """The stored facts that answer a question about a deadline of the named tenders (empty for every other question)."""
-    if _OTHER_DATE.search(_QUOTED.sub(" ", question)):      # the stored deadline would only lead the model to a wrong answer
+    bare = _QUOTED.sub(" ", question)
+    if _OTHER_DATE.search(bare):      # the stored deadline would only lead the model to a wrong answer
         return []
     store = load(collection)
-    return [{**f, "tender_id": tid} for tid in tender_ids for field in asked_fields(_QUOTED.sub(" ", question))
-            for f in by_support([f for f in store.get(tid, []) if f["field"] == field])[:per_field]]
+    result = []
+    for tender_id in tender_ids:
+        for field in asked_fields(bare):
+            matching = []
+            for fact in store.get(tender_id, []):
+                if fact["field"] == field:
+                    matching.append(fact)
+            for fact in by_support(matching)[:per_field]:
+                result.append({**fact, "tender_id": tender_id})
+    return result
 
 
 # ─── The tender's row in the metadata table: issuer, title, place, procedure ──────────────────────────────────────────
@@ -182,7 +246,9 @@ def issuer_name(entry: str) -> str:
     """The authority without its address. Empty when the two cannot be told apart, so the model reads the entry instead."""
     name = _ADDRESS.split(_FORM_WORDS.sub("", entry), maxsplit=1)[0]
     name = _STREET.sub("", name).strip(" ;,:-")
-    return "" if re.search(r"\d|@|www\.", name) or len(name) > 120 else name
+    if re.search(r"\d|@|www\.", name) or len(name) > 120:
+        return ""
+    return name
 
 
 def table_values(question: str, row: Dict[str, Any]) -> List[str]:
@@ -191,10 +257,27 @@ def table_values(question: str, row: Dict[str, Any]) -> List[str]:
     Strict on purpose: every word of the question must be a known one, so "Which e-mail has the Vergabestelle?" goes to the model.
     """
     bare = _QUOTED.sub(" ", question)
-    fields = [key for key, asked in _TABLE.items() if asked.search(bare)]
-    if not set(re.findall(r"[^\W\d_]+", bare.lower())) <= _TABLE_WORDS:
+    fields = []
+    for key, asked in _TABLE.items():
+        if asked.search(bare):
+            fields.append(key)
+    words = set(re.findall(r"[^\W\d_]+", bare.lower()))
+    if not words <= _TABLE_WORDS:                        # a word we do not know
         return []
-    if len(fields) != 1 and not (len(fields) > 1 and re.search(r"\b(?:und|and)\b", bare, re.I)):   # "where is the authority?" is neither field
+    if not fields:
         return []
-    values = [issuer_name(str(row.get(k) or "")) if k == "vergabestelle_komplett" else str(row.get(k) or "").strip() for k in fields]
-    return values if all(values) else []
+    # Two fields only when joined by "and": "where is the authority?" is neither field.
+    if len(fields) > 1 and not re.search(r"\b(?:und|and)\b", bare, re.I):
+        return []
+
+    values = []
+    for key in fields:
+        value = str(row.get(key) or "")
+        if key == "vergabestelle_komplett":
+            value = issuer_name(value)
+        else:
+            value = value.strip()
+        if not value:
+            return []
+        values.append(value)
+    return values

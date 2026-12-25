@@ -29,8 +29,12 @@ async def lifespan(app):
     """Load the models in the background at start, so the first user does not wait for them."""
     def warm():
         from src.core.qa import warm_up
-        seconds = warm_up()
-        WARM.update(done=True, failed=[name for name, s in seconds.items() if s is None])
+        seconds = warm_up()                              # model name -> load time, None when it failed
+        failed = []
+        for name, took in seconds.items():
+            if took is None:
+                failed.append(name)
+        WARM.update(done=True, failed=failed)
         logger.info("warm-up done: %s", seconds)
     threading.Thread(target=warm, daemon=True, name="warm-up").start()
     yield
@@ -82,8 +86,9 @@ def health_check():
     from src.core.config import CFG
     from src.core.search import _client
     try:
-        known = _client().collection_exists(CFG.qdrant_collection)
-        points = _client().get_collection(CFG.qdrant_collection).points_count or 0 if known else 0
+        points = 0
+        if _client().collection_exists(CFG.qdrant_collection):
+            points = _client().get_collection(CFG.qdrant_collection).points_count or 0
     except Exception as e:
         logger.warning("health check: Qdrant does not answer: %s", e)
         return JSONResponse(status_code=503, content={"status": "unhealthy", "detail": "Qdrant does not answer."})

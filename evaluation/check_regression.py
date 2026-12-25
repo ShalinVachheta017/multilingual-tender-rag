@@ -21,7 +21,8 @@ def main() -> int:
     p.add_argument("new")
     p.add_argument("--tolerance", type=float, default=0.05)
     args = p.parse_args()
-    before, after = (json.loads(Path(f).read_text(encoding="utf-8")) for f in (args.baseline, args.new))
+    before = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+    after = json.loads(Path(args.new).read_text(encoding="utf-8"))
     for key in ("dataset", "split"):
         if before.get(key) != after.get(key):
             sys.exit(f"Not comparable: {key} is {before.get(key)!r} and {after.get(key)!r}")
@@ -30,13 +31,19 @@ def main() -> int:
     for group in old:
         if group not in new:
             continue
-        for m in METRICS:
-            delta = new[group][m] - old[group][m]
+        for metric in METRICS:
+            delta = new[group][metric] - old[group][metric]
             bad = delta < -args.tolerance - 1e-9     # with 20 questions one question is exactly 0.05
-            failed |= bad
-            print(f"{'FAIL' if bad else 'ok  '} {group:4} {m:18} {old[group][m]:.3f} -> {new[group][m]:.3f} ({delta:+.3f})")
-    print("regression found" if failed else "no regression")
-    return 1 if failed else 0
+            mark = "ok  "
+            if bad:
+                mark = "FAIL"
+                failed = True
+            print(f"{mark} {group:4} {metric:18} {old[group][metric]:.3f} -> {new[group][metric]:.3f} ({delta:+.3f})")
+    if failed:
+        print("regression found")
+        return 1
+    print("no regression")
+    return 0
 
 
 if __name__ == "__main__":

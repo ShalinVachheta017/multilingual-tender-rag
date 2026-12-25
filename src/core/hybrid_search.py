@@ -38,18 +38,22 @@ def tokenize_german(text: str) -> List[str]:
     - Removes stopwords
     - Keeps alphanumeric tokens (≥2 chars)
     """
-    text = text.lower()
-    # Split on non-alphanumeric (keeps digits)
-    tokens = re.findall(r'\w+', text)
-    # Filter stopwords and very short tokens
-    words = [t for t in tokens if len(t) >= 2 and t not in GERMAN_STOPWORDS]
-    n = CFG.bm25_ngram
-    if not n:
+    words = []
+    for token in re.findall(r'\w+', text.lower()):     # letters and digits
+        if len(token) >= 2 and token not in GERMAN_STOPWORDS:
+            words.append(token)
+
+    size = CFG.bm25_ngram
+    if not size:
         return words
     # German compounds: "baustelleneinrichtung" shares 5-grams with "baustelle", so the parts can match.
     # ponytail: plain character n-grams, not a real decompounder; try one (and a stemmer) if this helps.
-    grams = [w[i:i + n] for w in words if len(w) > n + 2 and not w.isdigit() for i in range(len(w) - n + 1)]
-    return words + grams
+    pieces = []
+    for word in words:
+        if len(word) > size + 2 and not word.isdigit():
+            for start in range(len(word) - size + 1):
+                pieces.append(word[start:start + size])
+    return words + pieces
 
 
 # ─── BM25 Index Class ───────────────────────────────────────────────────────
@@ -120,52 +124,63 @@ class BM25Index:
     def _scores(self, query_tokens: List[str]) -> np.ndarray:
         """The scores of BM25Okapi.get_scores, read from a table word -> passages. The library looks at every passage for every word."""
         if self._postings is None:
-            found: Dict[str, Tuple[List[int], List[int]]] = {}
-            for n, counts in enumerate(self.bm25.doc_freqs):
-                for word, count in counts.items():
-                    docs, freqs = found.setdefault(word, ([], []))
-                    docs.append(n)
-                    freqs.append(count)
-            self._postings = {w: (np.array(d, dtype=np.int32), np.array(c, dtype=np.float32)) for w, (d, c) in found.items()}
-        b, scores = self.bm25, np.zeros(len(self.doc_ids))
-        weight = b.k1 * (1 - b.b + b.b * np.array(b.doc_len) / b.avgdl)
+            self._postings = self._build_postings()
+        bm25 = self.bm25
+        scores = np.zeros(len(self.doc_ids))
+        length_weight = bm25.k1 * (1 - bm25.b + bm25.b * np.array(bm25.doc_len) / bm25.avgdl)    # long passages count less
         for word in query_tokens:
             if word in self._postings:
-                docs, freqs = self._postings[word]
-                scores[docs] += (b.idf.get(word) or 0) * freqs * (b.k1 + 1) / (freqs + weight[docs])
+                docs, counts = self._postings[word]
+                rarity = bm25.idf.get(word) or 0                                                 # rare words count more
+                scores[docs] += rarity * counts * (bm25.k1 + 1) / (counts + length_weight[docs])
         return scores
+
+    def _build_postings(self) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
+        """word -> (numbers of the passages that contain it, how often in each)."""
+        found: Dict[str, Tuple[List[int], List[int]]] = {}
+        for passage_number, word_counts in enumerate(self.bm25.doc_freqs):
+            for word, count in word_counts.items():
+                if word not in found:
+                    found[word] = ([], [])
+                found[word][0].append(passage_number)
+                found[word][1].append(count)
+        postings = {}
+        for word, (docs, counts) in found.items():
+            postings[word] = (np.array(docs, dtype=np.int32), np.array(counts, dtype=np.float32))
+        return postings
 
     def search(self, query: str, top_k: int = 100, tender_id: Optional[str] = None) -> List[Tuple[str, float]]:
         """
         Search BM25 index with query.
-        
+
         Args:
             query: Search query string
             top_k: Number of results to return
             tender_id: Only passages of this tender (chosen before the cut to top_k, so other tenders cannot use up the places)
-        
+
         Returns:
             List of (doc_id, score) tuples, sorted by score descending
         """
         if not self._is_built or self.bm25 is None:
             raise RuntimeError("BM25 index not built. Call build_index() first.")
-        
-        # Tokenize query
+
         query_tokens = tokenize_german(query)
-        
         if not query_tokens:
-            # Empty query after tokenization
             return []
-        
-        scores = self._scores(query_tokens)
-        
-        # Sort by score and return top_k
-        # A score of 0 means no word in common: that is no keyword hit.
-        scored_docs = [(doc_id, float(s)) for doc_id, s in zip(self.doc_ids, scores)
-                       if s > 0 and (tender_id is None or self.doc_metadata.get(doc_id, {}).get("dtad_id") == tender_id)]
-        scored_docs.sort(key=lambda x: x[1], reverse=True)
-        
-        return scored_docs[:top_k]
+
+        hits = []
+        for doc_id, score in zip(self.doc_ids, self._scores(query_tokens)):
+            if score <= 0:                                   # no word in common: that is no keyword hit
+                continue
+            if tender_id is not None and self.doc_metadata.get(doc_id, {}).get("dtad_id") != tender_id:
+                continue
+            hits.append((doc_id, float(score)))
+
+        def score_of(hit):
+            return hit[1]
+
+        hits.sort(key=score_of, reverse=True)
+        return hits[:top_k]
     
     def save(self, filepath: Path) -> None:
         """Save BM25 index to disk."""
