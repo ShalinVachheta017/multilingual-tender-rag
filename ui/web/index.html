@@ -12,19 +12,26 @@
 <a class="skip" href="#view">Skip to content</a>
 
 <header class="top">
-  <a class="brand" href="#/" aria-label="PageProof, all tenders">
+  <button class="icon-btn" id="side-open" type="button" aria-label="Show the tenders" aria-expanded="false" aria-controls="side">
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+  </button>
+  <strong>PageProof</strong>
+</header>
+
+<aside class="side" id="side" aria-label="Tenders and documents">
+  <a class="brand" href="#/" aria-label="PageProof, start">
     <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0e5a5e"/><path d="M6 8h12M6 16h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M6 12h12" stroke="#ffe25e" stroke-width="3.4"/></svg>
     <span>PageProof</span>
   </a>
   <nav class="nav" aria-label="Main">
-    <a href="#/" data-nav="tenders">Tenders</a>
-    <a href="#/ask" data-nav="ask">Ask all</a>
+    <a href="#/" data-nav="ask">Ask all tenders</a>
     <a href="#/documents" data-nav="documents">My documents</a>
   </nav>
-  <button class="icon-btn" id="settings-btn" type="button" aria-label="Settings">
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>
-  </button>
-</header>
+  <div class="finder" id="finder"></div>
+  <ul class="tenders" id="tenders"></ul>
+  <button class="side-foot" id="settings-btn" type="button">Settings</button>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
 
 <p class="banner" id="banner" role="status" hidden></p>
 
