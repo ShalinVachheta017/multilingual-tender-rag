@@ -108,12 +108,17 @@ Review of the whole repository on 25 December 2026 (code, evaluation, API and we
 - [x] With Ollama down, the app translates with the small model and shows the closest lines
 - [x] Slow answers explained and fixed: gemma3 without its picture part, from 9 to 13 s down to about 2 s
 - [x] Embedding models compared again: BGE-M3 stays, Arctic ties ([details](docs/EMBEDDING_MODELS.md))
-- [x] Corrective and agentic RAG considered, not built: in 11 of 13 wrong answers the page was already found, and only 7 of 111 missed pages would start a second search
+- [x] Corrective and agentic RAG measured, not built:
+  - in 11 of 13 wrong answers the page was already found, so a second search cannot help there
+  - an automatic second search inside the likely tenders: right page in the top 5 for 85 of 160 questions, before and after
+  - asking the model again after "not found", one passage at a time: 10 refusals turned into answers, only 3 of them right
+- [x] When a question names no tender and nothing is found, the app offers the likely tenders to choose from: 95 of 160 instead of 85 when the right one is chosen
+- [x] Less graphics memory: about 5.2 GB in total while answering, nothing from PageProof after 5 minutes without a question ([details](docs/EMBEDDING_MODELS.md))
+- [x] New web app layout: tender list, chat and PDF page in one window, dark mode, phone, a Stop button
 
 Known limits, to pick up later in this order:
 
 - [ ] New sealed questions, some without a tender id, with every page that holds the answer
-- [ ] When a question names no tender, offer the likely ones to choose from
 - [ ] Tables and sums (q11), Word/Excel/GAEB files and 50 inner zip files not in the live index
 - [ ] A planted line can still make the model say "not found" (1 of 12 attacks); none could change an answer
 - [ ] Load test and robustness test again with the current code; no follow-up questions; one shared key

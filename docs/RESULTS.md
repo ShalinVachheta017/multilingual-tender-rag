@@ -26,6 +26,8 @@ Written by a language model and **not checked by hand**: only for comparing sett
 
 | Run | Mode | Split | n | Tender @5 | Page @1 | Page @5 | Page MRR | p50 s | p95 s |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `hard_320_all_tender_bge-m3_v4_light_rr20` * | pipeline, rerank True, dual True, pool 100 | all | 320 | 90% | 38% | 63% | 0.49 | 0.831 | 1.616 |
+| `hard_320_all_tender_bge-m3_v4_light_rr40` * | pipeline, rerank True, dual True, pool 100 | all | 320 | 91% | 39% | 65% | 0.50 | 1.092 | 1.883 |
 | `hard_320_dev_tender_arctic-l-v2_v1_dense` * | dense-only, rerank None, dual None, pool 100 | dev | 320 | 88% | 28% | 56% | 0.40 | 0.057 | 0.081 |
 | `hard_320_dev_tender_arctic-l-v2_v1_pipeline` * | pipeline, rerank True, dual True, pool 100 | dev | 320 | 90% | 43% | 65% | 0.53 | 1.059 | 1.836 |
 | `hard_320_dev_tender_arctic-l-v2_v4_dense` | dense-only, rerank None, dual None, pool 100 | dev | 320 | 87% | 30% | 54% | 0.40 | 0.057 | 0.082 |
@@ -49,6 +51,7 @@ Written by a language model and **not checked by hand**: only for comparing sett
 | `answers_g_de_en_48_dev_gemma3-4b_v21-fixes` * | gemma3:4b | 32 | 75% | 61% (18) | 7% | 100% (4) | 9.385 | 30.639 |
 | `answers_g_de_en_48_dev_gemma3-text-4b_after-v2.0_arctic-l-v2` | gemma3-text:4b | 32 | 75% | 68% (19) | 4% | 100% (4) | 2.204 | 7.448 |
 | `answers_g_de_en_48_dev_gemma3-text-4b_after-v2.0_bge-m3` | gemma3-text:4b | 32 | 75% | 68% (19) | 4% | 100% (4) | 2.088 | 6.856 |
+| `answers_g_de_en_48_dev_gemma3-text-4b_less-gpu` * | gemma3-text:4b | 32 | 75% | 68% (19) | 4% | 100% (4) | 3.367 | 10.145 |
 | `answers_g_de_en_48_dev_granite4-1b-h_after-v2.0_bge-m3` | granite4:1b-h | 32 | 68% | 63% (19) | 4% | 100% (4) | 2.271 | 7.063 |
 | `answers_g_de_en_48_dev_qwen2.5-1.5b` * | qwen2.5:1.5b | 32 | 32% | 80% (10) | 61% | 100% (4) | 3.068 | 5.561 |
 | `answers_g_de_en_48_dev_qwen3.5-2b_after-v2.0_bge-m3` | qwen3.5:2b | 32 | 68% | 88% (17) | 11% | 100% (4) | 2.796 | 7.838 |

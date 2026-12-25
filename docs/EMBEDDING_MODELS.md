@@ -49,7 +49,9 @@ BGE-M3 against Jina v3 in the full search: 16 facts to 7 for the top 5 (p = 0.09
 
 All three refused the 4 trick questions, and all three took between 2 and 3 seconds for a typical question. Code answers part of the 28 questions, so the gap between the models is larger than it looks.
 
-**The 4B model was never too big for the GPU.** Ollama also loaded its picture part, about 0.9 GB that PageProof does not use. With the search models this overfilled the 8 GB card, Windows moved memory in and out, and a typical answer took 9 to 13 s. Without the picture part it takes about 2 s, with the same number of right answers. [text_only_model.py](../scripts/deployment/text_only_model.py) makes that copy.
+**The 4B model was never too big for the GPU.** Ollama also loaded its picture part, about 0.9 GB that PageProof does not use. Together with the search models that was too much for the 8 GB card, Windows moved memory in and out, and a typical answer took 9 to 13 s. Without the picture part it takes 2 to 3 s when the laptop runs at full power, with the same number of right answers. [text_only_model.py](../scripts/deployment/text_only_model.py) makes that copy.
+
+**The search models have less room than the free memory suggests.** The answer model reserves about 3.4 GB, and Windows with other open programs about 2 GB. In my tests the search models could then use only about 1.2 GB before everything became 15 to 300 times slower. So the question is now embedded on the processor (46 ms instead of 17 ms), and only half of the reranker stays on the card (its word table is in main memory, with the same scores). The card holds about 5.2 GB in total while answering. After 5 minutes without a question all models are unloaded, and only the memory of Windows and other programs is left. `RAGBOT_EMBED_ON_GPU` and `RAGBOT_GPU_IDLE_MINUTES` change this.
 
 ## What I learned
 
