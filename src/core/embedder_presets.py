@@ -32,5 +32,5 @@ PRESETS: dict[str, dict[str, str]] = {
 
 
 def env_for(name: str, prefix: str = "tender", version: str = "_v1") -> dict[str, str]:
-    """Environment settings for one model, including its own collection name, e.g. tender_bge-m3_v1."""
-    return {**PRESETS[name], "RAGBOT_QDRANT_COLLECTION": f"{prefix}_{name}{version}"}
+    """Environment settings for one model, including its own collections, e.g. tender_bge-m3_v1."""
+    return {**PRESETS[name], "RAGBOT_QDRANT_COLLECTION": f"{prefix}_{name}{version}", "RAGBOT_UPLOADS_COLLECTION": f"pageproof_uploads_{name}"}

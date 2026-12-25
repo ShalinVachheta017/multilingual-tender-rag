@@ -47,8 +47,11 @@ function banner(text, bad = false) {
 async function checkServer() {
   try {
     const health = await fetch("/health").then((r) => r.json());
+    const missing = (health.failed_to_load || []).filter((m) => m === "embedder" || m === "reranker");
     if (health.status !== "healthy") banner("The document database is not running, so questions cannot be answered right now.", true);
-    else banner(health.models_loaded ? "" : "PageProof is starting. Questions can be answered in about a minute.");
+    else if (!health.models_loaded) banner("PageProof is starting. Questions can be answered in about a minute.");
+    else if (missing.length) banner("A search model could not be loaded, so answers may be missing or weaker. Restart PageProof.", true);
+    else banner(health.points ? "" : "There is no tender library yet. You can add your own files under My documents.");
     return health.models_loaded === true;
   } catch { banner("PageProof is not running. Start it, this page will reconnect by itself.", true); return false; }
 }
@@ -67,7 +70,7 @@ async function showTech() {
   try { info = await api("/info"); } catch (e) { $("tech").replaceChildren(el("p", { className: "muted", textContent: e.message })); return; }
   const l = info.latency || {}, names = { search: "Search", rerank: "Sort by relevance", llm: "Write and check the answer", total: "Whole answer", cached_total: "Repeated question" };
   const cell = (tag, text) => el(tag, { textContent: text });
-  const rows = [["Answer model", info.model], ["Text passages, tenders", info.library.chunks.toLocaleString("en")], ["Text passages, my documents", info.uploads.chunks.toLocaleString("en")],
+  const rows = [["Answer model", info.model || "Switched off"], ["Text passages, tenders", info.library.chunks.toLocaleString("en")], ["Text passages, my documents", info.uploads.chunks.toLocaleString("en")],
     ...Object.keys(names).filter((k) => l[k]).map((k) => [`${names[k]}, typical time`, l[k].p50 < 0.1 ? `${Math.round(l[k].p50 * 1000)} ms` : seconds(l[k].p50)]),
     ["Stored answers", String(info.cache?.entries || 0)]];
   $("tech").replaceChildren(el("table", {}, el("tbody", {}, ...rows.map(([a, b]) => el("tr", {}, cell("td", a), cell("td", b))))),
@@ -83,7 +86,7 @@ async function openDocument(doc, page = 1, quote = "", pageEnd = 0) {
   const request = shown.request = new AbortController();
   if (shown.doc?.rel_path !== doc.rel_path) shown.pages = 0;
   shown.doc = doc; shown.page = page || 1;
-  $("viewer").hidden = false;
+  if ($("viewer").hidden) { shown.opener = document.activeElement; $("viewer").hidden = false; if (!wide.matches) $("viewer-close").focus(); }   // on a small screen it covers the page
   $("viewer-file").textContent = doc.rel_path.split("/").pop(); $("viewer-file").title = doc.rel_path;
   $("viewer-note").textContent = "Loading the page";
   $("page-prev").disabled = $("page-next").disabled = true;
@@ -112,6 +115,8 @@ async function openDocument(doc, page = 1, quote = "", pageEnd = 0) {
 }
 function closeDocument() {
   shown.request?.abort(); shown.doc = null; $("viewer").hidden = true; $("viewer-body").replaceChildren();
+  if (shown.opener?.isConnected && !wide.matches) shown.opener.focus();
+  shown.opener = null;
 }
 /** The original file: a PDF opens in a new tab, anything else is downloaded. */
 async function openFile(doc, page = 1) {
@@ -155,7 +160,7 @@ function proof(data) {
   if (data.reason === "table") return el("p", { className: "muted", textContent: "Read from the tender list and the stored dates by the program, not written by the language model." });
   const box = el("div", { className: "proof" });
   const quoted = data.citations.filter((c) => c.quote);
-  if (!data.verified) box.append(el("p", { className: "proof-none", textContent: data.reason === "no_model" ? "Not an answer: the closest lines the search found. Please read the page." : "No exact proof found. Please read the source before you rely on this." }));
+  if (!data.verified) box.append(el("p", { className: "proof-none", textContent: ["no_model", "model_down"].includes(data.reason) ? "Not an answer: the closest lines the search found. Please read the page." : "No exact proof found. Please read the source before you rely on this." }));
   for (const c of quoted.slice(0, 3)) {
     box.append(el("q", { lang: "de" }, el(data.verified ? "mark" : "span", { textContent: c.quote.replace(/[.\s]{4,}/g, " … ") })),
       el("p", { className: "muted", textContent: c.rel_path ? `${data.verified ? "Word for word in" : "Closest passage in"} ${c.rel_path.split("/").pop()}${c.page_start ? `, page ${c.page_start}` : ""}` : "From the tender notice" }));
@@ -222,7 +227,6 @@ async function ask(question, context, thread, form) {
 
 function showAnswer(box, data, sources, turn, question) {
   const citations = data.citations || [];
-  if (data.text.startsWith("[LLM unavailable")) throw new Error("The answer model is not running, so this question could not be answered.");
   box.dataset.state = data.refused ? "refused" : "done";
   if (data.refused) {
     box.replaceChildren(el("p", { className: "answer-text", textContent: "Not found in the documents." }),
@@ -319,8 +323,11 @@ async function askView(view) {
     ...askArea("all", { scope: "library" }, "What do you want to know?", ["Which tenders are in Leipzig?", "How many tenders are there for roofing work?", "Welche Ausschreibungen haben eine Angebotsfrist im Mai 2023?"]));
 }
 
+const jobs = el("ul", { className: "docs", attrs: { "aria-live": "polite" }, hidden: true });    // uploads in progress; kept when the view changes
+let refreshDocuments = () => {};
+
 async function documentsView(view) {
-  const list = el("ul", { className: "docs" }), jobs = el("ul", { className: "docs", attrs: { "aria-live": "polite" }, hidden: true });
+  const list = el("ul", { className: "docs" });
   const area = askArea("uploads", { scope: "uploads" }, "Ask about your documents", []), h2 = el("h2", { textContent: "Ask about your documents" });
   const load = async () => {
     const { documents } = await api("/documents");
@@ -336,7 +343,8 @@ async function documentsView(view) {
     }));
   };
   const input = el("input", { type: "file", multiple: true, className: "sr", id: "file-input", accept: ".pdf,.docx,.xlsx,.xlsm,.x83", on: { change: () => { [...input.files].forEach(send); input.value = ""; } } });
-  const send = (file) => upload(file, jobs, load);
+  const send = (file) => upload(file);
+  refreshDocuments = load;
   const drop = el("div", { className: "drop", on: {
     dragover: (e) => { e.preventDefault(); drop.dataset.over = ""; }, dragleave: () => { delete drop.dataset.over; },
     drop: (e) => { e.preventDefault(); delete drop.dataset.over; [...e.dataTransfer.files].forEach(send); } } },
@@ -346,7 +354,7 @@ async function documentsView(view) {
   await load();
 }
 
-function upload(file, jobs, onReady) {
+function upload(file) {
   const bar = el("progress", { max: 1, value: 0, attrs: { "aria-label": `Progress of ${file.name}` } }), stage = el("p", { className: "muted", textContent: "Uploading" });
   const item = el("li", {}, el("div", {}, el("strong", { textContent: file.name }), bar, stage));
   jobs.append(item); jobs.hidden = false;
@@ -361,13 +369,14 @@ function upload(file, jobs, onReady) {
     let body = {};
     try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
     if (xhr.status !== 202) { fail(xhr.status === 401 ? "an access key is needed." : body.detail || `error ${xhr.status}`); return; }
-    for (;;) {
-      await new Promise((r) => setTimeout(r, 1200));
+    for (let missed = 0; ;) {
+      await new Promise((r) => setTimeout(r, 1200 * Math.max(1, jobs.children.length) * (missed + 1)));   // many files: ask less often, the server limits requests
       let job;
-      try { job = await api(`/documents/jobs/${body.id}`); } catch (e) { fail(e.message); return; }
+      try { job = await api(`/documents/jobs/${body.id}`); missed = 0; }
+      catch (e) { if (e.message !== "Unknown upload." && ++missed < 6) continue; fail(e.message); return; }
       bar.value = Math.max(0.2, job.progress); stage.textContent = job.stage;
       if (job.status === "failed") { fail(job.error || "it could not be read."); return; }
-      if (job.status === "ready") { close(); if (jobs.isConnected) onReady(); return; }
+      if (job.status === "ready") { close(); if (jobs.isConnected) refreshDocuments(); return; }
     }
   };
   xhr.send(file);
@@ -413,6 +422,7 @@ $("page-zoom").addEventListener("click", () => {
 });
 $("page-next").addEventListener("click", () => openDocument(shown.doc, shown.page + 1));
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewer").hidden && !$("settings").open) closeDocument(); });
+document.querySelector(".skip").addEventListener("click", (e) => { e.preventDefault(); $("view").focus(); });    // "#view" would be read as an address
 addEventListener("hashchange", route);
 route();
 watchServer();

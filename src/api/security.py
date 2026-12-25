@@ -23,7 +23,7 @@ async def verify_api_key(api_key: str = Security(api_key_header)) -> str:
     expected = _configured_key()
     if expected is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "RAGBOT_API_KEY is not set on the server")
-    if not secrets.compare_digest(api_key, expected):
+    if not secrets.compare_digest(api_key.encode(), expected.encode()):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid API key")
     return api_key
 

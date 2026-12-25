@@ -18,11 +18,11 @@ from .across import across
 from .cache import AnswerCache, LatencyStats
 from .citations import Source, best_line, build_sources, cite, render_sources, resolve
 from .config import CFG
-from .facts import direct_answer, facts_path, table_values
+from .facts import direct_answer, facts_version, table_values
 from .guard import asks_for_outcome, without_links
 from .llm import UNAVAILABLE, ask_json, client, llm_options
 from .retrieval import Hit, _reranker, _resolve_collections, _small_translation, closest_lines, german_question, language_of, retrieve_candidates
-from .search import detect_tender_id, detect_tender_ids, index_version
+from .search import MODEL_LOCK, detect_tender_id, detect_tender_ids, index_version
 from .tenders import tenders
 
 logger = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ class Answer:
     text: str
     hits: List[Hit]
     refused: bool
-    reason: str = ""                                          # why it refused: "no_hits", "outcome", "low_rerank_score" or "model"; "table": answered from the tender list; "no_model": the best page only
+    reason: str = ""                                          # why it refused: "no_hits", "outcome", "low_rerank_score" or "model"; "table": answered from the tender list; "no_model": the closest lines only, "model_down": the same because Ollama did not answer
     timings: Dict[str, float] = field(default_factory=dict)   # seconds per stage
     cached: bool = False                                      # True when it came from the answer cache
     citations: List[Dict[str, Any]] = field(default_factory=list)   # file, page and the quoted words, see citations.py
@@ -116,7 +116,8 @@ def _refusal_reason(question: str, hits: List[Hit], cfg) -> str:
     # Uploads may hold an award notice, so this only counts when every passage comes from the library of calls for bids.
     if asks_for_outcome(question) and all(h.payload.get("collection") == cfg.qdrant_collection for h in hits):
         return "outcome"
-    top = hits[0].rerank_score
+    # The list is sorted by reranker score and search place together, so the best reranker score may stand further down.
+    top = max((h.rerank_score for h in hits if h.rerank_score is not None), default=None)
     # A question naming a tender gets that tender's facts card, which the reranker cannot see (it scores page text),
     # so the cut-off only applies to open questions; the model itself must still refuse when the answer is missing.
     tid = detect_tender_id(question)
@@ -127,17 +128,12 @@ def _refusal_reason(question: str, hits: List[Hit], cfg) -> str:
     return ""
 
 
-def _facts_version(cfg) -> float:
-    path = facts_path(cfg.qdrant_collection)
-    return path.stat().st_mtime if path.exists() else 0.0
-
-
 def answer_key(question: str, cfg, limit: Optional[int], model: Optional[str], collections: Sequence[str]) -> str:
     """Everything an answer depends on. A change in any part gives a new key, so a stale answer is never served."""
     material = [" ".join(question.split()).casefold(), sorted(collections), index_version(collections),
                 model or cfg.llm_model, int(limit or cfg.final_k), PROMPT_VERSION, cfg.topk_candidate, cfg.use_rerank,
                 cfg.dual_query, cfg.rerank_weight, cfg.min_rerank_score, cfg.max_context_chars, cfg.llm_num_ctx,
-                cfg.bm25_ngram, cfg.embed_model, cfg.use_facts, _facts_version(cfg), cfg.use_llm]
+                cfg.bm25_ngram, cfg.embed_model, cfg.use_facts, facts_version(cfg.qdrant_collection), cfg.use_llm]
     return hashlib.sha256(json.dumps(material, default=str).encode("utf-8")).hexdigest()
 
 
@@ -149,8 +145,6 @@ def _finish(text: str, question: str, sources: List[Source], hits: List[Hit], ti
     """Turn the model's reply into the final answer: a refusal, or text with checked citations."""
     if is_refusal(text):
         return Answer(REFUSAL[language_of(question)], hits, True, "model", timings)
-    if text.startswith(UNAVAILABLE):
-        return Answer(text, hits, False, "", timings)
     done = resolve(text, question, sources)
     return Answer(without_links(done.text, question), hits, False, "", timings, citations=done.citations, verified=done.verified)
 
@@ -185,9 +179,10 @@ def _across_tenders(question: str, names: Sequence[str], cfg, started: float) ->
 
 
 _READ = {"de": "Das Sprachmodell ist ausgeschaltet. Die passendsten Zeilen stehen hier:", "en": "The answer model is switched off. The closest lines are here:"}
+_READ_DOWN = {"de": "Das Sprachmodell ist nicht erreichbar. Die passendsten Zeilen stehen hier:", "en": "The answer model cannot be reached. The closest lines are here:"}
 
 
-def _best_page(question: str, hits: List[Hit], timings: Dict[str, float], cfg) -> Answer:
+def _best_page(question: str, hits: List[Hit], timings: Dict[str, float], cfg, down: bool = False) -> Answer:
     """Without the model: show the closest lines and their page instead of writing an answer. Never `verified`: nobody checked that it answers the question."""
     pages = [s for s in build_sources(hits, cfg.max_context_chars) if s.hit]
     t0 = time.perf_counter()
@@ -199,9 +194,9 @@ def _best_page(question: str, hits: List[Hit], timings: Dict[str, float], cfg) -
         best = pages[0]
         lines = best_line(best, question, "")
     timings["lines"] = time.perf_counter() - t0
-    done = resolve(f"{_READ[language_of(question)]} [{best.number}]", "", [best])
+    done = resolve(f"{(_READ_DOWN if down else _READ)[language_of(question)]} [{best.number}]", "", [best])
     citations = [{**c, "quote": lines, "quoted_by_model": False} for c in done.citations]
-    return Answer(done.text, hits, False, "no_model", timings, citations=citations)
+    return Answer(done.text, hits, False, "model_down" if down else "no_model", timings, citations=citations)
 
 
 def answer(question: str, cfg=CFG, limit: Optional[int] = None, model: Optional[str] = None,
@@ -210,33 +205,9 @@ def answer(question: str, cfg=CFG, limit: Optional[int] = None, model: Optional[
 
     The cache is off by default so evaluation runs always measure the real pipeline; the API turns it on.
     """
-    started = time.perf_counter()
-    names = _resolve_collections(collections, cfg)
-    if result := _across_tenders(question, names, cfg, started):
-        return result
-    key = answer_key(question, cfg, limit, model, names) if use_cache and cfg.cache_enabled else None
-    if key and (hit := CACHE.get(key)):
-        return _from_cache(hit, started)
-
-    timings: Dict[str, float] = {}
-    hits = retrieve_candidates(question, cfg, limit=limit, timings=timings, collections=names)
-    reason = _refusal_reason(question, hits, cfg)
-    if reason:
-        result = Answer(REFUSAL[language_of(question)], hits, True, reason, timings)
-    elif result := _from_facts(question, hits, timings, cfg):
-        pass
-    elif not cfg.use_llm:
-        result = _best_page(question, hits, timings, cfg)
-    else:
-        t0 = time.perf_counter()
-        sources = build_sources(hits, cfg.max_context_chars)
-        text = ask_model(question, sources, model or cfg.llm_model, cfg)
-        timings["llm"] = time.perf_counter() - t0
-        result = _finish(text, question, sources, hits, timings)
-    timings["total"] = time.perf_counter() - started
-    if key and not result.text.startswith(UNAVAILABLE):
-        CACHE.put(key, result)
-    return result
+    for event in answer_stream(question, cfg, limit, model, collections, use_cache):
+        last = event
+    return last["answer"]
 
 
 def answer_stream(question: str, cfg=CFG, limit: Optional[int] = None, model: Optional[str] = None,
@@ -278,19 +249,28 @@ def answer_stream(question: str, cfg=CFG, limit: Optional[int] = None, model: Op
         sources = build_sources(hits, cfg.max_context_chars)
         text = ask_model(question, sources, model or cfg.llm_model, cfg)
         timings["llm"] = time.perf_counter() - t0
-        result = _finish(text, question, sources, hits, timings)
+        result = _best_page(question, hits, timings, cfg, down=True) if text.startswith(UNAVAILABLE) else _finish(text, question, sources, hits, timings)
         yield {"type": "token", "text": result.text}
     timings["total"] = time.perf_counter() - started
-    if key and not result.text.startswith(UNAVAILABLE):
+    # An answer made while a model was down must not outlive the outage.
+    reranked = not cfg.use_rerank or any(h.rerank_score is not None for h in hits) or not hits
+    if key and reranked and result.reason != "model_down":
         CACHE.put(key, result)
     yield {"type": "done", "answer": result}
 
 
-def warm_up(cfg=CFG) -> Dict[str, float]:
-    """Load everything once at server start (embedder, reranker, keyword index, the LLM), so the first user is not the one waiting."""
+def warm_up(cfg=CFG) -> Dict[str, Optional[float]]:
+    """Load everything once at server start (embedder, reranker, keyword index, the LLM), so the first user is not the one waiting.
+
+    Returns the seconds per step, None for a step that failed.
+    """
     from .hybrid_search import get_bm25_index
     from .search import _check_collection, embed_query
-    seconds: Dict[str, float] = {}
+    seconds: Dict[str, Optional[float]] = {}
+
+    def _warm_reranker():
+        with MODEL_LOCK:
+            _reranker().compute_score([("a", "b")], normalize=True)
 
     def step(name, fn):
         t0 = time.perf_counter()
@@ -298,13 +278,15 @@ def warm_up(cfg=CFG) -> Dict[str, float]:
             fn()
         except Exception as e:  # noqa: BLE001
             logger.warning("warm-up %s failed: %s", name, e)
+            seconds[name] = None
+            return
         seconds[name] = round(time.perf_counter() - t0, 2)
 
     step("embedder", lambda: embed_query("warm up"))
     step("collection", lambda: _check_collection(cfg.qdrant_collection))
     step("keyword_index", get_bm25_index)
     if cfg.use_rerank:
-        step("reranker", lambda: _reranker().compute_score([("a", "b")], normalize=True))
+        step("reranker", _warm_reranker)
 
     def llm():
         client().chat(model=cfg.llm_model, messages=[{"role": "user", "content": "ok"}],

@@ -11,7 +11,7 @@ from functools import lru_cache
 from typing import Any, Dict, List, Optional
 
 from .config import CFG
-from .facts import FIELDS, by_support, facts_path, issuer_name, load
+from .facts import FIELDS, by_support, facts_version, issuer_name, load
 from .io import ExcelMetadataJoiner
 
 KINDS = {"Bau": "construction", "Dienst": "services", "Liefer": "supplies"}
@@ -55,7 +55,7 @@ def _all(_version: tuple) -> Dict[str, Dict[str, Any]]:
 
 def tenders() -> Dict[str, Dict[str, Any]]:
     """Tender id -> its entry; read again when the metadata table or the facts file changes."""
-    return _all(tuple(p.stat().st_mtime if p.exists() else 0 for p in (CFG.metadata_path, facts_path(CFG.qdrant_collection))) + (str(CFG.extract_dir),))
+    return _all((CFG.metadata_path.stat().st_mtime if CFG.metadata_path.exists() else 0, facts_version(CFG.qdrant_collection), str(CFG.extract_dir)))
 
 
 def tender(tender_id: str) -> Optional[Dict[str, Any]]:

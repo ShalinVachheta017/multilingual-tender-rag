@@ -66,6 +66,12 @@ def git_state() -> dict:
     return {"commit": git("rev-parse", "--short", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "--untracked-files=no"))}
 
 
+def config_state(cfg=CFG) -> dict:
+    """The settings that change a result, for the result file."""
+    keys = ("use_facts", "use_llm", "final_k", "rerank_candidates", "rerank_weight", "embed_query_prefix", "bm25_ngram")
+    return {k: getattr(cfg, k) for k in keys}
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dataset", default=str(HERE / "datasets" / "mini_questions.json"))
@@ -127,7 +133,7 @@ def main() -> None:
     settings = {"mode": "pipeline" if pipeline else "dense-only" if args.dense else "hybrid-only", "collection": CFG.qdrant_collection, "embed_model": CFG.embed_model,
                 "pool": cfg.topk_candidate, "rerank": cfg.use_rerank if pipeline else None, "reranker_model": cfg.reranker_model if pipeline else None,
                 "dual_query": cfg.dual_query if pipeline else None, "translation_model": (cfg.llm_model if cfg.use_llm else cfg.translate_model) if pipeline and cfg.dual_query else None,
-                **git_state()}
+                **config_state(cfg), **git_state()}
 
     print(f"collection: {CFG.qdrant_collection} | dataset {dataset.name} | split {args.split} | {len(rows)} answerable questions | {settings['mode']}"
           f" | retrieval p50 {latency['p50_s']}s p95 {latency['p95_s']}s")

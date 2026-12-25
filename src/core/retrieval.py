@@ -20,7 +20,7 @@ from langdetect import DetectorFactory, detect
 from . import facts
 from .config import CFG
 from .llm import client, llm_options
-from .search import collection_ready, detect_tender_ids, rrf, search_dense, search_hybrid
+from .search import MODEL_LOCK, collection_ready, detect_tender_ids, rrf, search_dense, search_hybrid
 
 logger = logging.getLogger(__name__)
 DetectorFactory.seed = 0   # langdetect is random by default: the same question could change language between two calls
@@ -50,9 +50,16 @@ def _to_hit(point) -> Hit:
 _QUOTED = re.compile(r'[„“”"«»][^„“”"«»]*[„“”"«»]')
 
 
+_GERMAN = re.compile(r"\b(?:der|die|das|den|dem|des|ist|sind|wie|wer|wo|wann|wieviel\w*|welche\w*|und|oder|ein\w*|für|mit|bei|bis|zu[mr]?|auf|wird|werden|muss|müssen|gibt|es|nicht|kein\w*)\b", re.I)
+_ENGLISH = re.compile(r"\b(?:the|is|are|how|who|where|when|what|which|and|or|an?|for|with|by|until|to|of|on|must|there|does|do|not)\b", re.I)
+
+
 def language_of(text: str) -> str:
     """Language of the question itself. Quoted titles are ignored: a German tender title made an English question "German"."""
     own_words = _QUOTED.sub(" ", text)
+    german, english = len(_GERMAN.findall(own_words)), len(_ENGLISH.findall(own_words))
+    if german != english:       # the small words decide; langdetect took "Wie tief ist die Fuge?" for English
+        return "de" if german > english else "en"
     try:
         return "de" if detect(own_words if re.search(r"[^\W\d_]", own_words) else text) == "de" else "en"
     except Exception:
@@ -60,7 +67,7 @@ def language_of(text: str) -> str:
 
 
 def _translate_to_de(text: str) -> str:
-    """Translate to German with the local LLM; return the input unchanged if that fails."""
+    """Translate to German with the local LLM; empty when that fails."""
     try:
         prompt = ("Übersetze exakt ins Deutsche. Erhalte Namen, Zahlen, Fachbegriffe. "
                   "Nicht zusammenfassen oder umformulieren.\n\nTEXT:\n" + text + "\n\nDEUTSCH:")
@@ -68,8 +75,8 @@ def _translate_to_de(text: str) -> str:
                           options=llm_options(temperature=0.0, num_predict=160), keep_alive=CFG.llm_keep_alive)
         return out["message"]["content"].strip()
     except Exception as e:
-        logger.warning("Translation to German failed, using the original question: %s", e)
-        return text
+        logger.warning("Translation with the answer model failed: %s", e)
+        return ""
 
 
 @lru_cache(maxsize=1)
@@ -83,10 +90,11 @@ def _translator():
 
 @lru_cache(maxsize=512)
 def _small_translation(text: str) -> str:
-    tokenizer, model = _translator()
-    # Curly quotes made this model write dots until its limit. Titles go back in as asked: it also "corrects" German titles.
-    batch = tokenizer([_QUOTED.sub(lambda m: f'"{m[0][1:-1]}"', text)], return_tensors="pt", truncation=True).to(model.device)
-    out = model.generate(**batch, num_beams=4, max_new_tokens=2 * batch["input_ids"].shape[1] + 10)
+    with MODEL_LOCK:
+        tokenizer, model = _translator()
+        # Curly quotes made this model write dots until its limit. Titles go back in as asked: it also "corrects" German titles.
+        batch = tokenizer([_QUOTED.sub(lambda m: f'"{m[0][1:-1]}"', text)], return_tensors="pt", truncation=True).to(model.device)
+        out = model.generate(**batch, num_beams=4, max_new_tokens=2 * batch["input_ids"].shape[1] + 10)
     german, titles = tokenizer.decode(out[0], skip_special_tokens=True), _QUOTED.findall(text)
     if len(_QUOTED.findall(german)) == len(titles):
         keep = iter(titles)
@@ -95,11 +103,11 @@ def _small_translation(text: str) -> str:
 
 
 def german_question(text: str, cfg=CFG) -> str:
-    """The question in German: as asked, or translated by the answer model, or by the small model when `use_llm` is off."""
+    """The question in German: as asked, or translated by the answer model, or by the small model when that one is off or down."""
     if language_of(text) == "de":
         return text
-    if cfg.use_llm:
-        return _translate_to_de(text)
+    if cfg.use_llm and (german := _translate_to_de(text)):
+        return german
     try:
         return _small_translation(text)
     except Exception as e:
@@ -113,7 +121,8 @@ def closest_lines(question: str, texts: Sequence[str], size: int = 4) -> tuple[i
     for n, text in enumerate(texts):
         lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
         windows += [(n, " ".join(lines[i:i + size])[:900]) for i in range(max(1, len(lines) - size + 1)) if lines]
-    scores = _reranker().compute_score([(question, w) for _, w in windows], normalize=True, batch_size=32, max_length=256)
+    with MODEL_LOCK:
+        scores = _reranker().compute_score([(question, w) for _, w in windows], normalize=True, batch_size=32, max_length=256)
     return max(zip(scores, windows), key=lambda x: x[0])[1]
 
 
@@ -128,7 +137,8 @@ def _rerank(question: str, hits: List[Hit], cfg) -> List[Hit]:
     hits = hits[: int(cfg.rerank_candidates)]   # the cross-encoder is the slow step: score only the best of the pool
     try:
         pairs = [(question, h.text[:1800]) for h in hits]
-        scores = _reranker().compute_score(pairs, normalize=True, batch_size=int(cfg.rerank_batch), max_length=512)
+        with MODEL_LOCK:
+            scores = _reranker().compute_score(pairs, normalize=True, batch_size=int(cfg.rerank_batch), max_length=512)
     except Exception as e:
         logger.warning("Reranker unavailable, keeping search order: %s", e)
         return hits

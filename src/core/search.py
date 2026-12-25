@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Sequence
@@ -29,6 +30,11 @@ class ScoredHit:
 # ---------------------------------------------------------------------------
 # Shared resources (created once)
 # ---------------------------------------------------------------------------
+
+# Two questions may run at once, but the models are shared: their tokenizers fail with "Already borrowed" when two threads
+# use them, and lru_cache alone would let both threads load a second copy. Everything that touches a model holds this lock.
+MODEL_LOCK = threading.RLock()
+
 
 @lru_cache(maxsize=1)
 def _client() -> QdrantClient:
@@ -107,7 +113,8 @@ def detect_tender_id(query: str) -> Optional[str]:
 
 @lru_cache(maxsize=1000)
 def _embed_cached(text: str) -> tuple:
-    vec = _embedder().encode([CFG.embed_query_prefix + text], normalize_embeddings=True, convert_to_numpy=True)[0]
+    with MODEL_LOCK:
+        vec = _embedder().encode([CFG.embed_query_prefix + text], normalize_embeddings=True, convert_to_numpy=True)[0]
     return tuple(float(x) for x in vec)
 
 
@@ -128,7 +135,7 @@ def detect_tender_ids(query: str) -> List[str]:
 
 def search_dense(query_text: str, limit: Optional[int] = None, min_score: Optional[float] = None,
                  collection: Optional[str] = None, tender_id: Optional[str] = None):
-    """Vector search in Qdrant. A tender id in the query first tries a filter on that tender."""
+    """Vector search in Qdrant. A tender id in the query limits the search to that tender: another tender must not answer for it."""
     collection = collection or CFG.qdrant_collection
     _check_collection(collection)
     limit = int(limit or CFG.topk_candidate)
@@ -136,20 +143,17 @@ def search_dense(query_text: str, limit: Optional[int] = None, min_score: Option
 
     tender_id = tender_id or detect_tender_id(query_text)
     if tender_id:
-        try:
-            res = _client().query_points(
-                collection_name=collection,
-                query=qv,
-                query_filter=qmodels.Filter(
-                    must=[qmodels.FieldCondition(key="dtad_id", match=qmodels.MatchValue(value=tender_id))]
-                ),
-                limit=limit,
-                with_payload=True,
-            ).points
-            if res:
-                return res
-        except Exception as e:
-            logger.warning("Tender-id filter failed, using normal search: %s", e)
+        res = _client().query_points(
+            collection_name=collection,
+            query=qv,
+            query_filter=qmodels.Filter(
+                must=[qmodels.FieldCondition(key="dtad_id", match=qmodels.MatchValue(value=tender_id))]
+            ),
+            limit=limit,
+            with_payload=True,
+        ).points
+        if res or collection != CFG.uploads_collection:   # uploaded documents carry no tender id
+            return res
 
     res = _client().query_points(
         collection_name=collection, query=qv, limit=limit, with_payload=True

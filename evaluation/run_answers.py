@@ -23,11 +23,10 @@ import time
 from collections import Counter
 from pathlib import Path, PureWindowsPath
 
-from run_eval import evidence_match, git_state, percentile
+from run_eval import config_state, evidence_match, git_state, percentile
 
 from src.core.config import CFG
 from src.core.citations import context_hits
-from src.core.llm import UNAVAILABLE
 from src.core.qa import answer, warm_up
 from src.core.retrieval import language_of
 
@@ -142,6 +141,8 @@ def pair_answers(questions: list[dict]) -> dict[str, list[str]]:
 def failure_stage(q: dict, row: dict) -> str:
     if not q["answerable"]:
         return "ok" if row["refused"] else "answered_unanswerable"
+    if row["answer_match"]:          # right without the expected page: the same line often stands on another page too
+        return "ok"
     if not row["tender_retrieved"]:
         return "tender_not_retrieved"
     if row["has_evidence"] and not row["evidence_retrieved"]:
@@ -150,9 +151,7 @@ def failure_stage(q: dict, row: dict) -> str:
         return "page_not_in_prompt"
     if row["refused"]:
         return "false_refusal"
-    if not row["answer_match"]:
-        return "answer_wrong_or_unsupported"
-    return "ok"
+    return "answer_wrong_or_unsupported"
 
 
 def main() -> None:
@@ -181,8 +180,8 @@ def main() -> None:
         t0 = time.perf_counter()
         res = answer(q["question"], model=args.model)
         total = time.perf_counter() - t0
-        if res.text.startswith(UNAVAILABLE):   # an outage must not be scored as wrong answers
-            sys.exit(f"{q['id']}: {res.text}\nNothing was written.")
+        if res.reason == "model_down":   # an outage must not be scored as wrong answers
+            sys.exit(f"{q['id']}: the answer model did not answer. Nothing was written.")
         files, pages = q["required_files"], q["required_pages"]
         prompt_hits = [] if res.reason in ("no_hits", "outcome", "low_rerank_score") else context_hits(res.hits, CFG.max_context_chars)
         row = {
@@ -228,7 +227,7 @@ def main() -> None:
     settings = {"model": args.model, "collection": CFG.qdrant_collection, "embed_model": CFG.embed_model,
                 "pool": CFG.topk_candidate, "rerank": CFG.use_rerank, "dual_query": CFG.dual_query,
                 "min_rerank_score": CFG.min_rerank_score, "max_context_chars": CFG.max_context_chars,
-                "llm_num_ctx": CFG.llm_num_ctx, "verified_only": args.verified_only, **git_state()}
+                "llm_num_ctx": CFG.llm_num_ctx, "verified_only": args.verified_only, **config_state(), **git_state()}
 
     print(json.dumps(summary, indent=2))
     safe_model = re.sub(r"[^\w.-]", "-", args.model)

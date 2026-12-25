@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 
 from src.api.common import STATS
@@ -32,7 +33,7 @@ async def upload(request: Request, filename: str):
         if len(data) > limit:
             raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"The file is larger than {CFG.upload_max_mb} MB.")
     try:
-        return UPLOADS.submit(filename, bytes(data))
+        return await run_in_threadpool(UPLOADS.submit, filename, bytes(data))     # it asks Qdrant, which may be slow
     except UploadError as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e))
 
@@ -106,7 +107,7 @@ def info():
             return int(_client().get_collection(name).points_count or 0)
         except Exception:
             return 0
-    return {"name": "PageProof", "model": CFG.llm_model, "embedder": CFG.embed_model, "reranker": CFG.reranker_model if CFG.use_rerank else None,
+    return {"name": "PageProof", "model": CFG.llm_model if CFG.use_llm else None, "embedder": CFG.embed_model, "reranker": CFG.reranker_model if CFG.use_rerank else None,
             "library": {"collection": CFG.qdrant_collection, "chunks": points(CFG.qdrant_collection)},
             "uploads": {"collection": CFG.uploads_collection, "chunks": points(CFG.uploads_collection), "ready": points(CFG.uploads_collection) > 0,
                         "max_mb": CFG.upload_max_mb, "types": sorted(["pdf", "docx", "xlsx", "xlsm", "x83"])},

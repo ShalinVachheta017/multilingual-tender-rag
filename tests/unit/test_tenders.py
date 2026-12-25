@@ -26,10 +26,8 @@ def site(monkeypatch, tmp_path):
     (folder / "tool.exe").write_bytes(b"MZ")
     line = {"field": "binding", "quote": "Bindefrist endet am 03.06.2023", "rel_path": "20040001/sub/offer.pdf", "page_start": 1, "page_end": 1}
     facts.facts_path(cfg.qdrant_collection).write_text(__import__("json").dumps({"20040001": [{**line, "value": "03.06.2023"}]}), encoding="utf-8")
-    facts.load.cache_clear()
     tenders._all.cache_clear()
     yield client, headers, cfg
-    facts.load.cache_clear()
     tenders._all.cache_clear()
 
 

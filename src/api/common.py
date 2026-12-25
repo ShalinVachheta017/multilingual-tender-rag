@@ -36,6 +36,14 @@ def answer_slot():
         _slots.release()
 
 
+PUBLIC_FIELDS = ("dtad_id", "titel", "title", "region", "verfahrensart", "auftragsart", "datum", "rel_path", "collection", "chunk_idx", "page_start", "page_end", "upload_id", "fact", "value")
+
+
+def public_metadata(payload: Dict[str, Any] | None) -> Dict[str, Any]:
+    """The part of a passage's data that may leave the server: no contact data from the tender table, no paths of this computer."""
+    return {k: payload[k] for k in PUBLIC_FIELDS if payload and payload.get(k) is not None}
+
+
 def source_dict(hit: Hit) -> Dict[str, Any]:
     """What the web app needs to show a source card and to open the file at the right page."""
     pl = hit.payload

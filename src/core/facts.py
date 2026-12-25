@@ -9,12 +9,14 @@ Each fact keeps its file, page and the line it came from. When documents of one 
 from __future__ import annotations
 
 import json
+import logging
 import re
 from functools import lru_cache
 from typing import Any, Dict, List, Sequence
 
 from .config import CFG
 
+logger = logging.getLogger(__name__)
 _DATE = r"(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})(?!\d)"
 # only these words may stand between the name of a deadline and its date, so "Bindefrist: / Bauzeit: 20.03." is not a match
 _GAP = r"(?:[\s:*),.(]|\b(?:endet|läuft|ab|am|bis|zum|ist|der|und|Datum|Submissionstermin|Uhrzeit|spätestens)\b){0,14}"
@@ -65,10 +67,23 @@ def facts_path(collection: str):
     return CFG.state_dir / f"facts_{collection}.json"
 
 
-@lru_cache(maxsize=8)
-def load(collection: str) -> Dict[str, List[Dict[str, Any]]]:
+def facts_version(collection: str) -> float:
+    """When the facts file was written; 0 when there is none."""
     path = facts_path(collection)
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return path.stat().st_mtime if path.exists() else 0.0
+
+
+@lru_cache(maxsize=8)
+def _load(collection: str, version: float) -> Dict[str, List[Dict[str, Any]]]:
+    if not version:
+        logger.warning("No stored dates for collection %s: run scripts/data_processing/extract_facts.py", collection)
+        return {}
+    return json.loads(facts_path(collection).read_text(encoding="utf-8"))
+
+
+def load(collection: str) -> Dict[str, List[Dict[str, Any]]]:
+    """The stored facts of every tender, read again when the file changes."""
+    return _load(collection, facts_version(collection))
 
 
 def asked_fields(question: str) -> List[str]:
@@ -80,7 +95,10 @@ _QUOTED = re.compile(r'[„“”"«»][^„“”"«»]*[„“”"«»]')
 
 _ASKS_A_DATE = re.compile(r"^\W*(?:(?:bis|zu|ab|an|am|until|by|on)\s+)?(?:wann|when|(?:welche\w*|which|what|was)(?:\s+(?:is|ist|the|die|der|das))*\s+"
                           r"(?:date|day|datum|tag|deadline|\w*frist|\w*termin|binding|bid|submission|offer|opening))\b", re.I)
-_ASKS_MORE = re.compile(r"\b(?:und|and|sowie|wie|wo|wer|how|where|who|why|warum|vor|nach|before|after)\b", re.I)
+_ASKS_MORE = re.compile(r"\b(?:und|and|sowie|wie|wo|wer|how|where|who|why|warum|vor|nach|before|after|"
+                        # another date than the stored one: bidder questions, documents handed in later, the start of a period
+                        r"(?:bieter|rück)?fragen?|questions?|quer(?:y|ies)|referen[cz]\w*|nachweis\w*|proofs?|certificates?|unterlagen|documents?|"
+                        r"beginn\w*|begin\w*|start\w*|verlänger\w*|exten\w*|geändert|changed)\b", re.I)
 _EARLIEST = re.compile(r"früher|früheste|zuerst|earlier|earliest|first|sooner", re.I)
 
 

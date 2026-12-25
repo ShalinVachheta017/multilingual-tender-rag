@@ -31,7 +31,7 @@ def fetch_all_documents() -> list[dict]:
     if not client.collection_exists(CFG.qdrant_collection):
         print(f"Collection '{CFG.qdrant_collection}' does not exist!")
         print("\nPlease run the embedding pipeline first:")
-        print("  python scripts/data_processing/embed.py")
+        print("  python scripts/data_processing/build_collections.py bge-m3")
         sys.exit(1)
     
     # Get collection info
@@ -143,9 +143,7 @@ def main():
     print("Hybrid search is now ready to use!")
     print()
     print("Next steps:")
-    print("  1. Hybrid search is on by default (use_hybrid in src/core/config.py)")
-    print("  2. Restart the server: uvicorn src.api.main:app")
-    print("  3. Test with exact keyword queries like 'IT-Projekte' or 'CPV 45000000'")
+    print("  Restart the server: uvicorn src.api.main:app")
     print()
 
 

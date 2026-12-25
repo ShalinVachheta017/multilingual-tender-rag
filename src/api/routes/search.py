@@ -4,6 +4,7 @@ Integrates BM25 + Dense vector search with RRF fusion
 """
 
 from fastapi import APIRouter, HTTPException, status, Depends
+from src.api.common import public_metadata
 from src.api.models.requests import SearchRequest
 from src.api.models.responses import SearchResponse, Document, ErrorResponse
 from src.api.security import verify_api_key, check_rate_limit
@@ -61,7 +62,7 @@ def search_documents(request: SearchRequest):  # plain def: FastAPI runs it in a
                 id=str(p.id),
                 content=(p.payload or {}).get("text", ""),
                 score=float(p.score or 0.0),
-                metadata={k: v for k, v in (p.payload or {}).items() if k not in ("text", "doc_id")},
+                metadata=public_metadata(p.payload),
             )
             for p in points
         ]

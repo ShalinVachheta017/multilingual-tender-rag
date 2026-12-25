@@ -1,7 +1,7 @@
 services:
   qdrant:
     image: qdrant/qdrant:v1.20.0  # keep in step with qdrant-client in requirements.txt
-    ports: ["6333:6333"]
+    ports: ["127.0.0.1:6333:6333"]   # this computer only: Qdrant has no password
     volumes:
       - qdrant_storage:/qdrant/storage
     healthcheck:
@@ -18,6 +18,8 @@ services:
       RAGBOT_API_KEY: ${RAGBOT_API_KEY:-}   # empty = the API answers 503 until a key is set; Qdrant alone needs none
       RAGBOT_QDRANT_URL: http://qdrant:6333
       OLLAMA_HOST: http://host.docker.internal:11434
+      RAGBOT_USE_LLM: ${RAGBOT_USE_LLM:-true}   # false = Ollama is never called
+    extra_hosts: ["host.docker.internal:host-gateway"]   # needed on Linux; there Ollama must also listen on 0.0.0.0
     volumes:
       - ./data:/app/data        # extracted tenders, keyword indexes and uploads stay on your machine
       - hf_cache:/models

@@ -99,6 +99,7 @@ def test_an_english_question_with_a_german_title_is_english():
     question = "Which contracting authority issued the tender “Zimmer- und Holzbauarbeiten für eine Denkmalpflege” (20047432)?"
     assert {qa.language_of(question) for _ in range(5)} == {"en"}
     assert qa.language_of("Welche Vergabestelle schreibt „Tree Works“ aus?") == "de"
+    assert qa.language_of("Wie tief ist die Fuge?") == "de" and qa.language_of("How deep is it?") == "en"
     assert "in English" in qa.build_prompt(question, build_sources([hit("Text")], 6000))
 
 

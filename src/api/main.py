@@ -21,7 +21,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-WARM = {"done": False, "seconds": {}}
+WARM = {"done": False, "failed": []}
 
 
 @asynccontextmanager
@@ -29,9 +29,9 @@ async def lifespan(app):
     """Load the models in the background at start, so the first user does not wait for them."""
     def warm():
         from src.core.qa import warm_up
-        WARM["seconds"] = warm_up()
-        WARM["done"] = True
-        logger.info("warm-up done: %s", WARM["seconds"])
+        seconds = warm_up()
+        WARM.update(done=True, failed=[name for name, s in seconds.items() if s is None])
+        logger.info("warm-up done: %s", seconds)
     threading.Thread(target=warm, daemon=True, name="warm-up").start()
     yield
 
@@ -78,17 +78,17 @@ async def global_exception_handler(request: Request, exc: Exception):
 # Health check endpoint
 @app.get("/health", tags=["Health"])
 def health_check():
-    """Healthy only when Qdrant answers and the configured collection has points."""
+    """Healthy when Qdrant answers. `points` is 0 before the tender library is indexed: uploads work without it."""
     from src.core.config import CFG
     from src.core.search import _client
     try:
-        points = _client().get_collection(CFG.qdrant_collection).points_count or 0
+        known = _client().collection_exists(CFG.qdrant_collection)
+        points = _client().get_collection(CFG.qdrant_collection).points_count or 0 if known else 0
     except Exception as e:
-        return JSONResponse(status_code=503, content={"status": "unhealthy", "detail": f"Qdrant or collection unavailable: {e}"})
-    if points == 0:
-        return JSONResponse(status_code=503, content={"status": "unhealthy", "detail": f"Collection '{CFG.qdrant_collection}' is empty"})
+        logger.warning("health check: Qdrant does not answer: %s", e)
+        return JSONResponse(status_code=503, content={"status": "unhealthy", "detail": "Qdrant does not answer."})
     return {"status": "healthy", "service": "pageproof-api", "collection": CFG.qdrant_collection, "points": points,
-            "models_loaded": WARM["done"]}
+            "models_loaded": WARM["done"], "failed_to_load": WARM["failed"]}
 
 @app.get("/", include_in_schema=False)
 def root():

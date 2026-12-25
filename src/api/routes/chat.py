@@ -7,8 +7,9 @@ import time
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 
-from src.api.common import answer_slot, collections_for, source_dict
+from src.api.common import answer_slot, collections_for, public_metadata, source_dict
 from src.api.models.requests import ChatRequest
 from src.api.models.responses import ChatResponse, Document, ErrorResponse
 from src.api.security import check_rate_limit, verify_api_key
@@ -32,7 +33,7 @@ def chat(request: ChatRequest):  # plain def: FastAPI runs it in a thread, so a 
             result = answer(request.query, limit=request.top_k, collections=collections_for(request.scope), use_cache=request.use_cache)
         STATS.add(result.timings, result.cached, result.refused)
         sources = [Document(id=str(h.payload.get("id") or h.payload.get("doc_id") or "unknown"), content=h.text, score=h.score,
-                            metadata=h.payload) for h in result.hits]
+                            metadata=public_metadata(h.payload)) for h in result.hits]
         return ChatResponse(query=request.query, answer=result.text, sources=sources,
                             confidence=result.hits[0].rerank_score if result.hits else None, refused=result.refused,
                             citations=result.citations, verified=result.verified,
@@ -73,7 +74,8 @@ def chat_stream(request: ChatRequest):
             logger.error("Stream error: %s", e, exc_info=True)
             yield _event("error", {"status": 500, "detail": "The question could not be answered. Details are in the server log."})
 
-    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    stream = events()      # closed at the end: a reader who leaves early must give the answer slot back at once
+    return StreamingResponse(stream, background=BackgroundTask(stream.close), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.get("/chat/health", summary="QA engine health check")

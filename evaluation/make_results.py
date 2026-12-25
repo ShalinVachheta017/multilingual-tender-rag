@@ -8,6 +8,7 @@ the top how many questions were verified. The JSON file is the numbers sheet for
 from __future__ import annotations
 
 import json
+from collections import Counter
 from datetime import date
 from pathlib import Path
 
@@ -79,18 +80,27 @@ def main() -> None:
         lines += ["> **Provisional.** No question is verified yet, so these numbers can still change. "
                   "They are kept to show the method, not as final results.", ""]
 
-    lines += ["## Retrieval (does the right page come back?)", "",
-              "| Run | Mode | Split | n | Tender @5 | Page @1 | Page @5 | Page MRR | p50 s | p95 s |",
-              "|---|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+    machine = "hard_320"
+    head = ["| Run | Mode | Split | n | Tender @5 | Page @1 | Page @5 | Page MRR | p50 s | p95 s |",
+            "|---|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+    table = {False: [], True: []}
     numbers = {"verified_questions": verified, "retrieval": {}, "answers": {}}
     for name, d in retrieval:
         s, st, lat = d["summary"]["all"], d["settings"], d.get("latency", {})
         mode = st["mode"] + ("" if st["mode"] == "hybrid-only" else f", rerank {st['rerank']}, dual {st['dual_query']}, pool {st['pool']}")
-        lines.append(f"| `{name}` | {mode} | {d['split']} | {s['questions']} | {pct(s['tender_recall@5'])} | "
+        table[name.startswith(machine)].append(f"| `{name}`{' *' if st.get('uncommitted_changes') else ''} | {mode} | {d['split']} | {s['questions']} | {pct(s['tender_recall@5'])} | "
                      f"{pct(s['evidence_recall@1'])} | {pct(s['evidence_recall@5'])} | {s['evidence_mrr@10']:.2f} | "
                      f"{lat.get('p50_s', '-')} | {lat.get('p95_s', '-')} |")
         numbers["retrieval"][name] = {"settings": st, "all": s, "by_language": {k: v for k, v in d["summary"].items() if k != "all"},
                                       "latency": lat}
+
+    lines += ["## Retrieval (does the right page come back?)", "",
+              "The questions checked by hand. Runs from 24 December 2026 on also use the dates stored at indexing, which put the page of a deadline "
+              "question first, so do not compare them with older runs. * = the code had changes that were not committed yet.", "", *head, *table[False]]
+    if table[True]:
+        lines += ["", "### 320 machine-written questions", "",
+                  "Written by a language model and **not checked by hand**: only for comparing settings. See [EMBEDDING_MODELS.md](EMBEDDING_MODELS.md).", "",
+                  *head, *table[True]]
 
     lines += ["", "## Answers (full pipeline: retrieve, rerank, refuse or answer with a citation)", "",
               "| Run | Model | n | Answer match | Citation correct | False refusals | Refused when it should | p50 s | p95 s |",
@@ -98,14 +108,17 @@ def main() -> None:
     for name, d in answers:
         s, st = d["summary"], d["settings"]
         tot = s["latency_s"]["total"]
-        lines.append(f"| `{name}` | {st['model']} | {s['questions']} | {pct(s['answer_match'])} | "
+        lines.append(f"| `{name}`{' *' if st.get('uncommitted_changes') else ''} | {st['model']} | {s['questions']} | {pct(s['answer_match'])} | "
                      f"{pct(s['citation_correct'])} ({s['citation_checked']}) | {pct(s['false_refusal_rate'])} | "
                      f"{pct(s['abstention_recall'])} ({s['unanswerable']}) | {tot['p50']} | {tot['p95']} |")
         numbers["answers"][name] = {"settings": st, "summary": s}
 
     if answers:
-        name, d = next((a for a in reversed(answers) if a[1]["settings"]["model"] == CFG.llm_model and "_dev_" in a[0]), answers[-1])
-        lines += ["", f"### Where the misses happen (`{name}`)", "", "| First failing stage | Questions |", "|---|---:|"]
+        default = f"answers_g_de_en_48_dev_{CFG.llm_model.replace(':', '-')}"      # the run the README shows
+        name, d = next((a for a in answers if a[0] == default), answers[-1])
+        d["summary"]["failure_stages"] = Counter("ok" if r["answer_match"] else r["failure_stage"] for r in d["rows"])     # older files counted a right answer from another page as a miss
+        lines += ["", "Citations are scored strictly: only one page counts as right, even when the same line stands on another page too.",
+                  "", f"### Where the misses happen (`{name}`)", "", "| First failing stage | Questions |", "|---|---:|"]
         for stage, n in sorted(d["summary"]["failure_stages"].items(), key=lambda t: -t[1]):
             lines.append(f"| {stage} | {n} |")
         lines += ["", "Latency per stage (seconds, p50 / p95): " + ", ".join(
@@ -126,7 +139,8 @@ def main() -> None:
         lines += ["", f"## Load: what happens with several users at once (`{name}`)", "",
                   f"One laptop (8 GB GPU shared by the embedder, the reranker and Ollama), model {st['model']}, "
                   f"at most {st['max_concurrent_answers']} answers computed at once, the answer cache off. "
-                  "First words = what the user waits for before the answer starts to appear.", "",
+                  "First words = what the user waits for before the answer starts to appear. "
+                  f"Measured at commit {st.get('commit', 'unknown')}; the answer code has changed since.", "",
                   "| Users | Requests | Answers/s | First words p50 | p95 | p99 | Whole answer p50 | p95 | p99 | 503 busy | Errors |",
                   "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
         for lv in d["levels"]:
@@ -140,7 +154,7 @@ def main() -> None:
         numbers["load"] = d
 
     lines += ["", "## How to reproduce", "",
-              "Every result file stores its settings and the git commit. Re-run the same command at that commit:", "",
+              "Every run above stores its main settings and the git commit. Re-run the same command at that commit:", "",
               "```powershell",
               '$env:RAGBOT_QDRANT_COLLECTION = "tender_bge-m3_v1"',
               "python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev",
