@@ -7,17 +7,17 @@ Generated on 2026-12-25 from the complete local Git object graph after refreshin
 ## Current checkpoint
 
 - Branch: `feature/v2.1-facts-and-context`
-- HEAD: `0c263f31`
+- HEAD: `2654e4ee`
 - Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **122**
-- Active commit dates: **23**
-- Latest commit date in the graph: `2026-12-24`
+- Unique commits: **126**
+- Active commit dates: **24**
+- Latest commit date in the graph: `2026-12-25`
 - Product checkpoint: **Gate 0, restore a safe reproducible baseline**. See `NEXT_STEPS.md`.
 
 ### Refs included
 
 - `feature/checked-citations -> 86954e09`
-- `feature/v2.1-facts-and-context -> 0c263f31`
+- `feature/v2.1-facts-and-context -> 2654e4ee`
 - `feature/web-ui -> 768da1da`
 - `main -> e1a5b197`
 - `origin -> e1a5b197`
@@ -28,21 +28,7 @@ Generated on 2026-12-25 from the complete local Git object graph after refreshin
 
 ### Working tree when regenerated
 
-- ` M .gitignore`
 - ` M WORK_LOG.md`
-- `RM scripts/project_tracking/build_progress_dashboard.py -> scripts/project_tracking/build_work_log.py`
-- `D  scripts/project_tracking/dashboard_assets/base.css`
-- `D  scripts/project_tracking/dashboard_assets/dashboard.css`
-- `D  scripts/project_tracking/dashboard_assets/dashboard.js`
-- `D  scripts/project_tracking/dashboard_assets/tokens.css`
-- ` M src/core/across.py`
-- ` M src/core/config.py`
-- ` M src/core/index.py`
-- ` M src/core/qa.py`
-- ` M src/core/retrieval.py`
-- ` M tests/unit/test_answer_logic.py`
-- ` M ui/web/app.js`
-- `?? .progress-dashboard/`
 
 ## Era overview
 
@@ -52,7 +38,7 @@ Generated on 2026-12-25 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 87 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 91 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -1696,7 +1682,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `0c263f31` RAGBOT_USE_LLM=false: the app works without Ollama, code answers what it can and other questions get the best page
 
 - Full hash: `0c263f317d2a47a9c0df1f1ca46369c448a1980d`
-- Refs: `HEAD -> feature/v2.1-facts-and-context`
 - Modified (7):
   - `README.md`
   - `src/core/citations.py`
@@ -1705,6 +1690,74 @@ Every unique commit appears once below. File operations come directly from Git n
   - `src/core/retrieval.py`
   - `tests/unit/test_answer_logic.py`
   - `ui/web/app.js`
+
+### 2026-12-25
+
+**Current: PageProof 2.0.** Without Ollama, English questions are translated by a small model and the closest four lines are shown. Wrote 320 harder search questions (by gemma3:4b, not checked by hand) and compared Jina v3, Qwen3-0.6B, BGE-M3 and Snowflake Arctic L v2. The first Arctic result was unfair because only its index held cleaned text; after rebuilding BGE-M3 from cleaned text the full search is a tie (right page first 43% against 41%, in the top 5 65% against 65%), so BGE-M3 stays. Details in docs/EMBEDDING_MODELS.md. Tried four smaller answer models: none beat gemma3:4b.
+
+- Commits: **4**
+- File events: added 12, modified 19, deleted 4, renamed 1
+- Areas touched: `.gitignore`, `docs`, `evaluation`, `README.md`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
+
+#### `e602b22e` Long functions in across.py and index.py split up; same answers on 5,568 questions and the same points for 25 files
+
+- Full hash: `e602b22ef517a12f59a0f9cf66f2f81f7c51c7a7`
+- Modified (2):
+  - `src/core/across.py`
+  - `src/core/index.py`
+- Deleted (4):
+  - `scripts/project_tracking/dashboard_assets/base.css`
+  - `scripts/project_tracking/dashboard_assets/dashboard.css`
+  - `scripts/project_tracking/dashboard_assets/dashboard.js`
+  - `scripts/project_tracking/dashboard_assets/tokens.css`
+- Renamed (1):
+  - `scripts/project_tracking/build_progress_dashboard.py` -> `scripts/project_tracking/build_work_log.py`
+
+#### `582ea403` The second progress dashboard is gone; its script now only writes WORK_LOG.md
+
+- Full hash: `582ea4032d93523506eff7ddaf8033dc4513a37a`
+- Modified (3):
+  - `.gitignore`
+  - `WORK_LOG.md`
+  - `scripts/project_tracking/build_work_log.py`
+
+#### `a11d2c11` Without Ollama: English questions are translated by a small model, and the closest lines are shown instead of the first page
+
+- Full hash: `a11d2c11e2898d640aa4c181cd98468b01cdda94`
+- Modified (6):
+  - `README.md`
+  - `src/core/config.py`
+  - `src/core/qa.py`
+  - `src/core/retrieval.py`
+  - `tests/unit/test_answer_logic.py`
+  - `ui/web/app.js`
+
+#### `2654e4ee` Embedding models compared on 320 hard questions: Arctic L v2 ties with BGE-M3, BGE-M3 stays; the story is in docs/EMBEDDING_MODELS.md
+
+- Full hash: `2654e4eeaa1955f61f83c51b2efe931bfd775769`
+- Refs: `HEAD -> feature/v2.1-facts-and-context`
+- Added (12):
+  - `docs/EMBEDDING_MODELS.md`
+  - `evaluation/datasets/hard_320.json`
+  - `evaluation/generate_hard_questions.py`
+  - `evaluation/results/hard_320_dev_tender_arctic-l-v2_v1_dense.json`
+  - `evaluation/results/hard_320_dev_tender_arctic-l-v2_v1_pipeline.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v1_dense.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v1_pipeline.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v3_dense.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v3_pipeline.json`
+  - `evaluation/results/hard_320_dev_tender_jina-v3_v1_dense.json`
+  - `evaluation/results/hard_320_dev_tender_jina-v3_v1_pipeline.json`
+  - `evaluation/results/hard_320_dev_tender_qwen3-0.6b_v1_dense.json`
+- Modified (8):
+  - `README.md`
+  - `docs/RESULTS.md`
+  - `docs/results_numbers.json`
+  - `evaluation/run_eval.py`
+  - `scripts/deployment/build_bm25_index.py`
+  - `scripts/project_tracking/build_work_log.py`
+  - `src/core/embedder_presets.py`
+  - `src/core/llm.py`
 
 ## Rebuild
 
