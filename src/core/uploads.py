@@ -37,8 +37,8 @@ class UploadError(ValueError):
 
 
 def safe_name(filename: str) -> str:
-    name = re.sub(r"[^\w.\- ]", "_", Path(filename or "").name).strip(" .")[:120]
-    return name or "document"
+    name = Path(re.sub(r"[^\w.\- ]", "_", Path(filename or "").name).strip(" ."))
+    return name.stem[:110].strip(" .") + name.suffix[:10] if name.name else "document"
 
 
 def validate(filename: str, head: bytes, size: int) -> str:
@@ -75,7 +75,8 @@ class UploadManager:
                "chunks": 0, "ocr_pages": 0, "error": None, "doc_id": None, "created": time.time()}
         with self._lock:
             self.jobs[job["id"]] = job
-            for old in sorted(self.jobs.values(), key=lambda j: j["created"])[:-50]:   # keep the last 50 jobs
+            done = [j for j in self.jobs.values() if j["status"] in ("ready", "failed")]
+            for old in sorted(done, key=lambda j: j["created"])[:-50]:   # keep the last 50 finished jobs
                 self.jobs.pop(old["id"], None)
         self._pool.submit(self._process, job, data)
         return dict(job)
@@ -111,12 +112,18 @@ class UploadManager:
         client = _client()
         if not client.collection_exists(CFG.uploads_collection):
             return False
-        client.delete(CFG.uploads_collection, points_selector=qmodels.FilterSelector(filter=qmodels.Filter(
-            must=[qmodels.FieldCondition(key="upload_id", match=qmodels.MatchValue(value=doc_id))])), wait=True)
+        self._forget(doc_id)
         shutil.rmtree(CFG.uploads_dir / doc_id, ignore_errors=True)
         self._rebuild_keywords()
         CACHE.clear()
         return True
+
+    @staticmethod
+    def _forget(doc_id: str) -> None:
+        """Remove every passage of one uploaded document from the index."""
+        from .search import _client
+        _client().delete(CFG.uploads_collection, points_selector=qmodels.FilterSelector(filter=qmodels.Filter(
+            must=[qmodels.FieldCondition(key="upload_id", match=qmodels.MatchValue(value=doc_id))])), wait=True)
 
     # ---------- the worker ----------
     def _update(self, job: Dict[str, Any], **fields: Any) -> None:
@@ -128,11 +135,20 @@ class UploadManager:
             self._index(job, data)
         except Exception as e:  # noqa: BLE001
             logger.exception("upload failed")
+            if job["doc_id"]:             # a half-indexed document must not be cited, and its file must not stay behind
+                try:
+                    if job["chunks"]:
+                        self._forget(job["doc_id"])
+                    shutil.rmtree(CFG.uploads_dir / job["doc_id"], ignore_errors=True)
+                except Exception as again:  # noqa: BLE001
+                    logger.warning("could not remove the failed upload: %s", again)
             self._update(job, status="failed", stage="failed", error=str(e) if isinstance(e, UploadError) else f"{type(e).__name__}: {e}")
 
     def _index(self, job: Dict[str, Any], data: bytes) -> None:
+        import torch
+
         from .qa import CACHE
-        from .search import _client, _embedder
+        from .search import MODEL_LOCK, _client, _embedder
 
         doc_id = hashlib.sha1(data).hexdigest()[:12]
         folder = CFG.uploads_dir / doc_id
@@ -153,13 +169,17 @@ class UploadManager:
         if not client.collection_exists(CFG.uploads_collection):
             client.create_collection(CFG.uploads_collection, vectors_config=qmodels.VectorParams(
                 size=int(CFG.embed_dim), distance=qmodels.Distance.COSINE))
-        embedder = _embedder()
+        with MODEL_LOCK:
+            embedder = _embedder()
+        self._forget(doc_id)      # the same file under a new name, or the rest of a failed upload
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         batch = max(8, int(CFG.embed_batch_size))
+        fast = "cuda" if torch.cuda.is_available() else "cpu"
         for i in range(0, len(chunks), batch):
             part = chunks[i:i + batch]
-            vecs = embedder.encode([CFG.embed_doc_prefix + (c["text"] or "") for c in part], batch_size=int(CFG.embed_batch_size),
-                                   normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False)
+            with MODEL_LOCK:                # one batch at a time, so questions get their turn
+                vecs = embedder.encode([CFG.embed_doc_prefix + (c["text"] or "") for c in part], batch_size=int(CFG.embed_batch_size),
+                                       normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False, device=fast)
             client.upsert(CFG.uploads_collection, wait=True, points=[qmodels.PointStruct(
                 id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{rec['rel_path']}|{rec['doc_hash']}|{c['chunk_idx']}")),
                 vector=[float(x) for x in v],
@@ -168,6 +188,12 @@ class UploadManager:
                          "page_start": c["page_start"], "page_end": c["page_end"], "doc_hash": rec["doc_hash"],
                          "text": (c["text"] or "")[:1500]}) for c, v in zip(part, vecs)])
             self._update(job, progress=0.2 + 0.7 * min(1.0, (i + batch) / len(chunks)))
+
+        if fast == "cuda" and not CFG.embed_on_gpu:
+            with MODEL_LOCK:                # questions load a fresh one into main memory, so the card is free again
+                _embedder.cache_clear()
+                del embedder
+                torch.cuda.empty_cache()
 
         self._update(job, stage="building the keyword index", progress=0.95)
         self._rebuild_keywords()

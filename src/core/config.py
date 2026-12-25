@@ -30,7 +30,9 @@ class AppConfig(BaseSettings):
     #   gemma3:4b     3.4 GB  answer 75%, right page cited 58%, refused 4/4, refused 4% by mistake  (24 Dec 2026, 32 dev questions)
     #   qwen2.5:1.5b  1.0 GB  answer 32%, right page cited 80%, refused 4/4, refused 61% by mistake  (too small for the answer check)
     # To switch without editing code:  set RAGBOT_LLM_MODEL=qwen2.5:1.5b
-    llm_model:         str  = "gemma3:4b"
+    # The text-only copy (scripts/deployment/text_only_model.py): the same model without its 0.9 GB for pictures, which overfilled
+    # an 8 GB card next to the search models (25 Dec 2026: 2 to 3 s per question instead of 10 to 30 s).
+    llm_model:         str  = "gemma3-text:4b"
     qdrant_url: str = "http://127.0.0.1:6333"   # not "localhost": on Windows that adds a fixed delay to new connections
 
 
@@ -48,7 +50,7 @@ class AppConfig(BaseSettings):
     embed_doc_prefix:  str  = ""
     embed_query_prefix:str  = ""
 
-    qdrant_collection: str  = "tender_bge-m3_v1"
+    qdrant_collection: str  = "tender_bge-m3_v4"   # _v4 = cleaned text, exact page numbers (25 Dec 2026); same version as in embedder_presets.py
     uploads_collection: str = "pageproof_uploads_bge-m3"   # documents uploaded in the web app; created on first upload
 
     # ─── Embedding-time knobs ──────────────────────────────────────────────
@@ -66,7 +68,7 @@ class AppConfig(BaseSettings):
     # ─── Retrieval ────────────────────────────────────────────────────────
     # Keep your existing knobs for compatibility…
     topk_candidate: int   = 100
-    final_k:        int   = 16
+    final_k:        int   = 5      # passages offered to the model; the web app and the API use the same number, so the evaluation measures what users get
     min_score:      float = 0.1
     use_hybrid:     bool  = True
 
@@ -92,7 +94,12 @@ class AppConfig(BaseSettings):
     llm_num_ctx:       int    = 4096   # Ollama context window in tokens; must hold the context above plus the answer
 
     # ─── Serving: speed, caching, load ────────────────────────────────────
-    llm_keep_alive:        str  = "30m"   # Ollama keeps the model loaded between questions (no reload, no cold start)
+    use_llm:               bool = True    # False = Ollama is never called: code answers what it can, other questions get the best page to read
+    translate_model:       str  = "Helsinki-NLP/opus-mt-en-de"   # English questions into German when use_llm is False (300 MB, CC-BY-4.0)
+    translate_revision:    str  = "6183067f769a302e3861815543b9f312c71b0ca4"
+    llm_timeout_s:         int  = 120     # one model call; a cold start alone takes about a minute
+    embed_on_gpu:          bool = False   # one question takes 46 ms on the processor and 17 ms on the graphics card, but the model needs 1.3 GB there. Uploads and indexing always use the card
+    gpu_idle_minutes:      int  = 5       # after this long without a question every model is unloaded, from the graphics card and from main memory. Loading them again takes about 8 s
     cache_enabled:         bool = True    # answer cache; the key contains the index version, model and settings
     cache_max_entries:     int  = 500
     cache_ttl_s:           int  = 3600
@@ -123,6 +130,10 @@ class AppConfig(BaseSettings):
     @property
     def bm25_path(self) -> Path:
         return self.bm25_path_for(self.qdrant_collection)
+
+    @property
+    def llm_keep_alive(self) -> str:
+        return f"{self.gpu_idle_minutes}m"
 
     @property
     def top_k(self) -> int:

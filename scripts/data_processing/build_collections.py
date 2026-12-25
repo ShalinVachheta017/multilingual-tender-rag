@@ -19,7 +19,7 @@ from pathlib import Path
 
 from src.core.awake import keep_awake
 from src.core.config import CFG
-from src.core.embedder_presets import PRESETS, env_for
+from src.core.embedder_presets import PRESETS, VERSION, env_for
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX_ATTEMPTS = 5   # a GPU hiccup (out of memory, driver reset) should not lose hours of work
@@ -41,8 +41,8 @@ def run(script: str, args: list[str], env_extra: dict[str, str]) -> None:
 def main() -> None:
     p = argparse.ArgumentParser(description="Embed the saved chunks with each model into its own collection.")
     p.add_argument("models", nargs="*", help=f"any of: {', '.join(PRESETS)} (default: all)")
-    p.add_argument("--prefix", default="tender", help="collection name prefix (tender -> tender_bge-m3_v1)")
-    p.add_argument("--version", default="_v1", help="collection name suffix")
+    p.add_argument("--prefix", default="tender", help="collection name prefix (tender -> tender_bge-m3_v4)")
+    p.add_argument("--version", default=VERSION, help="collection name suffix")
     p.add_argument("--tenders", nargs="+", metavar="ID", help="only these tenders (for a small test corpus)")
     p.add_argument("--chunks-file", default=str(CFG.chunks_path))
     args = p.parse_args()

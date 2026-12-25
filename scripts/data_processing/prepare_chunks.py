@@ -73,7 +73,7 @@ def main() -> None:
           f"{empty} PDFs without any text, {len(problems)} with errors")
     for line in problems[:10]:
         print("  error:", line)
-    print(f"written: {out}\nNext: python scripts/data_processing/build_collections.py")
+    print(f"written: {out}\nNext: python scripts/data_processing/build_collections.py bge-m3")
 
 
 if __name__ == "__main__":

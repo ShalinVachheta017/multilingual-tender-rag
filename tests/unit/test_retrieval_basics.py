@@ -61,3 +61,34 @@ def test_same_file_in_two_tenders_gets_different_point_ids():
     b = point_id(None, "20046981/x/form.pdf", "samehash", 0)
     assert a != b                                              # one point per tender, not one per content hash
     assert a == point_id(None, "20046980/x/form.pdf", "samehash", 0)   # still stable, so re-running adds nothing
+
+
+def test_keyword_search_stays_inside_the_named_tender():
+    from src.core.hybrid_search import BM25Index
+    index = BM25Index()
+    index.build_index([{"id": f"other{i}", "text": "Bindefrist Bindefrist Angebot", "metadata": {"dtad_id": "1"}} for i in range(5)]
+                      + [{"id": "mine", "text": "Die Bindefrist endet im Mai, weitere Angaben folgen", "metadata": {"dtad_id": "2"}},
+                         {"id": "unrelated", "text": "Geländer aus Stahl", "metadata": {"dtad_id": "2"}}]
+                      + [{"id": f"filler{i}", "text": "Mauerwerk Ziegel", "metadata": {"dtad_id": "3"}} for i in range(20)])
+    assert "mine" not in [d for d, _ in index.search("Bindefrist", top_k=3)]                     # other tenders take the places
+    assert [d for d, _ in index.search("Bindefrist", top_k=3, tender_id="2")] == ["mine"]         # and a passage without the word is no hit
+
+
+def test_the_model_call_has_a_time_limit():
+    from src.core.config import CFG
+    from src.core.llm import client
+    assert client()._client.timeout.read == CFG.llm_timeout_s
+
+
+def test_the_api_offers_the_model_as_many_passages_as_the_evaluation():
+    from src.api.models.requests import ChatRequest
+    from src.core.config import CFG
+    assert ChatRequest(query="Frist?").top_k == CFG.final_k
+
+
+def test_the_word_table_gives_the_scores_of_the_library():
+    from src.core.hybrid_search import BM25Index, tokenize_german
+    index = BM25Index()
+    index.build_index([{"id": str(n), "text": t} for n, t in enumerate(["Asphalt und Fugen im Asphalt", "Dach decken", "Fugen am Dach, Fugen im Bad", "Maler"])])
+    words = tokenize_german("Fugen Fugen Dach unbekannt")
+    assert index._scores(words) == pytest.approx(index.bm25.get_scores(words))

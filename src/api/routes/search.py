@@ -4,6 +4,7 @@ Integrates BM25 + Dense vector search with RRF fusion
 """
 
 from fastapi import APIRouter, HTTPException, status, Depends
+from src.api.common import public_metadata
 from src.api.models.requests import SearchRequest
 from src.api.models.responses import SearchResponse, Document, ErrorResponse
 from src.api.security import verify_api_key, check_rate_limit
@@ -61,7 +62,7 @@ def search_documents(request: SearchRequest):  # plain def: FastAPI runs it in a
                 id=str(p.id),
                 content=(p.payload or {}).get("text", ""),
                 score=float(p.score or 0.0),
-                metadata={k: v for k, v in (p.payload or {}).items() if k not in ("text", "doc_id")},
+                metadata=public_metadata(p.payload),
             )
             for p in points
         ]
@@ -84,13 +85,3 @@ def search_documents(request: SearchRequest):  # plain def: FastAPI runs it in a
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="The search failed. Details are in the server log."
         )
-
-
-@router.get("/search/health", summary="Search engine health check")
-async def search_health():
-    """Check that the search modules import (models load on the first real request)."""
-    try:
-        from src.core import hybrid_search, search  # noqa: F401
-        return {"status": "healthy"}
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=f"Search engine unhealthy: {e}")

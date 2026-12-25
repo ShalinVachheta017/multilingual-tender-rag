@@ -67,7 +67,8 @@ The last stretch before job applications.
 - [ ] Watch and approve both videos
 - [x] README checked against the measured results (24 Dec)
 - [x] Push to GitHub approved (24 Dec)
-- [ ] Rename the GitHub repository and update its description
+- [x] GitHub description updated (24 Dec)
+- [ ] Rename the GitHub repository (optional)
 - [x] Tag v2.0 (24 Dec)
 
 ### Gate 5 exit condition
@@ -76,7 +77,7 @@ GitHub shows the verified results of the sealed test, both videos, the new name 
 
 ## Immediate next action
 
-Rename the GitHub repository and update its description, then make the two videos.
+Make the two videos, then rename the GitHub repository (optional).
 
 ## After version 2.0 (not needed for the tag)
 
@@ -85,5 +86,40 @@ Rename the GitHub repository and update its description, then make the two video
 - Exact page ranking, questions that add up several pages
 - User accounts with access per tender, HTTPS, secret storage
 - Tracing (Phoenix or Langfuse), metrics and alerts; evaluation gate inside CI
-- Qdrant snapshots, alias switching and rollback; timeouts and a sources-only mode when the model is down
-- OCR error rate, table extraction, embedder comparison on the full question set
+- Qdrant snapshots, alias switching and rollback; timeouts
+- OCR error rate, table extraction
+
+## Version 2.1 - built (24 and 25 Dec 2026)
+
+On branch `feature/v2.1-facts-and-context`. No sealed test has been run on it: the sealed result (8 of 14) belongs to v2.0.
+
+- [x] New web page: tender list, tender page with key dates, proof beside the answer
+- [x] Filters and counts across tenders, issuer, title, place and procedure answered by code
+- [x] Questions about how a tender ended are refused by code
+- [x] Keyword search inside the named tender; English questions reranked in German
+- [x] Same number of passages in the app and the evaluation; time limit for the model
+- [x] Practice questions: 21 of 28 right (as v2.0), 4 of 4 trick questions refused
+
+Review of the whole repository on 25 December 2026 (code, evaluation, API and web app, newcomer's view, clean-up):
+
+- [x] Two questions at once no longer break the reranker; answers made during an outage are not kept
+- [x] A question about an unknown tender is not answered from other tenders; bidder-question dates and the like are not answered with the stored deadline
+- [x] Exact page numbers for every passage; new index `_v4`
+- [x] With Ollama down, the app translates with the small model and shows the closest lines
+- [x] Slow answers explained and fixed: gemma3 without its picture part, from 9 to 13 s down to about 2 s
+- [x] Embedding models compared again: BGE-M3 stays, Arctic ties ([details](docs/EMBEDDING_MODELS.md))
+- [x] Corrective and agentic RAG measured, not built:
+  - in 11 of 13 wrong answers the page was already found, so a second search cannot help there
+  - an automatic second search inside the likely tenders: right page in the top 5 for 85 of 160 questions, before and after
+  - asking the model again after "not found", one passage at a time: 10 refusals turned into answers, only 3 of them right
+- [x] When a question names no tender and nothing is found, the app offers the likely tenders to choose from: 95 of 160 instead of 85 when the right one is chosen
+- [x] Less graphics memory: about 5.2 GB in total while answering, nothing from PageProof after 5 minutes without a question ([details](docs/EMBEDDING_MODELS.md))
+- [x] New web app layout: chat and PDF page in one window, no tender list, a download button for each cited PDF, dark mode, phone, a Stop button
+- [x] Multi-query (3 rewrites per question) measured, not built: right page in the top 5 for 134 of 197 questions, 137 without it (top 10: 153 and 148)
+
+Known limits, to pick up later in this order:
+
+- [ ] New sealed questions, some without a tender id, with every page that holds the answer
+- [ ] Tables and sums (q11), Word/Excel/GAEB files and 50 inner zip files not in the live index
+- [ ] A planted line can still make the model say "not found" (1 of 12 attacks); none could change an answer
+- [ ] Load test and robustness test again with the current code; no follow-up questions; one shared key

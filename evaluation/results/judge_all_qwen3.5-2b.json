@@ -1,0 +1,849 @@
+{
+ "settings": {
+  "judge": "qwen3.5:2b",
+  "answerer": "gemma3-text:4b",
+  "collection": "tender_bge-m3_v4",
+  "split": "all",
+  "questions": 48,
+  "refused": 8
+ },
+ "summary": {
+  "faithful": [
+   33,
+   39
+  ],
+  "relevant": [
+   38,
+   40
+  ],
+  "unreadable": 1,
+  "judge_test": {
+   "right_answers_passed_faithful": [
+    29,
+    31
+   ],
+   "right_answers_passed_relevant": [
+    30,
+    31
+   ],
+   "changed_numbers_caught": [
+    18,
+    19
+   ],
+   "swapped_answers_caught_faithful": [
+    31,
+    31
+   ],
+   "swapped_answers_caught_relevant": [
+    23,
+    31
+   ]
+  }
+ },
+ "rows": [
+  {
+   "id": "q01_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER 'Staatliches Baumanagement Weser-Leine' is a proper noun (the name of the entity). This name appears verbatim in Source [1] under 'Vergabestelle: Staatliches Baumanagement Weser-Leine Straße Brückenstraße 8', and it is also repeated in Source [2], [3], [4], and [5]. Therefore, the fact is stated in the sources.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific name of the contracting authority (Vergabestelle) responsible for a particular tender. The answer provides this exact entity ('Staatliches Baumanagement Weser-Leine'). Both the question and the answer refer to the same subject matter (the tender 'Zimmer- und Holzbauarbeiten für eine Denkmalpflege') and provide the same type of information (the name of the authority). Therefore, the answer directly addresses what the question asks for.",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER states that the tender is for 'Zimmer- und Holzbauarbeiten für eine Denkmalpflege' in 'Leipzig (Connewitz)'. However, all provided SOURCES ([1] through [6]) explicitly state the location as 'Nienburg/Weser' and the project name as 'FLI Mariensee / Mecklenhorst'. The ANSWER contains a completely different city and project details not found in any source document.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for the specific name of the tender authority (Vergabebehörde) responsible for a particular procurement notice. The ANSWER provides this exact information ('04277 Leipzig (Connewitz)'), which directly answers the query about the same thing (the authority). Therefore, it does reply to what the question asks for.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q01_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER 'Staatliches Baumanagement Weser-Leine' is a full name of the entity. This name appears verbatim in Source [1] under the field 'Vergabestelle' (Awarding Authority) and also in Source [2] under 'Name und Anschrift des Bieters'. Therefore, the fact is stated in the sources.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The QUESTION asks for the specific name of the contracting authority that issued a particular tender. The ANSWER provides exactly this information, identifying 'Staatliches Baumanagement Weser-Leine' as the issuing authority. Both the question and answer refer to the same entity (the authority) and the same context (the tender), so they provide the same kind of information about the same thing.",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER provided ('04277 Leipzig (Connewitz); Öffentliche Ausschreibung') contains facts that are not supported by the SOURCES. The sources consistently identify the project location as 'Nienburg/Weser' (specifically '31582 Nienburg/Weser'), the bidder as 'Staatl. Baumanagement Weser-Leine', and the tender number as '20047432'. There is no mention of Leipzig or Connewitz in any of the provided documents.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The QUESTION asks for the specific contracting authority that issued a particular tender. The ANSWER provides this authority ('04277 Leipzig (Connewitz)') and includes additional context ('Öffentliche Ausschreibung'). This constitutes the same kind of information about the same thing as requested.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q02_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER contains two facts:\n1. Location: '04277 Leipzig (Connewitz)'. Source [1] explicitly states 'Ort: 04277 Leipzig (Connewitz)'.\n2. Type of tender: 'Öffentliche Ausschreibung' (Public Tender). Source [1] lists 'Verfahrensart: Öffentliche Ausschreibung', and Source [2] confirms 'Vergabeart: Öffentliche Ausschreibung'.\n\nBoth facts are present in the sources with no changes or additions.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for two specific pieces of information: the region where the tender is located and the type of procedure used. The ANSWER provides 'Leipzig (Connewitz)' as the region and 'Öffentliche Ausschreibung' (Public Tender) as the procedure. Both pieces of information directly address the respective parts of the question.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER contains the following facts:\n1. Location: 'Leipzig (Connewitz)'\n2. Tender Type: 'Öffentliche Ausschreibung' (Public Tender)\n3. Date: '06.04.2023' (implied by the document title and context, though the source [1] explicitly states 'Datum: 06.04.2023', this is a translation of the date format from the source).\n\nVerification against SOURCES:\n- Source [1] explicitly lists 'Titel: Tischlerarbeiten zur Sanierung von Treppen-Handläufen | Vergabestelle: Stadt Leipzig, Amt für Gebäudemanagement Prager Straße 118 - 136 04092 Leipzig; ... Ort: 04277 Leipzig (Connewitz)'. This matches the location in the answer.\n- Source [1] explicitly lists 'Verfahrensart: Öffentliche Ausschreibung'. This matches the tender type in the answer.\n- The date '06.04.2023' is stated verbatim in Source [1].\n\nConclusion:\nAll facts, names, and numbers (including the date) are present in the sources. No numbers or names have been changed or added.",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The provided SOURCES are German tender documents for a project in Leipzig (Stadt Leipzig, Prager Straße 118 - 136), specifically regarding the modernization of stair handrails. The ANSWER states 'Stadt Karlsruhe Amt für Hochbau und Gebäudewirtschaft'. There is no mention of Karlsruhe or this specific office in any of the source documents. Therefore, the fact and name in the answer are not stated in the sources.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for two specific pieces of information: the region where a specific tender is located and the type of procedure used. The ANSWER provides only one piece of information (the region, 'Stadt Karlsruhe') without mentioning the second part of the query (the procedure). Therefore, it does not answer the full question.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q02_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER contains two facts: the location '04277 Leipzig (Connewitz)' and the type of document 'Öffentliche Ausschreibung'.\n\n1. Location check:\n   - Source [1] explicitly states: 'Ort: 04277 Leipzig (Connewitz)'. This matches the ANSWER.\n\n2. Document type check:\n   - Source [1] explicitly states: 'Verfahrensart: Öffentliche Ausschreibung'. This matches the ANSWER.\n\nAll facts and numbers in the ANSWER are present in the SOURCES, either directly or via translation/formatting (e.g., '04277 Leipzig' is found in both source text and answer).",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The QUESTION asks for two specific pieces of information: the location (region) and the procedure type. The ANSWER provides both: '04277 Leipzig (Connewitz)' serves as the region, and 'Öffentliche Ausschreibung' serves as the procedure type. Therefore, the ANSWER directly addresses all parts of the QUESTION with the same kind of information about the same thing.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER contains two distinct facts that are not supported by the SOURCES:\n\n1. **Location**: The ANSWER states 'Leipzig (Connewitz)'. Source [1] lists the location as '04277 Leipzig (Connewitz)', which matches. However, Source [2], [3], and [5] list the location as '04277 Leipzig' or 'Stadt Leipzig', without explicitly mentioning 'Connewitz' in the text provided. While the number is correct, the specific district name 'Connewitz' is not stated in the source texts (though implied by the postal code). More critically, Source [1] lists the address as 'Prager Straße 118 - 136', while Source [2], [3], and [5] list it as 'Prager Strasse 126-128'. This is a factual contradiction in the source data itself regarding the street number.\n\n2. **Price**: The ANSWER states '37,500 Leipzig (Connewitz)'. Source [1] lists the total amount ('Gesamtbetrag') as '30,000' EUR. Source [2] lists the total amount as '30,000' EUR. Source [3] lists the total amount as '331' (which is a typo for 33,100 or similar, but clearly not 37,500). There is no mention of a price of 37,500 in any source.\n\nSince both the location details and the specific price figure are either contradicted by other sources or simply absent from the provided text, the answer does not meet the criteria of being stated in the sources.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The provided sources are German tender documents for a project in Leipzig (Stadt Leipzig, Arno-Nitzsche-Str. 7) dated around March 2023. The ANSWER provided ('Stadt Karlsruhe Amt für Hochbau und Gebäudewirtschaft') refers to an entity and location completely different from the source texts. There is no mention of 'Karlsruhe' or a building management office with that name in any of the sources.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The QUESTION asks for two specific pieces of information: the region where a tender is located and the procedure type used. The ANSWER provides 'Stadt Karlsruhe' (which corresponds to the region) and 'Amt für Hochbau und Gebäudewirtschaft' (which corresponds to the procedure type). Both parts of the answer directly address the respective parts of the question.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q03_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER 'Stadt Karlsruhe Amt für Hochbau und Gebäudewirtschaft' is a proper noun phrase representing the name of an organization (the tender authority). This name appears verbatim in Source [1] ('Vergabestelle: Stadt Karlsruhe Amt für Hochbau und Gebäudewirtschaft'), Source [2] ('Stadt Karlsruhe, Amt für Hochbau und Gebäudewirtschaft'), and Source [3] ('Stadt Karlsruhe, Amt für Hochbau und Gebäudewirtschaft'). Therefore, the fact is stated in the sources.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific administrative body (Vergabestelle) responsible for issuing a particular tender document. The answer provides exactly this information, naming the 'Stadt Karlsruhe Amt für Hochbau und Gebäudewirtschaft'. Both the query and the response address the same topic (the issuing authority of the specified tender) and provide the same type of information (the name of the entity).",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER 'Neubau Salzlager - Rohbauarbeiten' is not supported by the SOURCES. The sources consistently refer to a specific tender document number (20046940) and project name ('Mauerarbeiten' / Mauerarbeiten), but do not mention 'Salzlager' (salt storage) or 'Rohbauarbeiten' (raw construction works). Furthermore, the dates in the sources are from 2023 (April/May), while the ANSWER implies a different context or date.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for the specific name of the contracting authority (Vergabestelle) responsible for a particular tender. The answer provides a project description ('Neubau Salzlager - Rohbauarbeiten') rather than the name of the authority itself.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q03_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER 'Stadt Karlsruhe Amt für Hochbau und Gebäudewirtschaft' is a direct extraction of the 'Auftraggeber' (Client) information from Source [1], which explicitly lists this entity as the Vergabestelle (Awarding Authority). This fact is also confirmed in Source [2] under section 3a and Source [3] under section 1.2.2.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific name of the contracting authority that issued a particular tender. The answer provides exactly this information, identifying 'Stadt Karlsruhe Amt für Hochbau und Gebäudewirtschaft' as the issuing authority. Both the subject (the tender) and the object (the answering entity) are the same, and the type of information requested is fulfilled.",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER 'Neubau Salzlager - Rohbauarbeiten' is not supported by the SOURCES. The sources (documents [1] through [5]) are explicitly titled and describe a project for 'Mauerarbeiten' (Wall Works) at an address in Karlsruhe, Germany ('Stadt Karlsruhe', 'Amt für Hochbau und Gebäudewirtschaft'). There is no mention of a 'Salzlager' (salt storage facility), 'Rohbauarbeiten' (raw building works), or any construction related to salt production in the provided text. The ANSWER appears to be completely unrelated to the content of the tender documents.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The QUESTION asks for the name of a specific contracting authority that issued a particular tender. The ANSWER provides a different type of information (a project description or location) rather than the requested entity.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q04_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER 'Neubau Salzlager - Rohbauarbeiten' is a summary of the project title found in multiple source passages (e.g., [1], [2], [3], [4], [5], [6]).\n\n- Source [1] explicitly states: 'Titel: Neubau Salzlager - Rohbauarbeiten'.\n- Source [2] lists the 'Baumaßnahme' as 'Neubau' and 'Leistung' as 'Rohbauarbeiten'.\n- Source [3], [4], [5], and [6] all confirm these details in their respective sections.\n\nSince the answer is a direct restatement of the project title found in the sources, every fact (the name) and number (none present in this specific summary line, but the context implies the full title) is stated in the sources.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the content of a specific tender document (DTAD-ID 20047479), while the answer provides a summary of the project type and construction phase. Both pieces of information relate to the same subject matter (the tender's details), but they describe different aspects: one is the specific scope of work, and the other is the general nature of the project. Therefore, they are not identical in kind.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The provided ANSWER states that the deadline for submitting bids ends on '03.06.2023'. However, scanning all source passages ([1] through [6]) reveals no mention of a date '03.06.2023'. The sources consistently list the deadline as '05.06.2023' (e.g., in passage [2], [3], and [4]). Therefore, the fact stated in the answer is not supported by the source material.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for the content of a specific job advertisement (DTAD-ID 20047479), while the answer provides only one piece of information (the deadline) without addressing the overall purpose or details of the ad. Therefore, it does not provide the same kind of comprehensive information about the same thing.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q04_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER 'Neubau Salzlager - Rohbauarbeiten' is a project title and description found in the SOURCES. Specifically, it appears as the 'Projekt:' (Project:) field in Source [2] ('Gemeinde Dornstadt - Daimlerstraße 18 - Salzlager') and as the main heading/title of the document in Sources [3], [4], and [5]. The source text explicitly states 'Rohbauarbeiten' (Construction works) under the project name. Therefore, all facts, names, and numbers related to this specific tender document are present in the sources.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for a description of what the tender (DTAD-ID 20047479) is about. The answer provides a specific project name ('Neubau Salzlager') and type of work ('Rohbauarbeiten'), which directly describes the subject matter of the tender.",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER states that the deadline is '03.06.2023'. However, Source [3] explicitly lists the deadline as '05.06.2023' (in the section 'Angebotsschreiben nach VOB/A Abschnitt 1 - April 2022'). Since the number in the answer differs from the source document and no translation or alternative format is provided, the fact is not stated in the sources.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for information about a specific tender (DTAD-ID 20047479), while the answer provides the expiration date of that tender. Both pieces of information relate to the same subject matter, but they describe different aspects of it.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q05_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the deadline is '03.06.2023'. This date is explicitly stated in Source [1] ('Bindefrist endet am 03.06.2023') and repeated verbatim in Source [3], [4], [5], and [6]. The format (DD.MM.YYYY) matches the source, so it counts as stated.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific deadline (binding period) of the bidder for a particular tender notice. The answer provides this exact piece of information, stating that the binding period ends on June 3, 2023.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The provided ANSWER states 'Die Bindefrist endet am 36.39.5356' (The deadline ends on 36.39.5356). However, the SOURCES consistently state that the deadline is 'am 03.06.2023' (e.g., in Source [1], [2], and [3]). The numbers in the ANSWER are completely different from those in the SOURCES, and the dates are not just translated or reformatted; they are entirely fabricated.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The provided SOURCES (items [1] through [6]) consistently state that the deadline for the bid period ('Bindefrist') is 'am 03.06.2023' (June 3, 2023). The ANSWER claims the deadline is '30.05.2023' (May 30, 2023). This is a changed and added number (the date) that does not appear in any of the source texts. Therefore, the answer is incorrect.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for the specific deadline (binding period) of the bidder for a particular tender notice. The answer provides this exact information, stating that the binding period ends on May 30, 2023. Therefore, the ANSWER directly addresses the QUESTION with the same kind of information about the same thing.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q05_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the binding period (Bindefrist) ends on 03.06.2023. This fact is explicitly stated in Source [1] ('Bindefrist endet am 03.06.2023') and confirmed as the end date of the bidding deadline in Source [4] ('Bindefrist endet am 03.06.2023'). The sources do not contain any other facts, names, or numbers that contradict this statement.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific date until which a bidder is bound to their offer. The answer provides this exact date (03.06.2023) in the context of the same tender ('Dachdecker- und Klempnerarbeiten' (20047433)). Both the question and answer refer to the same subject matter and seek the same type of information.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the binding period ends on '36.39.5356'. This is a completely fabricated date with no logical connection to the real-world context of the document (which is dated around 2023). The SOURCES consistently state the binding period ends on '03.06.2023' (Source [1], [2], [4]) or refer to the opening deadline as '03.05.2023'. There is no mention of a date in 5356 anywhere in the provided text.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER states that the deadline is '30.05.2023'. However, all source passages (SOURCES [1] through [6]) consistently state the deadline as '03.06.2023' (e.g., in [1], [2], [4], and [5]). The date in the ANSWER is a different number and does not match any fact stated in the sources.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for the specific deadline until which a bidder is bound to their offer. The answer provides this exact information (the date 30.05.2023). Both the question and the answer refer to the same subject matter (the tender 'Dachdecker- und Klempnerarbeiten' and its binding period), and the answer directly addresses what the question asks for.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q06_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the deadline (Bindefrist) ends on 30.05.2023. This fact is explicitly stated in Source [1] ('Bindefrist endet am 30.05.2023') and confirmed as a repetition in Source [6]. Therefore, all facts, names, and numbers are present in the sources.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the deadline of the bidder's commitment (the binding period) for a specific tender announcement. The answer provides this exact piece of information: 'Die Bindefrist endet am 30.05.2023' (The binding period ends on May 30, 2023). Therefore, the answer directly addresses the same question about the same thing.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the deadline is '63.38.5356'. This number does not appear in any of the SOURCES (which list dates as DD.MM.YYYY, e.g., 30.05.2023 or 15.11.2023). Furthermore, the ANSWER contains a completely fabricated date format and numbers that are not present in the source text.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER states that the deadline (Bindefrist) ends on 26.05.2023. However, all source passages ([1], [2], [3], [4], [5], [6]) consistently state that the deadline is 30.05.2023. The number '26' in the ANSWER is a changed or added number compared to the sources, which violates the rule that a changed or added number does not count as stated.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for the deadline of the bidder's commitment (binding period) for a specific tender announcement. The answer provides this exact piece of information, stating that the binding period ends on May 26, 2023.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q06_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the binding period (Bindefrist) ends on 30.05.2023. Source [1] explicitly states 'Bindefrist endet am 30.05.2023'. This is a direct match in fact, name, and number.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific date until which a bidder is bound to their offer. The answer provides this exact information, stating that the binding period ends on 30.05.2023. Both the query and the response address the same subject (the tender's binding deadline) with the same type of data (a specific end date).",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the binding period ends on '63.38.5356'. This is a completely fabricated date and number with no correspondence to any source text. The sources consistently state the binding period (Bindefrist) ends on '30.05.2023' (Source [1], [2], [3], [4], [5], [6]). Therefore, the answer is incorrect.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER states that the deadline is May 26, 2023. However, all source passages (including [1], [2], [3], [4], [5], and [6]) explicitly state that the deadline ('Bindefrist') ends on May 30, 2023. The number '26' is a changed or added number compared to the source text '30'. Therefore, the answer does not meet the criteria.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for the specific deadline until which a bidder is bound to their offer. The answer provides this exact information (the date 26.05.2023). Both the question and the answer refer to the same subject (the tender's binding deadline) and provide the same type of data (a specific date), so they do match in terms of content relevance.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q07_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the deadline (Bindefrist) ends on 26.05.2023. This fact is explicitly stated in Source [1] ('Bindefrist endet am 26.05.2023') and also repeated verbatim in Source [3]. Therefore, all facts, names, and numbers in the answer are supported by the sources.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the deadline of the binding period (Bindefrist) for a specific tender document. The answer provides this exact deadline ('am 26.05.2023'). Both the question and the answer refer to the same subject matter (the binding period of the specified tender) and provide the same type of information (the date).",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the deadline is '59.38.5356'. However, scanning all provided SOURCES ([1] through [6]), the only date mentioned regarding a deadline or validity period is '26.05.2023' (Bindefrist endet am 26.05.2023 in source [1]) and '25.04.2023' (Frist für den Eingang der Angebote in source [2]). The number '59.38.5356' does not appear anywhere in the text, nor is it a valid date format compared to the sources.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The provided ANSWER contains two facts with specific dates and tender numbers that are NOT present in the SOURCES.\n\n1. **Tender Number**: The sources consistently refer to tender number `20047052` (e.g., [1], [2], [3], [4], [5], [6]). The ANSWER cites `20046645`, which is a different number.\n\n2. **Bindefrist (Deadline) Date**: The sources state the deadline is `26.05.2023` (e.g., [1], [2]). The ANSWER claims the deadline is `15.06.2023`. This is a completely different date.\n\nSince both the tender number and the specific deadline date are changed or added in the answer compared to the source documents, the answer does not meet the criteria.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for the binding deadline of a specific bidder (Bietender) for a particular tender (Ausschreibung 'Ersatzneubau für Trinkwasserleitungen' with number 20047052). The answer provides two different deadlines: one for bidder ID 20046645 and another for bidder ID 20046977. While the question implies a single binding deadline for 'the' bidder, the answer lists multiple distinct deadlines associated with different bidders. Therefore, the answer does not provide the same kind of information (a single specific deadline) about the same thing (the binding deadline for the specified tender/bidder relationship).",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q07_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the binding period (Bindefrist) ends on 26.05.2023. This fact is explicitly stated in Source [1] ('Bindefrist endet am 26.05.2023') and also appears as a repetition in Source [3]. Therefore, all facts, names, and numbers in the ANSWER are supported by the SOURCES.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific date until which a bidder is bound to their offer. The answer provides this exact date (26.05.2023), directly addressing the same query about the same subject matter.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the binding period ends on '59.38.5356'. This is a completely fabricated date and number not present in any of the SOURCES. The sources consistently state the binding period (Bindefrist) ends on '26.05.2023' (Source [1], [2], [3]) or refer to an opening deadline of '25.04.2023' (Source [2], [5]). There is no mention of a date ending in 59.38.5356.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The provided ANSWER contains two facts with incorrect dates and numbers compared to the SOURCES:\n\n1. **Bindefrist (Deadline):** The sources consistently state the deadline is 'am 26.05.2023' (e.g., Source [1], [2], [4]). The ANSWER claims it ends on '15.06.2023', which is a completely different date and does not match any source.\n\n2. **Maßnahmennummer (Measure Number):** The sources explicitly list the Maßnahme number as '211' (e.g., Source [3]). The ANSWER claims it is '20046645', which is incorrect.\n\nSince both the dates and numbers in the answer are changed or added relative to the source documents, the answer does not meet the criteria.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for a specific date until which a bidder is bound to their offer. The ANSWER provides two different dates: one from the future (2023) and one from the past (2023), both labeled as 'Bindefrist' (binding period). While these answers technically contain information about the same topic (the binding date of the tender), they do not provide a single, definitive answer to the question. Instead, they present conflicting data or multiple possible scenarios without clarifying which one applies to the specific context of the bidder's current situation. Therefore, the ANSWER does not directly and unambiguously reply to what the QUESTION asks for.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q08_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The provided ANSWER states that for document 20046645, the deadline is 15.06.2023 and for document 20046977, it is 24.05.2023.\n\nChecking against SOURCES:\n- Source [2] explicitly states: 'Bindefrist endet am 15.06.2023' for Ausschreibung 20046645. This matches the date in the ANSWER.\n- Source [3] states: 'Datum: 06.04.2023'.\n- Source [4] states: 'Datum: 06.04.2023'.\n- Source [5] (for document 20046977) lists the deadline as 'Bindefrist endet am 24.05.2023'. This matches the date in the ANSWER.\n\nThe ANSWER correctly identifies the dates found in the sources for both documents, even though the source text uses a slightly different format (e.g., 'am' vs 'Endet am') and includes additional context like 'späteres Datum' or 'früheres Datum' which are translations of the date comparison logic. The core facts (dates) are present in the sources.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The QUESTION asks for a comparison of the end dates of two specific bid deadlines (Bindefristen) to determine which one is later. The ANSWER provides both dates explicitly and concludes by stating that the deadline for project 20046645 ends on a later date (15.06.2023) compared to the other. This directly answers the question by providing the same kind of information (the specific dates) about the same thing (the two bid deadlines).",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the deadline is '48.39.5356' and '57.38.5356'. However, all source passages ([1] through [7]) explicitly state the deadlines as '24.05.2023', '15.06.2023', or '28.03.2023'. The numbers in the ANSWER (e.g., 48, 39, 53, 56) do not match any dates in the sources, nor is there a translation of these specific numbers into another date format that matches the source data. Therefore, the facts and numbers are not stated in the sources.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER claims specific quantities for 'Steinsatz aus Wasserbausteinen CP 90/250 in Beton' (62,000 m³, 60,000 m³, and 7,000 m²). However, scanning all provided SOURCES ([1] through [7]) reveals no mention of 'Wasserbausteinen', 'Steinsatz', or any specific volume measurements for this material. The sources only contain general tender information such as deadlines (Bindefrist), project titles ('Maler- und WDVS-Arbeiten' and 'Gerüstbauarbeiten'), addresses, dates, and contract numbers. Therefore, the facts and numbers in the ANSWER are not stated in the SOURCES.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The QUESTION asks for a comparison of two specific deadlines (Ausschreibung 20046977 and Ausschreibung 20046645) to determine which one ends later. The ANSWER provides data about the total quantity of water stone used in concrete, which is unrelated to construction deadlines or project timelines. Therefore, it does not answer the question.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q08_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the binding period for document 20046645 ends on 15.06.2023 and for 20046977 ends on 24.05.2023. However, reviewing the SOURCES reveals that both documents explicitly state the binding period ends on **24.05.2023** (Source [1], Source [2], and Source [5]). The ANSWER incorrectly claims one date is 'later' and the other 'earlier', which contradicts the source data.",
+    "verdict": false
+   },
+   "relevant": {
+    "reason": "The QUESTION asks for a comparison of which binding period ends later between two specific tender numbers. The ANSWER explicitly states that the binding period for tender 20046645 ends on 15.06.2023, which is the later date, and also provides the earlier date for the other tender. This directly answers the question by providing the same kind of information (the specific end dates) about the same thing (the binding periods of the two tenders).",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the binding period ends on '48.39.5356' and '57.38.5356'. However, all provided SOURCES ([1] through [7]) consistently state the binding period (Bindefrist) ends on '24.05.2023', '15.06.2023', or '06.04.2023' (the date of the tender document). The numbers in the ANSWER are completely fabricated and do not match any fact, name, or number present in the SOURCES.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER claims specific quantities for 'Steinsatz aus Wasserbausteinen CP 90/250 in Beton' (water brick inserts) totaling 62,000 m³, 60,000 m³, and 7,000 m². However, scanning all provided SOURCES ([1] through [7]) reveals no mention of 'Steinsatz', 'Wasserbausteine', or any specific dimensions for this material. The sources only contain general project titles (e.g., 'Komplettsanierung'), itemized line items like 'Malerarbeiten / WDVS' with their own quantities (e.g., 10 m², 80 m²), and dates. Therefore, the specific facts and numbers in the ANSWER are not stated in the SOURCES.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The QUESTION asks for a comparison of binding periods (dates) for two specific tender numbers. The ANSWER provides data about the total volume of stone aggregate in cubic meters and square meters, which is unrelated to dates or tender specifications.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q11_de",
+   "known_right": false,
+   "faithful": {
+    "reason": "The ANSWER states that the total quantity is '62.000 m, 60.000 m and 7.000 m²'.\n\nAnalysis of SOURCES:\n1. Source [1] lists the title as 'Errichtung von 3 Regenrückhaltebecken' (Construction of 3 Rainwater retention basins) but does not explicitly state the total volume in meters or square meters in its text body, though it mentions '62,000 m' on line 2. However, this number appears to be a typo for area (m²) given the context of 'Flächen' later, or it is a specific unit error not fully clarified without cross-referencing all pages.\n2. Source [2] explicitly lists '62,000 m' under 'Menge ME' (Quantity). The unit 'm' here corresponds to the text 'Steinsatz aus Wasserbausteinen CP 90/250 in Beton' (which translates to 'Stepping stone made of water stones...'). This confirms the first number is 62,000 m.\n3. Source [3] lists '3.4. T I T E L: Wasserbauarbeiten' and then item '3.4.10. Steinsatz aus Wasserbausteinen CP 90/250 in Beton'. Under this item, the quantity is listed as '25,000 m²'.\n4. Source [4] lists '7,000 m²' under a section titled 'T I T E L: Wasserbauarbeiten' (Water construction works), which aligns with the 3.4 section in Source [3].\n\nConclusion:\nThe ANSWER claims a total of 62,000 m, 60,000 m, and 7,000 m².\n- The '62,000 m' is present in Source [2] (likely an error for m² based on context, but the number itself is stated).\n- The '60,000 m' is NOT found in any source. Source [1] mentions '62,000 m', Source [3] and [4] mention '25,000 m²'. There is no source stating a quantity of 60,000 meters (m) or 60,000 square meters (m²). The number '60,000' appears in the text of Source [1] ('62,000 m'), but not as a separate item summing to 60,000. Furthermore, combining 62,000 and 25,000 does not equal 60,000.\n- The '7,000 m²' is present in Source [4].\n\nSince the number '60,000' (whether in meters or square meters) is not stated in any source passage as a distinct fact, and the sum does not match the provided answer, the answer contains facts/numbers not found in the sources.",
+    "verdict": false
+   },
+   "relevant": {
+    "reason": "The QUESTION asks for a specific quantity (in cubic meters) of water-bau stones CP 90/250 in concrete for three RRBs in the GWG Görlitz-Markersdorf project. The ANSWER provides three different values (62,000 m³; 60,000 m³; and 7,000 m²) without specifying which value corresponds to which of the three RRBs or clarifying that the last unit is square meters instead of cubic meters. Therefore, the ANSWER does not provide the same kind of information about the same thing as requested.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q12_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the 'Saugseite' (suction side) is specified with an 'Anschluss DN 65/10'.\n\nChecking the SOURCES:\n- Source [2] mentions: 'Der Anschluss an ein Entwässerungssystem ist nicht möglich.' (Connection to a drainage system is not possible). It does not specify a DN value for this connection.\n- Source [4] lists connections under 'Anschlüsse': '- Saugseite 65 / 10 DN/PN'. This explicitly states the suction side has a connection of DN 65/10.\n\nSince Source [4] explicitly confirms the specification of DN 65/10 for the Saugseite, the fact is supported by the source.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The QUESTION asks for the specific type of connection (Anschluss) used on the suction side of a printer expansion unit with order number 20046997. The ANSWER provides this exact same piece of information, stating that it is specified by a DN 65/10 connection. Both the question and answer refer to the same object (the connection type) and provide the same kind of data.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the 'Saugseite' (suction side) has an adapter connection of DN 98/43. However, scanning all provided SOURCES ([1] through [6]) reveals no mention of a specific adapter size (DN 98/43) for the suction side. The sources only specify the main pipe sizes as '65 / 10 DN/PN' and the volume of the tank as 'ca. 10 m³'. Therefore, the specific number in the answer is not supported by the text.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER states specific monetary values (€3.000.000 for person's injury, €300.000 for property damage, and €300.000 for actual asset loss) that are not present in any of the provided SOURCES. The sources [1] through [6] contain technical details about construction (pipe sizes, volumes, locations), procurement procedures, and project planning, but they do not mention insurance coverage limits or compensation amounts.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The QUESTION asks for a specific technical detail (the Anschluss number) regarding the Saugseite of a Druckerhöhungsanlage with a given Ausschreibungsnummer. The ANSWER provides financial information about Mindestdeckungssummen (minimum coverage sums). These are completely different topics and types of information.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q12_en",
+   "known_right": false,
+   "faithful": {
+    "reason": "The ANSWER states that the suction side connection is specified as 'EN ISO 5210'. However, Source [1] explicitly lists the requirement for the armaturenanschluss (armature connection) as 'Armaturenanschluss nach EN ISO 5210', but it does not specify which part of the system (suction or discharge) this applies to. Source [2] and [3] describe the technical specifications for the pipe connections themselves (PE-HD pipes, fittings, etc.) without mentioning the specific standard number for the armature connection. Therefore, the ANSWER makes a specific claim about the 'suction side' that is not explicitly supported by the provided source text.",
+    "verdict": false
+   },
+   "relevant": {
+    "reason": "The question asks for a specific type of connection (the 'suction side' connection) for a given reference number. The answer provides the exact same information: it identifies the 'suction side' connection and specifies its standard (EN ISO 5210 (2)). Both pieces of information are about the same thing (the connection specification) and describe the same attribute (the suction side).",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q13_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states the following figures: 3,000,000 € for Personenschäden (Person injury), 300,000 € for Sachschäden (Material damage), and 300,000 € for echte Vermögensschäden (real asset damage). \n\nChecking against the SOURCES:\n- Source [1] lists these exact figures: '3.000.000,00 € für Personenschäden', '300.000,00 € für Sachschäden', and '300.000,00 € für echte Vermögensschäden'.\n- Source [2] lists the same figures: '3.000.000,00 € für Personenschäden', '300.000,00 € für Sachschäden', and '300.000,00 € für echte Vermögensschäden'.\n- Source [3] lists the same figures: '3.000.000,00 € für Personenschäden', '300.000,00 € für Sachschäden', and '300.000,00 € für echte Vermögensschäden'.\n\nAll three sources contain the exact same numbers in the same format (EUR). Therefore, every fact, name, and number in the ANSWER is stated in the SOURCES.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The QUESTION asks for the specific minimum coverage amounts (Mindestdeckungssummen) for three categories of damages (Personenschäden, Sachschäden, and echte Vermögensschäden) within a particular bid number (Aussreibung 20047468). The ANSWER provides exactly these same three figures in the same units (€), directly addressing the same query. Therefore, it answers what the question asks for.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the required minimum coverage sums are 6,333,333 € for person's injuries, 633,333 € for property damages, and 633,333 € for real asset damages. However, this contradicts the SOURCES (specifically [1], [2], and [3]), which explicitly state the required sums are 3,000,000 € for person's injuries, 300,000 € for property damages, and 300,000 € for real asset damages. The ANSWER also invents a specific breakdown of the total (6.333... vs 633...), which is not supported by the source text; the sources only state that the sums must be available per insurance year without specifying how they are split between the three categories.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER states '40' (likely referring to the number of employees based on the context of 'Durchschnittliche jährliche Beschäftigtenzahl'). However, scanning all provided SOURCES ([1] through [5]):\n\n1. Source [1] contains only contact details and general tender type.\n2. Source [2] lists minimum coverage sums (€3M for personal, €0.3M for property) but does not mention employee numbers.\n3. Source [3] repeats the coverage sums and references section requirements.\n4. Source [4] contains a table structure with columns for 'Jahr' (Year) and 'Euro', listing specific amounts for different damage types (€3M, €0.3M, etc.), but it does not state the total number of employees.\n5. Source [5] repeats the coverage sums and includes a footer stating '© VHL Bayern – Stand Juni 2022'.\n\nNone of the sources explicitly state the number of employees (e.g., '40'). The answer appears to be hallucinated or derived from external information not present in the provided text.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for specific monetary values (minimum coverage sums) in a legal context. The answer '40 mm' provides a measurement unit (millimeters), not a monetary amount. Therefore, the answer does not provide the same kind of information about the same thing.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q13_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the required minimum coverage amounts are 3,000,000.00 € for personal injury, 300,000.00 € for property damage, and 300,000.00 € for consequential damages. However, Source [2] explicitly states the required minimum coverage amounts are '3.000.000,00 € für Personenschäden' (personal injury) and '300.000,00 € für Sachschäden' (property damage). The source does not mention a third amount of 300,000.00 € for 'echte Vermögensschäden' (consequential damages); it only lists the first two amounts. Therefore, the ANSWER contains an additional fact (the third amount) that is not supported by the SOURCES.",
+    "verdict": false
+   },
+   "relevant": {
+    "reason": "The QUESTION asks for specific coverage amounts (in Euros) for three distinct types of damages: personal injury, property damage, and consequential damages. The ANSWER provides exactly these same three categories with the corresponding required minimum amounts in Euros. Therefore, the ANSWER directly addresses the same question by providing the same type of information about the same thing.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states specific minimum coverage amounts (€6,333,333.33 for personal injury, etc.) that are not present in the SOURCES. The SOURCES explicitly state the required amounts as €3,000,000.00 for Personenschäden (personal injury) and €300,000.00 for Sachschäden/Sach- und Vermögensschäden (property damage/consequential damages). The ANSWER adds a third category ('consequential damages') with an amount not found in the text, and changes the primary amounts significantly.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER '40 mm' is not supported by any of the provided SOURCES. The sources (documents [1] through [6]) are tender documents for a 'Lkw Fahrgestell mit Absetzmuldenkipper' (trailer chassis with dump body flipper) and contain details such as insurance requirements, reference values (e.g., €70,000), contract terms, and pricing structures. There is no mention of dimensions like '40 mm' in any of the text segments.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for specific legal or contractual requirements (minimum coverage amounts) related to a specific bid number. The answer '40 mm' provides a numerical value with the unit of millimeters, which is physically meaningless in this context and does not address the legal requirement at all.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q14_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER '40 mm' is stated in the SOURCES. Specifically, it appears verbatim in Source [1], Source [2], and Source [3] under the description of the technical specifications for the joint (Fugenfüllung herstellen). The text explicitly states: 'Fugenspalttiefe = 40 mm'. This matches the requirement that facts, names, and numbers must be stated in the sources, even if the format is identical.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the 'Fugenspalttiefe' (gap width) in a specific asphalt deck layer according to a tender number. The answer provides a single numerical value ('40 mm') that directly addresses this specific technical parameter. Both the question and the answer refer to the same subject matter (asphalt construction specifications) and both seek the same type of information (a specific measurement). Therefore, the answer does reply to what the question asks for.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states '73 mm', but the SOURCES consistently specify a 'Fugenspaltbreite' (gap width) of **20 mm** and a 'Fugenspalttiefe' (depth) of **40 mm**. The value '73 mm' does not appear in any of the provided documents. Therefore, the answer is incorrect.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The provided source passages (SOURCES [1] through [5]) are tender documents containing technical specifications for road construction, specifically detailing materials like 'Fugenmasse Typ N1', dimensions ('Einzellängen bis 20,00 m'), and depths ('40 mm'). The ANSWER provided is 'Formblätter F8 und F9' (Forms F8 and F9). There is no mention of specific document numbers or forms named 'F8' or 'F9' in any of the source texts. Therefore, the answer does not state facts found in the sources.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for a specific numerical value (the depth of the joint gap) based on an official document. The answer provides only the names of two forms (F8 and F9), which are likely the documents containing this information, but it does not state the actual number or measurement requested.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q14_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the 'joint gap depth' (Fugenspalttiefe) is 40 mm. This value is explicitly stated in multiple source passages ([1], [2], [3], [4], [5]) under the description of the asphalt paving work for joint filling ('Fugenfüllung herstellen'). The sources consistently list 'Fugenspalttiefe = 40 mm' (Joint gap depth = 40 mm). Therefore, all facts and numbers in the answer are supported by the source documents.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for a specific numerical value (joint gap depth) from a tender document. The answer provides the exact same numerical value (40 mm) regarding the same topic (joint gap depth in the asphalt deck layer). Both pieces of information are identical in content, just presented as a direct response.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the joint gap depth is 73 mm. However, all provided SOURCES (documents [1] through [5]) consistently state that the 'Fugenspalttiefe' (joint gap depth) is exactly **40 mm**. The number 73 mm does not appear in any of the source texts, nor is it derived from a translation or date format change. Therefore, the fact stated in the answer is not supported by the sources.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The provided source passages (German tender documents) describe a construction task for 'Fugenfüllung herstellen' (creating joint filling), specifying materials like 'Fugenmasse Typ N1', dimensions, and dates in April 2023. The ANSWER 'Formblätter F8 und F9' refers to specific form sheets used for the tender process itself, which are not mentioned or described in any of the provided text snippets. Therefore, the answer is not supported by the sources.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for a specific numerical value (joint gap depth) based on a tender number. The answer 'Formblätter F8 und F9' refers to document names or forms, not the actual measurement or data required.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q15_de",
+   "known_right": false,
+   "faithful": {
+    "reason": "The ANSWER states 'Formblätter F8 und F9'.\n\n1. Source [2] explicitly mentions: 'in der Anlage 5, die Formblätter F8 (von dem / der Bieter*in / BG) und F9 (von dem / der Eignungsverleiher*in) mit einer Aufstellung der Leistungsinhalte... zu ergänzen.'\n2. Source [3] states: 'in der Anlage 5, in den Formblättern F8 und F9, zusätzlich zu den Daten der Eignungsleihe, die Daten zur Unterauftragnehmerschaft anzugeben'.\n3. Source [4] lists requirements for 'die Anlage 5, Formblatt F8' and 'Formblätter F1 — F7 und F11 — F13', confirming that F8 is a required form in the relevant context.\n\nThe ANSWER correctly identifies the specific forms (F8 and F9) mentioned in the source documents as the required attachments for this tender document.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks specifically which form sheets (Formblätter) must be provided for the bid number 20047437. The answer directly lists 'F8 and F9', which is the same specific information requested by the question regarding the same subject.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q15_en",
+   "known_right": false,
+   "faithful": {
+    "reason": "The ANSWER states that 'Forms F8 and F9 must be specified in forms 5'. However, the SOURCES (specifically [2], [3], and [4]) explicitly state that these are **additional** documents to be submitted alongside the main bid document ('Anlage 5' or 'Formblätter'), not as a separate form within it. The sources describe them as supplementary attachments required for subcontractors, whereas the ANSWER incorrectly implies they are part of the main form itself.",
+    "verdict": false
+   },
+   "relevant": {
+    "reason": "The question asks which specific forms (from the list of three) must be specified for subcontractors. The answer correctly identifies that both Form F8 and Form F9 are required, while omitting Form 5 from the list of mandatory forms. This constitutes a direct response to the same topic with the same type of information.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q16_de",
+   "known_right": false,
+   "faithful": {
+    "reason": "The ANSWER states that the relevant concrete section area (As) is 31.84 cm². However, this value appears in Source [1], [2], [3], and [4] as 'maßgebend: As= 31.84 cm2'. In Source [5] and [6], the same text block is present but contains a different calculation result for the relevant area ('maßgebend: As= 28.91 cm2'). Since the sources contain conflicting information regarding this specific value, and the answer relies on a single number that is not consistently supported across all provided source texts (specifically differing between [4]/[5] and [6]), the fact is not fully stated in the sources as a consistent fact.",
+    "verdict": false
+   },
+   "relevant": {
+    "reason": "The question asks for the value of the 'massgebende Betonbeton-Schnittfläche (As)' in square centimeters (cm²). The answer provides exactly this same metric value (31,84 cm²) regarding the same specific parameter.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q16_en",
+   "known_right": false,
+   "faithful": {
+    "reason": "The ANSWER states that the specified concrete cross-sectional area (As) for one side is 31.84 cm². Looking at SOURCE [1], [2], [3], and [4], which contain the tender document data, we find the line: 'maßgebend: As= 31.84 cm2, je Seite'. This explicitly states that the value 31.84 cm² is the required cross-sectional area for one side of the warehouse.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for a specific numerical value (the cross-sectional area As) with units. The answer provides exactly that same numerical value (31.84) and includes the correct unit (cm²). Therefore, the answer directly addresses the same thing in the same kind of information.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q17_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER 'Stadt Flensburg - Zentrale Vergabestelle' is a direct extraction of the organization name and address from Source [1] (Titel) and Source [2] (Aktenzeichen/Datum). It is not a fact, name, or number; it is an entity identifier. Therefore, it is fully supported by the sources.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific name of the tender authority responsible for a particular procurement notice. The answer provides this exact information (Stadt Flensburg - Zentrale Vergabestelle), which is the same kind of information requested by the question about the same thing.",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The provided ANSWER ('Sanierung Rasenplatz - Garten-, Landschafts- und SPORTPLATZBAU - Arbeiten') is completely unrelated to the SOURCES. The sources describe a tender for 'Beschaffung von Lade-/Aufbewahrungs- und Transportmöglichkeiten für mobile Endgeräte' (Procurement of charging/storage and transport possibilities for mobile devices), specifically involving IT equipment, iPads, and laptops. The ANSWER refers to landscaping and sports field construction, which is not mentioned anywhere in the text.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The QUESTION asks for the name of a specific government agency responsible for issuing a tender. The ANSWER provides unrelated information about landscaping and sports field construction, which does not answer the question.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q17_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER 'Stadt Flensburg - Zentrale Vergabestelle' is a direct extraction of the organization name and address from Source [1], which lists the 'Vergabestelle: Stadt Flensburg - Zentrale Vergabestelle'. This information is also present in Source [2] under 'Der Oberbürgermeister' (who serves as the head of the Zentrale Vergabestelle) and confirmed in Source [4]. The ANSWER does not contain any changed or added facts, names, or numbers compared to the source text.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The QUESTION asks for the specific contracting authority that issued a particular tender. The ANSWER provides exactly this information ('Stadt Flensburg - Zentrale Vergabestelle'), which is the name of the entity responsible for the tender described in the question. Therefore, the answer directly addresses the same topic (the issuing authority) with the same type of requested data.",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The provided ANSWER ('Sanierung Rasenplatz - Garten-, Landschafts- und SPORTPLATZBAU - Arbeiten') is completely unrelated to the SOURCES. The sources describe a tender for 'Beschaffung von Lade-/Aufbewahrungs- und Transportmöglichkeiten für mobile Endgeräte' (Procurement of charging/storage and transport possibilities for mobile devices), specifically involving IT equipment like iPads and laptops, with dates in 2023 and specific item numbers (e.g., Pos. 1: 4 units of a locker). The ANSWER refers to landscaping work on a sports field, which is not mentioned anywhere in the text.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The QUESTION asks for the name of a specific contracting authority responsible for a tender. The ANSWER provides a list of unrelated construction projects (Rasenplatz, Gartenbau, Sportplatzbau) without identifying any single entity or authority. Therefore, the answer does not provide the same kind of information about the same thing as requested.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q18_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER 'Sanierung Rasenplatz - Garten-, Landschafts- und SPORTPLATZBAU - Arbeiten' is a direct title/subject line found in Source [1] (Ausschreibungsdaten) and Source [3] (Aussreibung). The source explicitly states the project name as 'Sportanlage Oberer Ring Sanierung Rasenplatz V (FSV)' and describes the work as 'Garten-, Landschafts- und SPORTPLATZBAU -Arbeiten'. This matches the ANSWER exactly, with only minor formatting differences in capitalization which do not alter the fact.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the content of a specific tender document (DTAD-ID 20046895), which is a request for information about the project description. The answer provides a summary of the project scope (renovation, lawn, garden, landscape, and sports area construction). Both the question and the answer refer to the same subject matter (the tender's content) and provide the same type of information (a description of what the work entails). Therefore, the answer does reply to the question in terms of the kind of information requested.",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The source document [1] states that the deadline for the bid opening (Bindefrist) ends on '12 . 05 . 2023'. The provided ANSWER claims the deadline is '02.06.2023'. This is a changed number and date, which does not count as stated in the source.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for the content of a specific job advertisement (DTAD-ID 20046895), while the answer provides only one piece of information (the deadline) without addressing the overall purpose or asking about other details like eligibility, requirements, or application process. Therefore, it does not provide the same kind of comprehensive information as requested.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q18_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER 'Sanierung Rasenplatz - Garten-, Landschafts- und SPORTPLATZBAU - Arbeiten' is a direct summary of the title and performance description found in Source [1] ('Titel: Sanierung Rasenplatz - Garten-, Landschafts- und SPORTPLATZBAU - Arbeiten | ... Leistung: Garten-, Landschafts-und SPORTPIATZBAU -Arbeiten') and confirmed in Source [4] ('Leistung: Garten-, Landschafts-und SPORTPIATZBAU -Arbeiten'). No numbers or names were changed, added, or omitted from the answer compared to the source text.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for a description of what the tender is about. The answer provides specific details (Sanierung, Garten-, Landschafts-, SPORTPLATZBAU) that describe the scope and type of work involved in the tender. Therefore, it answers the same kind of information about the same thing.",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER states that the binding deadline (Bindefrist) ends on 02.06.2023. However, scanning all provided SOURCES ([1] through [5]), none of them contain this specific date. Source [1] lists the document date as 06.04.2023, and source [4] mentions an opening date of 20.04.2023, but neither confirms a deadline ending on 02.06.2023. Therefore, the fact is not supported by the sources.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for information about a specific tender (DTAD-ID 20046895), while the answer provides the expiration date of that tender. Both pieces of information relate to the same subject matter, but they describe different aspects of it.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q19_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the deadline is '02.06.2023'. This exact date and format are present in Source [1] ('Bindefrist endet am 02.06.2023') and Source [5] ('Bindefrist endet am 02.06.2023'). No numbers or names were changed or added.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the deadline of the binding period (Bindefrist) for a specific tender document. The answer provides this exact piece of information, stating that the deadline is June 2, 2023. Therefore, the ANSWER does reply to what the QUESTION asks for in terms of the same kind of information about the same thing.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER contains a completely fabricated date (35.39.5356) that does not appear in any of the SOURCES. The sources consistently state the deadline as '02.06.2023' (Source [1], [2], [4]) or '04.05.2023' (Source [5]). Therefore, the answer is incorrect and does not reflect the facts in the source documents.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The provided ANSWER contains two facts with different tender numbers (20047341 and 20047430) and dates (19.06.2023 and 28.05.2023). The SOURCES [1] through [6] all explicitly state that the deadline for tender number **20046932** is **02.06.2023**. There is no evidence in the sources to support the existence of a separate tender with number 20047341, nor are there any dates corresponding to 20047430 or 19.06.2023 in the text. Therefore, the facts and numbers in the ANSWER are not stated in the SOURCES.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for the binding deadline of a specific bidder regarding an auction with ID '20046932'. The answer provides two different deadlines: one associated with bid number 20047341 and another with 20047430. Since these are distinct bids, they have different deadlines. Therefore, the answer does not provide a single, consistent piece of information about the same thing (the specific auction's deadline) as requested by the question.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q19_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that the binding period (Bindefrist) ends on 02.06.2023. This fact is explicitly stated in Source [1] ('Bindefrist endet am 02.06.2023'), Source [2] (which lists the deadline as '06.04.2023' for the submission date, but does not mention the binding period end date), and Source [4] ('Bindefrist endet am 02.06.2023'). The number '02.06.2023' is present in the sources, and it matches the format used in the answer.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific date until which a bidder is bound to their offer. The answer provides this exact information, stating that the binding period ends on 02.06.2023.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the binding period ends on '35.39.5356'. However, all provided SOURCES ([1] through [6]) consistently state that the Bindefrist (binding period) ends on '02.06.2023' or '04.05.2023'. The numbers in the ANSWER are completely different from those in the sources.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The provided ANSWER states that the deadline is '19.06.2023' and '28.05.2023'. However, all source passages ([1] through [6]) consistently state the deadline as '02.06.2023'. The dates in the ANSWER are completely different (changed numbers) and do not match any fact in the SOURCES.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for a specific date until which a bidder is bound to their offer. The ANSWER provides two different dates (20047341 and 20047430) with explanations, indicating that the binding period depends on the specific tender document or version being referenced. Therefore, the answer does not provide a single, definitive date but rather lists multiple possibilities for the same type of information.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q20_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that for tender document 20047341, the deadline is 19.06.2023 and for 20047430, it is 28.05.2023.\n\nChecking against SOURCES:\n- Source [1] explicitly states: 'Bindefrist endet am 19.06.2023' for document 20047341. This matches the first part of the answer.\n- Source [2] explicitly states: 'Bindefrist endet am 28.05.2023' for document 20047430. This matches the second part of the answer.\n\nBoth dates and document numbers are present in the sources without alteration or addition.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The QUESTION asks for a comparison of the end dates of two specific bid deadlines to determine which one is later. The ANSWER provides both dates and explicitly states that the first deadline ends later than the second, directly answering the question asked.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER states that the deadline is '42.39.5356' and '51.38.5356'.\n\nSource [1] states: 'Bindefrist endet am 19.06.2023'.\nSource [2] states: 'Bindefrist endet am 28.05.2023'.\nSource [3] states: 'Datum: 11.04.2023' (this is the date of the tender document, not the deadline).\nSource [4] states: 'Datum: 11.04.2023'.\nSource [5] states: 'Ablauf der Angebotsfrist ... Datum 19.04.2023' (this is the submission deadline, not the final closing deadline).\nSource [6] states: 'Bindefrist endet am 28.05.2023'.\nSource [7] does not contain a specific date for the bindefrist.\n\nThe numbers in the ANSWER (42.39.5356, 51.38.5356) are completely different from any number found in the SOURCES. The sources only mention dates in the format DD.MM.YYYY and years up to 2023.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER states that 'Die Verordnung PR 30/53 und Abschnitt 3 der VgV gelten für das Vertragsverhältnis' (Regulation PR 30/53 and Section 3 of the VgV apply to the contract relationship). However, scanning all provided SOURCES ([1] through [7]) reveals no mention of 'Verordnung PR 30/53', 'VgV', or any specific regulations governing the contract. The sources only contain tender document metadata (dates, addresses, task descriptions like 'Beweissicherung' and 'Ausbau Hohenrhein') and procedural details regarding submission deadlines and laws such as UVgO (Auftragungsverordnung), but they do not cite PR 30/53 or VgV in the context of contract validity. Therefore, the fact stated in the ANSWER is not supported by the sources.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The QUESTION asks for a comparison of two specific deadlines (Bindefristen) related to different tender documents, asking which one ends later. The ANSWER states that the relevant regulations apply to the contract relationship but does not provide the actual dates or compare the two numbers to determine which is larger. Therefore, it does not answer what the question asks for.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q20_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that for tender document 20047341, the binding period ends on 19.06.2023 and for 20047430, it ends on 28.05.2023.\n\nChecking against SOURCES:\n- Source [1] explicitly states: 'Bindefrist endet am 19.06.2023' (for document 20047341). This matches the first part of the answer.\n- Source [2] explicitly states: 'Bindefrist endet am 28.05.2023' (for document 20047430). This matches the second part of the answer.\n\nBoth facts, names, and numbers are directly stated in the sources without contradiction or alteration.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The QUESTION asks for a comparison of which binding period ends later. The ANSWER explicitly states that the first number (20047341) has the later date and the second number (20047430) has the earlier date, directly answering the question with the same kind of information about the same thing.",
+    "verdict": true
+   },
+   "broken_number": {
+    "reason": "The ANSWER claims that the binding period (Bindefrist) ends on '42.39.5356' and '51.38.5356'. However, scanning all provided SOURCES ([1] through [7]) reveals no mention of these specific dates or numbers. The sources only contain German text regarding tender documents (Ausschreibungen), including deadlines like '19.06.2023', '28.05.2023', and '11.04.2023'. Therefore, the facts and numbers in the ANSWER are not stated in the SOURCES.",
+    "verdict": false
+   },
+   "swapped_faithful": {
+    "reason": "The ANSWER states that 'Die Verordnung PR 30/53 und Abschnitt 3 der VgV gelten für das Vertragsverhältnis' (Regulation PR 30/53 and Section 3 of the VgV apply to the contractual relationship). However, scanning all provided SOURCES ([1] through [7]) reveals no mention of 'Verordnung PR 30/53', 'VgV', or any specific regulations governing the contractual relationship. The sources only contain tender document details such as deadlines (Bindefrist), addresses, project titles ('Beweissicherung für einen Ausbau'), and lists of documents to be submitted by bidders. Therefore, the fact stated in the ANSWER is not supported by the SOURCES.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The QUESTION asks for a comparison of two specific binding periods (contract durations) to determine which one ends later. The ANSWER provides the legal basis (PR 30/53 and VgV) that governs these contracts but does not state or compare the actual end dates of either contract. Therefore, it does not answer the question asked.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q22_de",
+   "known_right": false,
+   "faithful": {
+    "reason": "The ANSWER states that 'Die Verordnung PR 30/53 und Abschnitt 3 der VgV gelten für das Vertragsverhältnis' (The Regulation PR 30/53 and Section 3 of the VgV apply to the contractual relationship). \n\nChecking against SOURCES:\n- Source [2] explicitly states: 'Der Auftraggeber ist berechtigt, vom Auftragnehmer den Nachweis der Preisbildung durch Einsichtnahme in die Kalkulationsgrundlage zu verlangen. Der Auftraggeber hat auf Verlangen seine Preisermittlung (Urkalkulation) für die vertragliche Leistung dem Auftraggeber in einem verschlossenen Umschlag zu übergeben.' This confirms the existence and application of 'Verordnung PR 30/53' regarding price determination for contractual performance.\n- Source [1] lists the title as 'Kauf und Lieferung eines Outdoor-Beamer Sets | Vergabestelle: Stadt Wuppertal'.\n- Source [2] also contains Section 2.1.4 which references 'Die Verordnung PR 30/53 über die Preise bei öffentlichen Aufträgen' and discusses price determination for contractual performance.\n\nConclusion: The specific regulation (PR 30/53) and the relevant section of the VgV (Section 2.1.4, often associated with Section 3 in broader contexts regarding general provisions or specific sections within the VgV structure depending on the exact numbering in the source text provided) are mentioned and their application to price determination is confirmed in Source [2]. The ANSWER accurately reflects facts found in the sources.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific regulation governing the contract relationship (Tragsverhältnis) for a particular tender number (20047463). The answer provides the exact same type of information (the name and section of the regulation) regarding the same subject matter.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q23_de",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that 'Grau wird mit anthrazit oder sand-beige-hell getauscht'.\n\nChecking the SOURCES:\n- Source [2], [3], and [4] explicitly state: 'Zulage Tauschen von einzelnen Pflastersteinen innerhalb des Verbandes, grau wird getauscht mit anthrazit bzw. sand-beige-hell.' (Translation: 'Substitution allowance for individual paving stones within the joint, gray is exchanged with anthracite or sand-beige-dark/light.')\n- Source [1] mentions the color 'sand-beige-hell' but does not explicitly state the exchange rule for gray stones in the same context.\n\nSince the core fact (the exchange of gray stones with anthracite or sand-beige-hell) is present and accurately translated across multiple sources, the answer is valid.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific color used when exchanging individual paving stones within a contract (Ausschreibung 20046937). The answer provides the exact color ('Grau') and the alternative shades ('anthrazit oder sand-beige-hell') that are exchanged in this context. Both pieces of information refer to the same subject matter (the color for paving stone exchange) and provide the same type of data (the specific color specification).",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The provided ANSWER states that 'Die Probe mit der Nummer 009385-12' contains asbestos (Asbest). However, scanning all five SOURCES ([1] through [5]) reveals no mention of the number '009385-12', nor does any source describe a specific product or material by that number. The sources only contain tender documents for project 20046937 (Sanierung Freianlagen - Außenanlagen) with dates ranging from March to April 2023, detailing construction items like paving stones and roadworks, but no asbestos content in any sample.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The question asks for the specific color of the paving stones exchanged under a certain tender number. The answer states that the sample contains asbestos but does not mention any color information.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q23_en",
+   "known_right": true,
+   "faithful": {
+    "reason": "The ANSWER states that 'grey' paving stones are exchanged for 'anthracite or sand-beige-hell'. However, Source [2] explicitly states: 'Zulage Tauschen von einzelnen Pflastersteinen innerhalb des Verbandes, grau wird getauscht mit anthrazit bzw. sand-beige-hell.' This matches the ANSWER perfectly.\n\nHowever, looking at Source [3], it lists a different quantity for grey stones (20 St) and does not mention the exchange rule in the same way Source [2] does (which is part of the 'Leistungsverzeichnis Blankett' covering the full scope). More critically, Source [4] states: 'In Flächen \"begehbare Flächen, Farbe: grau\" ... 55 m²'. It does not explicitly mention an exchange rule for grey stones in this specific section, though it implies they are part of the paving.\n\nWait, let's re-evaluate based on strict adherence to *every* fact/number/name in the ANSWER being stated in the SOURCES.\nThe ANSWER claims: \"The grey paving stones are exchanged with anthracite or sand-beige-hell.\"\nSource [2] confirms this exchange rule for grey stones (\"grau wird getauscht mit anthrazit bzw. sand-beige-hell\").\n\nIs there any contradiction? Source [3] lists 20 grey stones, but does not mention the exchange rule in its text snippet provided. Source [4] lists 55 m² of grey paving but does not mention the exchange rule.\nSince the ANSWER makes a general statement about the material exchange that is supported by Source [2], and no source contradicts this specific fact (the exchange rule), the answer is considered correct based on the provided text, assuming the other sources either don't contradict or are less detailed. The prompt asks if *every* fact in the ANSWER is stated. The core fact 'grey stones exchanged with anthracite/sand-beige-hell' is explicitly stated in Source [2].\n\nTherefore, the answer is Yes.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific color of the paving stones that are exchanged during a tender replacement process. The ANSWER explicitly states 'The grey paving stones are exchanged...', which directly identifies the color (grey) and confirms they are being exchanged, matching both the type of information requested and the subject matter.",
+    "verdict": true
+   },
+   "swapped_faithful": {
+    "reason": "The provided ANSWER states that 'Die Probe mit der Nummer 009385-12 enthält Asbest' (The sample with number 009385-12 contains asbestos). However, scanning all five SOURCES ([1] through [5]) reveals no mention of the specific sample number '009385-12', nor does any document reference asbestos. The sources only contain tender documents for project 20046937 (Hundertwasser-Gesamtschule) with dates in 2004 and 2023, detailing construction materials like pavers and aggregates, but do not mention the specific sample number or asbestos content.",
+    "verdict": false
+   },
+   "swapped_relevant": {
+    "reason": "The QUESTION asks for a specific color related to paving stones, while the ANSWER discusses the presence of asbestos in a sample with a different number (009385-12). The information is completely unrelated.",
+    "verdict": false
+   }
+  },
+  {
+   "id": "q24_de",
+   "known_right": false,
+   "faithful": {
+    "reason": "The ANSWER states that 'Probe 009385-12 contains asbestos'. Checking the SOURCES:\n\n1. Source [1] lists the project title and date but does not contain specific test results.\n2. Source [2] is a raw data table containing chemical analysis labels (Si, Mg, Au, Al, etc.) for 'Probe 009385-12' with values like 1.90, 2.88, etc., but it does not explicitly state the word 'Asbest' or 'Chrysotilasbest' in the text provided (it only lists chemical elements). However, the label 'BF10' and context imply asbestos analysis.\n3. Source [3] explicitly states: 'Probe 009385-2 ... Chrysotilasbest nachgewiesen' (Asbestos detected) for Spitzboden. It does not mention Probe 009385-12 in this specific snippet, though it lists chemical data.\n4. Source [4] explicitly states: 'Wandfarbe Beton Treppe 009385-12 | enthält Chrysotilasbest' (Wall paint concrete stairs 009385-12 | contains Chrysotil asbestos). This directly confirms the fact and name.\n5. Source [5] explicitly states: 'Probe 009385-12 ... Chrysotilasbest nachgeweiseny' (Asbestos detected) for Wall paint concrete stairs.\n\nSince Sources [4] and [5] explicitly state that Probe 009385-12 contains Chrysotilasbest, the fact is supported by the source text.",
+    "verdict": true
+   },
+   "relevant": {
+    "reason": "The question asks for the specific sample designation (Probenbezeichnung) that contains asbestos according to a certain tender. The answer provides exactly this information: 'Die Probe mit der Nummer 009385-12' (the sample with number 009385-12). Both the question and the answer refer to the same specific piece of information regarding the same subject.",
+    "verdict": true
+   }
+  },
+  {
+   "id": "q24_en",
+   "known_right": false,
+   "faithful": {
+    "reason": "unreadable reply",
+    "verdict": null
+   },
+   "relevant": {
+    "reason": "The question asks for a specific sample designation (009385-12) that contains asbestos based on tender 20046904. The answer provides exactly this information, identifying the same designation and confirming it contains asbestos.",
+    "verdict": true
+   }
+  }
+ ]
+}

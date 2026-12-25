@@ -18,7 +18,7 @@ HEADERS = {
     "Content-Type": "application/json"
 }
 
-print(f"Using API Key: {API_KEY[:10]}... (masked)")
+print("API key found")
 
 def test_health():
     """Test health endpoint."""

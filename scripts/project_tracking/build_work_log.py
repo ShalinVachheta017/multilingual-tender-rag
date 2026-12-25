@@ -1,4 +1,4 @@
-"""Build the repository work log and disposable local progress dashboard.
+"""Build the repository work log from Git.
 
 The only source of commit history is Git. The system-baseline snapshot is
 deliberately dated and points back to NEXT_STEPS.md so it cannot be mistaken
@@ -7,10 +7,6 @@ for a live health check.
 
 from __future__ import annotations
 
-import argparse
-import html
-import json
-import shutil
 import subprocess
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -19,8 +15,6 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSET_DIR = Path(__file__).resolve().parent / "dashboard_assets"
-DEFAULT_OUTPUT = ROOT / ".progress-dashboard"
 
 
 DAILY_NOTES = {
@@ -42,6 +36,7 @@ DAILY_NOTES = {
     "2026-05-11": "Reformatted the README for clearer structure without changing the application pipeline.",
     "2026-11-04": "Defined Tender RAG 2.0, audited the corpus and defects, added staged plans, then removed dead code and simplified entry points, retrieval, configuration, and logging.",
     "2026-11-10": "Rebuilt the environment on Python 3.12 after Windows Smart App Control blocked unsigned binaries, matched Qdrant server and client (1.20), and fixed the Jina v3 loading errors (sentence-transformers 5.x cache_dir clash, missing einops).",
+    "2026-12-25": "Without Ollama, English questions are translated by a small model and the closest four lines are shown. Wrote 320 harder search questions (by gemma3:4b, not checked by hand) and compared Jina v3, Qwen3-0.6B, BGE-M3 and Snowflake Arctic L v2. The first Arctic result was unfair because only its index held cleaned text; after rebuilding BGE-M3 from cleaned text the full search is a tie (right page first 43% against 41%, in the top 5 65% against 65%), so BGE-M3 stays. Details in docs/EMBEDDING_MODELS.md. Tried four smaller answer models: none beat gemma3:4b. Then a review of the whole repository from five sides (answer code, evaluation, API and web app, newcomer, clean-up) and the fixes: one question at a time on the models, small translation and closest lines when Ollama is down, no answers from another tender, exact page numbers (new index _v4), failed uploads removed, no contact data in API replies, unused files deleted. Found why answers took 10 to 30 s: Ollama also loaded the picture part of gemma3, which overfilled the 8 GB card; the text-only copy answers in about 2 s. Repeated BGE-M3 against Arctic with the answer model: 21 of 28 each on the practice questions, 11 and 10 of 14 on the old test, so BGE-M3 stays. Corrective and agentic RAG looked at and not built. Later the same day: less graphics memory (questions embedded on the processor, half of the reranker in main memory, all models unloaded after 5 minutes without a question; about 5.2 GB in total while answering, nothing from PageProof when idle; still 21 of 28 and 4 of 4, about 0.3 s slower per question). Keyword scores from a word table: 1.4 ms instead of 130 ms, same results. Measured and dropped: an automatic second search in the likely tenders (85 of 160 before and after), asking again after a refusal (3 of 10 new answers right), reranking 20 instead of 40, removing the tender number from the search text (120 and 118 of 160). Built instead: the app offers the likely tenders when nothing is found. New web app layout with list, chat and PDF page in one window. Answers were slower that day (7 to 10 s from the model), with the old code too: the laptop ran in its Silent power plan.",
     "2026-12-24": "32 dev questions checked by hand; scorer, answer language and the 'database down looks like not found' bug fixed; gemma3:4b made the default. Clean-up of old code and documents. On the branch feature/checked-citations: file and page in a citation are written by code, a click opens the PDF with the passage marked, deadlines are read at indexing and answered by code, comparisons search each tender separately, qa.py split into retrieval, llm, citations and facts, a second model call checks the quote, planted links are removed. Dev result: 18 of 28 right (12 before); after the scorer accepted other correct wordings for two question pairs, 21 of 28 (15 before), 4 of 4 trick questions refused, 1 wrongly refused, 4.5 s per answer (3.2 s before). All 6 extra right answers are deadline questions; the model itself still gets 13 of 20. Cleaning empty lines and dots out of the passages was tried and dropped: no gain, weaker refusals. Checked the 16 test questions by hand and ran the sealed test once: 8 of 14 right, 2 of 2 trick questions refused, 2 wrongly refused, right page in the top 5 for 90%; deadlines by code 4 of 4, the model 4 of 10.",
     "2026-12-06": "Reviewed the whole repository and set the RAG 2.0 plan: four tasks plus a reliability pack (reproducible result files, failure-stage log, abstention test, citation check, CI gate, latency), found that the evaluation skips the reranker and that the candidate pool equals the final count, and found that only PDFs are indexed (GAEB, Word and Excel files are not). Plan and two-video outline are in NEXT_STEPS.md. Then built most of it: candidate pool fixed (search 100, rerank, then cut); one shared answer() for API, UI and evaluation, with a refusal gate on the reranker score and whole-chunk context packing (the UI had never answered from search hits because it compared an RRF score with 0.35); run_eval.py can measure the real pipeline with settings, git commit and latency in every result; new run_answers.py (answer match, citation check, abstention, failure stage, latency per stage), make_results.py (RESULTS.md and a numbers sheet) and check_regression.py; Word, Excel and GAEB .x83 readers (11,561 new chunks) and copy_collection.py for a _v2 index; BM25 character n-grams option for German compounds; no default API key, per-client rate limit, /health checks Qdrant; GitHub Actions CI (ruff + unit tests); README rewritten; v1 evaluation report archived; two Video A drafts rendered locally (not in Git). Renamed the project PageProof, with a horizontal 30 s video in the README. Moved everything from Streamlit to FastAPI: web app in ui/web (upload of PDF, Word, Excel and GAEB, streamed answers with source cards, scope selector, speed panel), uploads index, answer cache, request queue, API key and rate limit; measured load (about 0.4 answers per second on the shared 8 GB GPU, p95 about 24 s at 8 users), prompt-cache effect (small) and robustness (typos and very long questions hurt most). Audited the chunk text and found the only cleaning was strip(): 27% of chunks had words split at the line end, 27% dot or underscore leaders, 14% page-number lines, 3% symbol-font glyphs. Added clean_text (joins split words, fixes ligatures and odd spaces, drops control characters, leaders and page lines; 9% fewer characters, split words 8,597 to 1,249) applied when chunks are embedded, so OCR does not run again; the cleaned index is not built yet and needs the verified questions to measure. Query embedder now loads in half precision (about 1.1 GB instead of 2.2 GB of GPU memory). Gentle GPU mode for indexing: half-precision embedder, batch 16, token cap 768, no cache flush per call, a 1 s rest per 64 chunks (640 real chunks: peak GPU memory 2.9 GB to 1.4 GB, average utilisation 61% to 51% at the same speed; without the rest 48 chunks/s at 89%). Repo check found and fixed: the reranker blend added the raw search score, which for a keyword-only hit is a BM25 score above 10, so keyword hits drowned the reranker (now a rank-based score: dev page recall@5 65% to 75%, MRR 0.38 to 0.46, German no longer hurt; scope 'all' also stopped refusing questions about uploaded files); Qdrant Docker healthcheck could never pass (no curl in the image); localhost replaced by 127.0.0.1 in the Qdrant and Ollama fallback URLs; Word, Excel and GAEB text was not cleaned; deprecated fitz import and autocast removed; live-server scripts that ran at import and needed a default API key moved out of tests/ to scripts/manual_checks; a flaky cache test on the 15 ms Windows clock fixed. README now shows the 30-second video inline as a GIF (GitHub does not play a repo MP4 inside a README), with the MP4 linked for sound.",
     "2026-11-11": "Started the corpus from zero (one folder per tender, safe unzip, tender metadata finally attached), made BGE-M3 the default embedder, added parallel read/OCR workers, a saved-chunk file so OCR runs once, three full collections (BGE-M3, Qwen3-0.6B, Jina v3, 32,370 points each after fixing a bug that overwrote 4.7% of chunks), resumable GPU indexing, and a 48-question German/English evaluation set with a retrieval check. Made main the only branch (old lines kept as tags), and wrote the next steps, the README plan and the Advanced RAG 2.0 backlog into NEXT_STEPS.md.",
@@ -278,7 +273,7 @@ def build_work_log(commits: list[Commit], tree: list[str]) -> str:
         f"- Unique commits: **{len(commits)}**",
         f"- Active commit dates: **{len(by_day)}**",
         f"- Latest commit date in the graph: `{max(by_day)}`",
-        "- Product checkpoint: **Gate 0, restore a safe reproducible baseline**. See `NEXT_STEPS.md`.",
+        "- Product checkpoint: **version 2.1, built and reviewed**. See `NEXT_STEPS.md`.",
         "",
         "### Refs included",
         "",
@@ -360,303 +355,23 @@ def build_work_log(commits: list[Commit], tree: list[str]) -> str:
             "From the repository root:",
             "",
             "```powershell",
-            ".\\.venv\\Scripts\\python.exe scripts\\project_tracking\\build_progress_dashboard.py",
+            ".\\.venv\\Scripts\\python.exe scripts\\project_tracking\\build_work_log.py",
             "```",
             "",
-            "This rewrites this log from Git and rebuilds the disposable `.progress-dashboard/` folder.",
+            "This rewrites this log from Git.",
             "",
         ]
     )
     return "\n".join(lines)
 
 
-def change_badge(commit: Commit) -> str:
-    counts = Counter(change.status[:1] for change in commit.changes)
-    labels = [f"{key}{counts[key]}" for key in ["A", "M", "D", "R"] if counts[key]]
-    return " ".join(labels) if labels else "merge"
-
-
-def dashboard_subject(subject: str) -> str:
-    """Keep history recognizable while avoiding decorative glyphs in the UI."""
-    normalized = subject.lstrip("🚀📝 ")
-    normalized = normalized.replace(" – ", ": ")
-    normalized = normalized.replace("robust reranker", "reranker")
-    normalized = normalized.replace(
-        'add "Explain it in five minutes"',
-        "add “Explain it in five minutes”",
-    )
-    return normalized
-
-
-def build_dashboard_html(commits: list[Commit], tree: list[str]) -> str:
-    branch = git("branch", "--show-current") or "detached HEAD"
-    head = git("rev-parse", "--short", "HEAD")
-    days = sorted({commit.day for commit in commits})
-    counts = stage_counts(commits)
-    max_stage = max(counts.values())
-
-    era_rows = []
-    for stage in STAGES:
-        count = counts[stage["key"]]
-        width = (count / max_stage * 100) if max_stage else 0
-        end = "current" if stage["end"] == "9999-12-31" else stage["end"]
-        current = "true" if stage["key"] == "tender2" else "false"
-        era_rows.append(
-            f'''<div class="era-row" data-current="{current}">
-              <div class="era-name"><strong>{html.escape(stage['label'])}: {html.escape(stage['name'])}</strong><time>{stage['start']} to {end}</time></div>
-              <div class="era-track" aria-hidden="true"><div class="era-bar" style="--share: {width:.2f}%"></div></div>
-              <div class="era-count" aria-label="{count} commits">{count}</div>
-            </div>'''
-        )
-
-    date_options = ['<option value="">All dates</option>']
-    date_options.extend(f'<option value="{day}">{day}</option>' for day in reversed(days))
-
-    commit_rows = []
-    for commit in reversed(commits):
-        display_subject = dashboard_subject(commit.subject)
-        searchable = html.escape(
-            f"{commit.day} {commit.short_hash} {display_subject} {' '.join(path for change in commit.changes for path in change.paths)}".lower(),
-            quote=True,
-        )
-        commit_rows.append(
-            f'''<tr data-date="{commit.day}" data-search="{searchable}">
-              <td><time datetime="{commit.day}">{commit.day}</time></td>
-              <td>{commit.short_hash}</td>
-              <td>{html.escape(display_subject)}</td>
-              <td>{html.escape(change_badge(commit))}</td>
-            </tr>'''
-        )
-
-    dirty_text = f"{len(tree)} local path entr{'y' if len(tree) == 1 else 'ies'}" if tree else "clean working tree"
-
-    return f'''<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A local, rebuildable checkpoint for the PageProof repository history, verified baseline status, and next work.">
-  <title>PageProof project checkpoint</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="dashboard.css">
-</head>
-<body>
-  <a class="skip" href="#main">Skip to project status</a>
-  <header class="topbar">
-    <div class="container topbar__inner">
-      <a class="wordmark" href="#main" aria-label="PageProof checkpoint home">PageProof checkpoint</a>
-      <nav class="navlinks" aria-label="Dashboard sections">
-        <a href="#baseline">Baseline</a>
-        <a href="#evolution">Evolution</a>
-        <a href="#history">History</a>
-        <a href="#next">Next</a>
-      </nav>
-    </div>
-  </header>
-
-  <main id="main">
-    <section class="hero">
-      <div class="container hero__grid">
-        <div class="hero__copy">
-          <h1>Resume the RAG work here</h1>
-          <p class="lead">The repository is at baseline repair, before evaluation and caching.</p>
-          <div class="hero__actions">
-            <a class="action action--primary" href="../WORK_LOG.md">Open work log</a>
-            <a class="action" href="../NEXT_STEPS.md">Open next steps</a>
-          </div>
-        </div>
-        <div class="status-board" aria-label="Current repository status">
-          <div class="status-board__head"><span>Repository board</span><strong>Needs repair</strong></div>
-          <dl>
-            <div class="status-row"><dt>Branch</dt><dd>{html.escape(branch)}</dd></div>
-            <div class="status-row"><dt>HEAD</dt><dd>{html.escape(head)}</dd></div>
-            <div class="status-row"><dt>Roadmap gate</dt><dd class="live">Gate 0: reproducible baseline</dd></div>
-            <div class="status-row"><dt>Main blocker</dt><dd class="blocked">Configured Qdrant collection is absent</dd></div>
-            <div class="status-row"><dt>Working tree</dt><dd>{html.escape(dirty_text)}</dd></div>
-          </dl>
-        </div>
-      </div>
-    </section>
-
-    <section class="container stats" aria-label="Repository history summary">
-      <div class="stat"><strong>{len(commits)}</strong><span>unique commits across all refs</span></div>
-      <div class="stat"><strong>{len(days)}</strong><span>dates with committed work</span></div>
-      <div class="stat"><strong>{len(STAGES)}</strong><span>working eras inferred from Git</span></div>
-    </section>
-
-    <section class="section container" id="baseline">
-      <div class="section__head">
-        <h2>The baseline is not ready</h2>
-        <p class="lead">Snapshot verified on 7 November 2026 and recorded in NEXT_STEPS.md.</p>
-      </div>
-      <div class="baseline-grid">
-        <article class="baseline-column">
-          <h3>Confirmed working</h3>
-          <ul class="check-list">
-            <li><span class="state state--pass">Pass</span><span>Python source compilation</span></li>
-            <li><span class="state state--pass">Pass</span><span>Two genuine offline unit tests</span></li>
-            <li><span class="state state--pass">Pass</span><span>Ollama with qwen2.5:1.5b</span></li>
-            <li><span class="state state--pass">Pass</span><span>Streamlit shell and metadata lookup</span></li>
-          </ul>
-        </article>
-        <article class="baseline-column">
-          <h3>Confirmed blockers</h3>
-          <ul class="check-list">
-            <li><span class="state state--block">Block</span><span>Qdrant contains zero collections</span></li>
-            <li><span class="state state--block">Block</span><span>API search and normal UI RAG query fail</span></li>
-            <li><span class="state state--block">Block</span><span>Full pytest collection requires live model work</span></li>
-            <li><span class="state state--block">Block</span><span>Unsafe ZIP paths and filename overwrites reproduced</span></li>
-          </ul>
-        </article>
-      </div>
-    </section>
-
-    <section class="section evolution" id="evolution">
-      <div class="container">
-        <div class="section__head">
-          <h2>RAG 1.0 became RAG 2.0</h2>
-          <p class="lead">Bar length compares commit counts per inferred era; every number comes from Git.</p>
-        </div>
-        <div class="era-chart" role="img" aria-label="Commit counts across five working eras">
-          {''.join(era_rows)}
-        </div>
-        <div class="comparison">
-          <article>
-            <h3>RAG 1.0 left a broad prototype</h3>
-            <p>Qdrant retrieval, OCR, multilingual embeddings, Streamlit, FastAPI, hybrid search, manual evaluation, and early caching all appear in the history.</p>
-          </article>
-          <article>
-            <h3>RAG 2.0 is simplified, not restored</h3>
-            <p>The project definition, corpus audit, staged plans, and code cleanup exist. A valid collection and reproducible end-to-end run do not yet exist.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section container" id="history">
-      <div class="section__head">
-        <h2>Every commit stays searchable</h2>
-        <p class="lead">Filter by date, hash, message, or changed path. The permanent log carries every file operation.</p>
-      </div>
-      <div class="history-tools">
-        <div class="field">
-          <label for="commit-search">Search commits and paths</label>
-          <input id="commit-search" type="search" name="commit-search" autocomplete="off" placeholder="Try qdrant, docs, API, or a hash">
-        </div>
-        <div class="field">
-          <label for="commit-date">Commit date</label>
-          <select id="commit-date" name="commit-date">{''.join(date_options)}</select>
-        </div>
-        <output class="result-count" id="result-count" role="status">{len(commits)} commits</output>
-      </div>
-      <div class="table-wrap" tabindex="0" aria-label="Scrollable commit history">
-        <table class="commit-table">
-          <thead><tr><th>Date</th><th>Commit</th><th>Message</th><th>File events</th></tr></thead>
-          <tbody id="commit-rows">{''.join(commit_rows)}</tbody>
-        </table>
-      </div>
-      <p class="empty-history" id="empty-history" hidden>No commits match this filter.</p>
-    </section>
-
-    <section class="section roadmap" id="next">
-      <div class="container">
-        <div class="section__head">
-          <h2>Move forward through five gates</h2>
-          <p class="lead">Correctness comes before evaluation, and evaluation comes before caching.</p>
-        </div>
-        <ol class="roadmap-list">
-          <li><strong>Protect and restore</strong><p>Back up raw tenders, pin compatible services and models, create baseline_v0, and make API and UI pass the same smoke tests.</p></li>
-          <li><strong>Build the gold set</strong><p>Create the 48-question German/English evaluation set with required evidence and sealed test questions.</p></li>
-          <li><strong>Repair retrieval</strong><p>Fix safe extraction, lineage, exact-ID filters, stale chunks, fusion, citations, and shared UI/API behavior.</p></li>
-          <li><strong>Evaluate answers</strong><p>Combine deterministic checks, manual claim review, and supporting framework metrics on fixed evidence.</p></li>
-          <li><strong>Add safe caching</strong><p>Version resource, embedding, retrieval, and answer caches; calibrate semantic caching only after correctness.</p></li>
-        </ol>
-        <div class="next-action">
-          <h3>Do this next</h3>
-          <p>Choose the external backup destination for data/raw. Copy all tender packages and verify SHA-256 hashes before any ingestion or collection rebuild.</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="container footer__inner">
-      <div><strong>Delete the dashboard, keep the history.</strong><p>WORK_LOG.md and the generator are tracked; .progress-dashboard is rebuildable and ignored by Git.</p></div>
-      <p><code>.\\.venv\\Scripts\\python.exe scripts\\project_tracking\\build_progress_dashboard.py</code></p>
-    </div>
-  </footer>
-  <script src="dashboard.js"></script>
-</body>
-</html>
-'''
-
-
-def write_outputs(output_dir: Path) -> None:
+def main() -> None:
     commits = parse_commits()
     if not commits:
         raise SystemExit("No commits were found in the repository.")
-
-    # Two passes make the working-tree snapshot include WORK_LOG.md itself on
-    # the first run without introducing timestamps into commit-derived data.
-    initial_tree = working_tree()
-    (ROOT / "WORK_LOG.md").write_text(
-        build_work_log(commits, initial_tree), encoding="utf-8", newline="\n"
-    )
-    final_tree = working_tree()
-    (ROOT / "WORK_LOG.md").write_text(
-        build_work_log(commits, final_tree), encoding="utf-8", newline="\n"
-    )
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    for asset in ["tokens.css", "base.css", "dashboard.css", "dashboard.js"]:
-        shutil.copy2(ASSET_DIR / asset, output_dir / asset)
-    (output_dir / "index.html").write_text(
-        build_dashboard_html(commits, final_tree), encoding="utf-8", newline="\n"
-    )
-    (output_dir / "history.json").write_text(
-        json.dumps(
-            [
-                {
-                    "hash": commit.full_hash,
-                    "short_hash": commit.short_hash,
-                    "date": commit.day,
-                    "subject": commit.subject,
-                    "refs": commit.refs,
-                    "parents": commit.parents.split(),
-                    "changes": [
-                        {"status": change.status, "paths": change.paths}
-                        for change in commit.changes
-                    ],
-                }
-                for commit in commits
-            ],
-            indent=2,
-            ensure_ascii=False,
-        )
-        + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-    print(f"Wrote {ROOT / 'WORK_LOG.md'}")
-    print(f"Wrote {output_dir / 'index.html'}")
-    print(f"Indexed {len(commits)} unique commits across {len({c.day for c in commits})} dates")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Rebuild WORK_LOG.md and the disposable local progress dashboard."
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=DEFAULT_OUTPUT,
-        help="Dashboard output directory (default: .progress-dashboard)",
-    )
-    args = parser.parse_args()
-    output = args.output if args.output.is_absolute() else ROOT / args.output
-    write_outputs(output.resolve())
+    for _ in range(2):      # the second pass lists WORK_LOG.md itself as changed
+        (ROOT / "WORK_LOG.md").write_text(build_work_log(commits, working_tree()), encoding="utf-8", newline="\n")
+    print(f"Wrote {ROOT / 'WORK_LOG.md'}: {len(commits)} commits, {len({c.day for c in commits})} dates")
 
 
 if __name__ == "__main__":

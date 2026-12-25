@@ -15,6 +15,11 @@ PRESETS: dict[str, dict[str, str]] = {
         "RAGBOT_EMBED_BATCH_SIZE": "8",
         "RAGBOT_EMBED_QUERY_PREFIX": QWEN_QUERY,
     },
+    "arctic-l-v2": {
+        "RAGBOT_EMBED_MODEL": "Snowflake/snowflake-arctic-embed-l-v2.0",
+        "RAGBOT_EMBED_QUERY_PREFIX": "query: ",
+    },
+    # Kept as this project first ran it. Jina v3 has its own retrieval mode (task=...), which is not used here.
     "jina-v3": {
         "RAGBOT_EMBED_MODEL": "jinaai/jina-embeddings-v3",
         "RAGBOT_EMBED_BATCH_SIZE": "8",
@@ -26,6 +31,9 @@ PRESETS: dict[str, dict[str, str]] = {
 }
 
 
-def env_for(name: str, prefix: str = "tender", version: str = "_v1") -> dict[str, str]:
-    """Environment settings for one model, including its own collection name, e.g. tender_bge-m3_v1."""
-    return {**PRESETS[name], "RAGBOT_QDRANT_COLLECTION": f"{prefix}_{name}{version}"}
+VERSION = "_v4"      # goes up when the text or the page numbers in the index change
+
+
+def env_for(name: str, prefix: str = "tender", version: str = VERSION) -> dict[str, str]:
+    """Environment settings for one model, including its own collections, e.g. tender_bge-m3_v4."""
+    return {**PRESETS[name], "RAGBOT_QDRANT_COLLECTION": f"{prefix}_{name}{version}", "RAGBOT_UPLOADS_COLLECTION": f"pageproof_uploads_{name}"}

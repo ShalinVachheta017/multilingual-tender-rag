@@ -12,7 +12,7 @@ class PageAwareChunker:
 
     def split(self, pages: List[DocumentPage]) -> List[DocumentChunk]:
         text_acc: List[str] = []
-        page_acc: List[int] = []
+        page_acc: List[int] = []          # the page each piece of text_acc comes from
         chunks: List[DocumentChunk] = []
         idx = 0
 
@@ -21,7 +21,7 @@ class PageAwareChunker:
             if not text_acc:
                 return
             text = "".join(text_acc)
-            page_start, page_end = (page_acc[0], page_acc[-1]) if page_acc else (None, None)
+            page_start, page_end = page_acc[0], page_acc[-1]
             chunks.append(
                 DocumentChunk(
                     chunk_index=idx,
@@ -33,12 +33,20 @@ class PageAwareChunker:
                 )
             )
             idx += 1
-            keep = text[-self.overlap:] if self.overlap > 0 else ""
-            text_acc = [keep] if keep else []
-            page_acc = [page_end] if (self.overlap > 0 and page_end is not None) else []
+            # The next chunk repeats the end of this one. Each repeated piece keeps its own page: the overlap often starts a page earlier.
+            pieces, pages_kept, left = [], [], self.overlap
+            for piece, page in zip(reversed(text_acc), reversed(page_acc)):
+                if left <= 0:
+                    break
+                pieces.insert(0, piece[-left:])
+                pages_kept.insert(0, page)
+                left -= len(piece)
+            text_acc, page_acc = pieces, pages_kept
 
         for p in pages:
             t = p.text or ""
+            if t and p is not pages[-1]:
+                t += "\n"          # or the last word of a page grows together with the first word of the next
             if not t:
                 continue
             cursor = 0
@@ -49,8 +57,7 @@ class PageAwareChunker:
                     space_left = self.size
                 take = t[cursor : cursor + space_left]
                 text_acc.append(take)
-                if p.page_number not in page_acc:
-                    page_acc.append(p.page_number)
+                page_acc.append(p.page_number)
                 cursor += len(take)
         flush()
         return chunks

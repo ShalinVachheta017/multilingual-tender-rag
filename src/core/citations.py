@@ -24,6 +24,7 @@ QUOTE_LINE = re.compile(r"\s*[*_`#>-]*\s*\b(?:ZITAT|QUOTE|CITATION)\b[*_`]*\s*:[
 _REF = re.compile(r"\s*\[\s*(?:(?:Quelle|Source|Nr\.?)\s*)?(\d{1,2}(?:\s*[,;]\s*(?:(?:Quelle|Source)\s*)?\d{1,2})*)\s*\]", re.I)
 _OWN_CITATION = re.compile(r"\s*\[[^\[\]]*\.(?:pdf|docx?|docm|xlsx?|xlsm|x83)\b[^\[\]]*\]", re.I)   # a file name written by the model itself
 _NUMBER = re.compile(r"\d[\d.,:/]*\d|\d")
+_WITH_UNIT = re.compile(r"(?<![\d.,])(\d)\s*-?\s*(?:%|€|(?:jahr|monat|woche|tag|stunde|year|month|week|day|hour|prozent|percent|euro|stück|piece)\w*|(?:mm|cm|m|km|kg|t|kw|kwh|h)\b|m²|m³)", re.I)
 
 
 @dataclass
@@ -100,10 +101,11 @@ def split_quote(text: str) -> tuple[str, str]:
 
 def _numbers(text: str, ignore: str = "") -> List[str]:
     known = {squash(n) for n in _NUMBER.findall(ignore)}
-    return [n for n in dict.fromkeys(squash(x) for x in _NUMBER.findall(text)) if len(n) > 1 and n not in known]
+    counted = set(_WITH_UNIT.findall(text))      # a single digit counts only with a unit: "5 years", not "option 5"
+    return [n for n in dict.fromkeys(squash(x) for x in _NUMBER.findall(text)) if (len(n) > 1 or n in counted) and n not in known]
 
 
-def _best_line(source: Source, answer: str, question: str) -> str:
+def best_line(source: Source, answer: str, question: str) -> str:
     """The line of the source that shares most with the answer, for when the model gave no usable quote."""
     numbers = _numbers(answer, question)
     words = {squash(w) for w in re.findall(r"[^\W\d_]{4,}", answer)}
@@ -136,7 +138,7 @@ def resolve(model_text: str, question: str, sources: List[Source]) -> Resolved:
 
     citations, unknown = [], [n for n in numbers if not any(find_squashed(n, bodies[s.number]) >= 0 for s in cited)]
     for s in cited:
-        own_quote = quote if s is proof else _best_line(s, plain, question)
+        own_quote = quote if s is proof else best_line(s, plain, question)
         pl = s.hit.payload if s.hit else {}
         citations.append({"label": s.label, "quote": own_quote, "quoted_by_model": s is proof, "tender_id": pl.get("dtad_id") or None,
                           "rel_path": pl.get("rel_path"), "collection": pl.get("collection"),

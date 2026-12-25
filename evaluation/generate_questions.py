@@ -128,7 +128,7 @@ def ask_llm(model: str, chunk: dict, title: str) -> dict | None:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--chunks-file", default=str(CFG.chunks_path))
-    p.add_argument("--model", default="gemma3:4b")
+    p.add_argument("--model", default=CFG.llm_model)
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--out", default=str(OUT))
     p.add_argument("--no-llm", action="store_true", help="only the template questions (no model call; for a quick check)")

@@ -100,3 +100,18 @@ def highlight_pdf(path: Path, quote: str, first: int, last: Optional[int] = None
             page.add_highlight_annot([r for r, _ in lines])
             return doc.tobytes(), number
         return path.read_bytes(), None
+
+
+def render_page(path: Path, page: int, quote: str = "", last: Optional[int] = None, width: int = 1500) -> Tuple[bytes, int, int, Optional[float]]:
+    """One page as a PNG, with the quote marked when it is found: (picture, page shown, pages in the file, top of the mark from 0 to 1)."""
+    import pymupdf
+    data, found = highlight_pdf(path, quote, page, last or page) if quote else (None, None)
+    with pymupdf.open(stream=data, filetype="pdf") if data else pymupdf.open(path) as doc:
+        shown = found or min(page, len(doc))
+        sheet = doc[shown - 1]
+        top = None
+        if found:
+            marks = [a.rect * sheet.rotation_matrix for a in sheet.annots(types=[pymupdf.PDF_ANNOT_HIGHLIGHT])]
+            top = min(max(min(r.y0 for r in marks) / sheet.rect.height, 0.0), 1.0) if marks else None
+        zoom = min(width / sheet.rect.width, 4000 / sheet.rect.height)      # a long roll or a large plan stays a sane picture
+        return sheet.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False).tobytes("png"), shown, len(doc), top

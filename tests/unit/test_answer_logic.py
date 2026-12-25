@@ -99,6 +99,7 @@ def test_an_english_question_with_a_german_title_is_english():
     question = "Which contracting authority issued the tender “Zimmer- und Holzbauarbeiten für eine Denkmalpflege” (20047432)?"
     assert {qa.language_of(question) for _ in range(5)} == {"en"}
     assert qa.language_of("Welche Vergabestelle schreibt „Tree Works“ aus?") == "de"
+    assert qa.language_of("Wie tief ist die Fuge?") == "de" and qa.language_of("How deep is it?") == "en"
     assert "in English" in qa.build_prompt(question, build_sources([hit("Text")], 6000))
 
 
@@ -168,3 +169,92 @@ def test_a_pure_deadline_question_is_answered_from_the_stored_facts():
         assert direct_answer(more, ids[:1], facts, "de") == ""
     two = [facts[0], {**facts[0], "value": "31.05.2023"}]
     assert "different dates" in direct_answer("When does the binding period of 20040001 end?", ids[:1], two, "en")
+
+
+def test_an_english_question_is_reranked_in_german(monkeypatch):
+    from src.core import retrieval
+    from src.core.config import CFG
+    asked = []
+    monkeypatch.setattr(retrieval, "_translate_to_de", lambda q: "Wie tief ist die Fuge im Asphalt?")
+    monkeypatch.setattr(retrieval, "_resolve_collections", lambda c, cfg: ["c"])
+    monkeypatch.setattr(retrieval, "_search_all", lambda *a: [retrieval.Hit("Fugentiefe 40 mm", 1.0, {})])
+    monkeypatch.setattr(retrieval, "_rerank", lambda q, hits, cfg: asked.append(q) or hits)
+    retrieval.retrieve_candidates("How deep is the joint in the asphalt layer?", CFG)
+    retrieval.retrieve_candidates("Wie tief ist die Fuge in der Schicht?", CFG)
+    assert asked == ["Wie tief ist die Fuge im Asphalt?", "Wie tief ist die Fuge in der Schicht?"]
+
+
+def test_an_outcome_question_is_refused_for_the_library_but_not_for_uploads():
+    from src.core import retrieval
+    from src.core.config import CFG
+    q = "Which company was awarded the contract?"
+    library = retrieval.Hit("Seite", 1.0, {"collection": CFG.qdrant_collection}, rerank_score=0.9)
+    upload = retrieval.Hit("Zuschlag: Bau GmbH", 1.0, {"collection": CFG.uploads_collection}, rerank_score=0.9)
+    assert qa._refusal_reason(q, [library], CFG) == "outcome"
+    assert qa._refusal_reason(q, [library, upload], CFG) == ""
+
+
+def test_without_the_model_the_best_page_is_shown_and_ollama_is_never_called(monkeypatch):
+    from src.core import llm, retrieval
+    cfg = qa.CFG.model_copy(update={"use_llm": False})
+    for module in (qa, llm, retrieval):
+        monkeypatch.setattr(module, "client", lambda: pytest.fail("Ollama must not be called"))
+    monkeypatch.setattr(retrieval, "_resolve_collections", lambda c, cfg: ["c"])
+    monkeypatch.setattr(retrieval, "_search_all", lambda *a: [hit("Einleitung\nDie Fugentiefe beträgt 40 mm")])
+    monkeypatch.setattr(retrieval, "_rerank", lambda q, hits, cfg: hits)
+    monkeypatch.setattr(qa, "_resolve_collections", lambda c, cfg: ["c"])
+    monkeypatch.setattr(retrieval, "_small_translation", lambda q: "Wie tief ist die Fuge?")
+    monkeypatch.setattr(qa, "closest_lines", lambda q, texts: (0, "Die Fugentiefe beträgt 40 mm"))
+    for question in ("How deep is the joint?", "Wie groß ist die Fugentiefe?"):
+        a = qa.answer(question, cfg)
+        assert a.reason == "no_model" and "[doc1.pdf:p1]" in a.text and not a.verified and not a.refused
+        assert [e["type"] for e in qa.answer_stream(question, cfg, use_cache=False)] == ["sources", "token", "done"]
+    assert "Fugentiefe" in a.citations[0]["quote"]
+
+
+def test_closest_lines_picks_the_passage_and_the_neighbouring_lines(monkeypatch):
+    from src.core import retrieval
+
+    class Judge:
+        def compute_score(self, pairs, **_):
+            assert all(q == "Fugentiefe?" for q, _ in pairs)
+            return [float("40 mm" in w and "Tiefe" in w) for _, w in pairs]
+    monkeypatch.setattr(retrieval, "_reranker", lambda: Judge())
+    n, lines = retrieval.closest_lines("Fugentiefe?", ["Einleitung", "a\nb\nc\nTiefe\n40 mm\nd"], size=2)
+    assert (n, lines) == (1, "Tiefe 40 mm")
+
+
+def test_the_small_translation_keeps_titles_as_asked(monkeypatch):
+    from src.core import retrieval
+    seen = []
+
+    class Batch(dict):
+        def to(self, _):
+            return self
+
+    class Tokens:
+        shape = (1, 9)
+
+    class Tokenizer:
+        reply = ""
+
+        def __call__(self, texts, **_):
+            seen.extend(texts)
+            return Batch(input_ids=Tokens())
+
+        def decode(self, *_, **__):
+            return self.reply
+
+    class Model:
+        device = "cpu"
+
+        def generate(self, **_):
+            return ["ids"]
+    tokenizer = Tokenizer()
+    monkeypatch.setattr(retrieval, "_translator", lambda: (tokenizer, Model()))
+    for reply, wanted in (('Wer baut "Lager Klär"?', "Wer baut “Lager Klärschlamm”?"), ("Wer baut Lager?", "Wer baut Lager? “Lager Klärschlamm”")):
+        retrieval._small_translation.cache_clear()
+        tokenizer.reply = reply
+        assert retrieval._small_translation("Who builds “Lager Klärschlamm”?") == wanted
+    assert seen[0] == 'Who builds "Lager Klärschlamm"?'     # curly quotes make the model write dots without end
+    retrieval._small_translation.cache_clear()

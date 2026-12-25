@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Sequence
@@ -30,19 +32,31 @@ class ScoredHit:
 # Shared resources (created once)
 # ---------------------------------------------------------------------------
 
+# Two questions may run at once, but the models are shared: their tokenizers fail with "Already borrowed" when two threads
+# use them, and lru_cache alone would let both threads load a second copy. Everything that touches a model holds this lock.
+MODEL_LOCK = threading.RLock()
+
+
 @lru_cache(maxsize=1)
 def _client() -> QdrantClient:
     return QdrantClient(url=CFG.qdrant_url, prefer_grpc=False, timeout=60.0)
 
 
+def in_own_thread(make):
+    """Load a model in a thread that ends afterwards. The memory of an unloaded model only goes back to Windows when the thread
+    that loaded it is gone: loaded by a worker thread, it stayed (1.4 GB after one upload)."""
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(make).result()
+
+
 @lru_cache(maxsize=1)
 def _embedder() -> SentenceTransformer:
     import torch
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    # half precision on the GPU: the index was built under fp16 autocast too, and it saves about 1 GB of the 8 GB
-    kwargs = {"model_kwargs": {"dtype": torch.float16}} if device == "cuda" else {}
-    return SentenceTransformer(CFG.embed_model, revision=CFG.embed_revision,
-                               trust_remote_code=CFG.embed_trust_remote_code, device=device, **kwargs)
+    device = "cuda" if CFG.embed_on_gpu and torch.cuda.is_available() else "cpu"
+    # Half the memory of full precision, and the same vectors to three digits. On the processor bfloat16 is also twice as fast.
+    kwargs = {"model_kwargs": {"dtype": torch.float16 if device == "cuda" else torch.bfloat16}}
+    return in_own_thread(lambda: SentenceTransformer(CFG.embed_model, revision=CFG.embed_revision,
+                                                     trust_remote_code=CFG.embed_trust_remote_code, device=device, **kwargs))
 
 
 @lru_cache(maxsize=16)
@@ -107,7 +121,8 @@ def detect_tender_id(query: str) -> Optional[str]:
 
 @lru_cache(maxsize=1000)
 def _embed_cached(text: str) -> tuple:
-    vec = _embedder().encode([CFG.embed_query_prefix + text], normalize_embeddings=True, convert_to_numpy=True)[0]
+    with MODEL_LOCK:
+        vec = _embedder().encode([CFG.embed_query_prefix + text], normalize_embeddings=True, convert_to_numpy=True)[0]
     return tuple(float(x) for x in vec)
 
 
@@ -128,7 +143,7 @@ def detect_tender_ids(query: str) -> List[str]:
 
 def search_dense(query_text: str, limit: Optional[int] = None, min_score: Optional[float] = None,
                  collection: Optional[str] = None, tender_id: Optional[str] = None):
-    """Vector search in Qdrant. A tender id in the query first tries a filter on that tender."""
+    """Vector search in Qdrant. A tender id in the query limits the search to that tender: another tender must not answer for it."""
     collection = collection or CFG.qdrant_collection
     _check_collection(collection)
     limit = int(limit or CFG.topk_candidate)
@@ -136,20 +151,17 @@ def search_dense(query_text: str, limit: Optional[int] = None, min_score: Option
 
     tender_id = tender_id or detect_tender_id(query_text)
     if tender_id:
-        try:
-            res = _client().query_points(
-                collection_name=collection,
-                query=qv,
-                query_filter=qmodels.Filter(
-                    must=[qmodels.FieldCondition(key="dtad_id", match=qmodels.MatchValue(value=tender_id))]
-                ),
-                limit=limit,
-                with_payload=True,
-            ).points
-            if res:
-                return res
-        except Exception as e:
-            logger.warning("Tender-id filter failed, using normal search: %s", e)
+        res = _client().query_points(
+            collection_name=collection,
+            query=qv,
+            query_filter=qmodels.Filter(
+                must=[qmodels.FieldCondition(key="dtad_id", match=qmodels.MatchValue(value=tender_id))]
+            ),
+            limit=limit,
+            with_payload=True,
+        ).points
+        if res or collection != CFG.uploads_collection:   # uploaded documents carry no tender id
+            return res
 
     res = _client().query_points(
         collection_name=collection, query=qv, limit=limit, with_payload=True
@@ -172,12 +184,12 @@ def rrf(result_sets: List[Sequence], k: int = 60) -> list:
     return sorted(items.values(), key=lambda item: scores[str(item.id)], reverse=True)
 
 
-def search_keywords(query_text: str, limit: int, collection: Optional[str] = None) -> List[ScoredHit]:
+def search_keywords(query_text: str, limit: int, collection: Optional[str] = None, tender_id: Optional[str] = None) -> List[ScoredHit]:
     """BM25 search, then fetch the matching points (text + payload) from Qdrant."""
     from .hybrid_search import search_bm25
 
     collection = collection or CFG.qdrant_collection
-    bm25 = search_bm25(query_text, top_k=limit, collection=collection)  # [(point_id, bm25_score), ...] best first
+    bm25 = search_bm25(query_text, top_k=limit, collection=collection, tender_id=tender_id)  # [(point_id, bm25_score), ...] best first
     if not bm25:
         return []
     points = {str(p.id): p for p in _client().retrieve(
@@ -191,14 +203,12 @@ def search_hybrid(query_text: str, limit: Optional[int] = None, collection: Opti
     """Dense + BM25, fused with RRF. If BM25 is unavailable, returns dense results only."""
     limit = int(limit or CFG.topk_candidate)
     dense = search_dense(query_text, limit=limit, collection=collection, tender_id=tender_id)
+    tender_id = tender_id or detect_tender_id(query_text)   # a question about one tender must not be answered from another one
     try:
-        bm25 = search_keywords(query_text, limit, collection)
+        bm25 = search_keywords(query_text, limit, collection, tender_id)
     except Exception as e:
         logger.warning("BM25 failed, using dense only: %s", e)
         return dense[:limit]
-    tender_id = tender_id or detect_tender_id(query_text)
-    if tender_id:  # a question about one tender must not be answered from another one
-        bm25 = [h for h in bm25 if h.payload.get("dtad_id") == tender_id]
     if not bm25:
         return dense[:limit]
     return rrf([dense, bm25])[:limit]

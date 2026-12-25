@@ -47,8 +47,7 @@ CFG.extract_dir.mkdir(parents=True, exist_ok=True)
 CFG.state_dir.mkdir(parents=True, exist_ok=True)
 CFG.metadata_dir.mkdir(parents=True, exist_ok=True)
 
-# use config if present; else default
-_OCR_LANGS = getattr(CFG, "ocr_langs", "deu+eng")
+_OCR_LANGS = "deu+eng"
 
 
 class ZipIngestor:

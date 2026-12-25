@@ -1,6 +1,6 @@
 """Retrieval check on a question set: does the right tender / file / page show up in the top results?
 
-    $env:RAGBOT_QDRANT_COLLECTION = "tender_bge-m3_v1"
+    $env:RAGBOT_QDRANT_COLLECTION = "tender_bge-m3_v4"
     python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev
     python evaluation/run_eval.py --dataset ... --split dev --rerank off --tag rerank-off   # the real pipeline, one change
 
@@ -26,7 +26,7 @@ from pathlib import Path
 
 from src.core.config import CFG
 from src.core.retrieval import retrieve_candidates
-from src.core.search import search_hybrid
+from src.core.search import detect_tender_id, search_dense, search_hybrid
 
 HERE = Path(__file__).parent
 K_LIST = (1, 5, 10)
@@ -66,12 +66,19 @@ def git_state() -> dict:
     return {"commit": git("rev-parse", "--short", "HEAD"), "uncommitted_changes": bool(git("status", "--porcelain", "--untracked-files=no"))}
 
 
+def config_state(cfg=CFG) -> dict:
+    """The settings that change a result, for the result file."""
+    keys = ("use_facts", "use_llm", "final_k", "rerank_candidates", "rerank_weight", "embed_query_prefix", "bm25_ngram")
+    return {k: getattr(cfg, k) for k in keys}
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dataset", default=str(HERE / "datasets" / "mini_questions.json"))
     p.add_argument("--split", default="all", choices=["all", "dev", "test"])
     p.add_argument("--verified-only", action="store_true", help="use only questions you confirmed with verify_questions.py (dropped ones are always left out)")
     p.add_argument("--pipeline", action="store_true", help="use the real pipeline (retrieve_candidates) instead of hybrid search only")
+    p.add_argument("--dense", action="store_true", help="vector search only, without keywords: the embedding model on its own")
     p.add_argument("--rerank", choices=["on", "off"], help="reranker on or off (implies --pipeline)")
     p.add_argument("--dual-query", dest="dual_query", choices=["on", "off"], help="also search with a German translation of the query (implies --pipeline)")
     p.add_argument("--pool", type=int, help="candidates searched before reranking, instead of topk_candidate (implies --pipeline)")
@@ -91,6 +98,9 @@ def main() -> None:
     def retrieve(question: str):
         if pipeline:
             return retrieve_candidates(question, cfg, limit=max(K_LIST))
+        if args.dense:
+            tender = detect_tender_id(question)
+            return search_dense(question, limit=max(K_LIST), **({"tender_id": tender} if tender else {}))
         return search_hybrid(question, limit=cfg.topk_candidate)[: max(K_LIST)]
 
     dataset = Path(args.dataset)
@@ -120,10 +130,10 @@ def main() -> None:
     slices = {f"{key}={value}": summarize([r for r in rows if r[key] == value])
               for key in ("category", "ocr") for value in sorted({r[key] for r in rows}, key=str)}
     latency = {"p50_s": round(percentile(seconds, 0.5), 3), "p95_s": round(percentile(seconds, 0.95), 3)}
-    settings = {"mode": "pipeline" if pipeline else "hybrid-only", "collection": CFG.qdrant_collection, "embed_model": CFG.embed_model,
+    settings = {"mode": "pipeline" if pipeline else "dense-only" if args.dense else "hybrid-only", "collection": CFG.qdrant_collection, "embed_model": CFG.embed_model,
                 "pool": cfg.topk_candidate, "rerank": cfg.use_rerank if pipeline else None, "reranker_model": cfg.reranker_model if pipeline else None,
-                "dual_query": cfg.dual_query if pipeline else None, "llm_for_translation": cfg.llm_model if pipeline and cfg.dual_query else None,
-                **git_state()}
+                "dual_query": cfg.dual_query if pipeline else None, "translation_model": (cfg.llm_model if cfg.use_llm else cfg.translate_model) if pipeline and cfg.dual_query else None,
+                **config_state(cfg), **git_state()}
 
     print(f"collection: {CFG.qdrant_collection} | dataset {dataset.name} | split {args.split} | {len(rows)} answerable questions | {settings['mode']}"
           f" | retrieval p50 {latency['p50_s']}s p95 {latency['p95_s']}s")

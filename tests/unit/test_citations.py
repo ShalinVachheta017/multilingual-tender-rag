@@ -139,3 +139,37 @@ def test_highlight_marks_the_quote_on_the_right_page(tmp_path, rotation):
     words = [w[4] for w in marked[1].get_text("words") if any((pymupdf.Rect(w[:4]) & b).get_area() > 0.5 * pymupdf.Rect(w[:4]).get_area() for b in boxes)]
     assert words == ["Binde-", "frist", "endet", "am", "26.05.2023"]
     assert highlight_pdf(path, "Bindefrist endet am 27.12.2025 oder nie", 1, 1)[1] is None
+
+
+ROW = {"dtad_id": "20040001", "titel": "Neubau Salzlager", "region": "04277 Leipzig (Connewitz)", "verfahrensart": "Öffentliche Ausschreibung",
+       "vergabestelle_komplett": "Stadt Musterstadt - Zentrale Vergabestelle Postanschrift Rathausplatz 1 Ort 12345 Musterstadt"}
+
+
+@pytest.mark.parametrize("question, expected", [
+    ("Welche Vergabestelle schreibt die Ausschreibung „Neubau und Abbruch“ (20040001) aus?", "Stadt Musterstadt - Zentrale Vergabestelle"),
+    ("Which contracting authority issued the tender “Neubau” (20040001)?", "Stadt Musterstadt - Zentrale Vergabestelle"),
+    ("What is the tender with DTAD-ID 20040001 about?", "Neubau Salzlager"),
+    ("In welcher Region liegt die Ausschreibung (20040001) und welche Verfahrensart wird verwendet?", "04277 Leipzig (Connewitz); Öffentliche Ausschreibung"),
+])
+def test_table_questions_are_answered_by_code_with_a_checked_quote(monkeypatch, question, expected):
+    monkeypatch.setattr(qa, "detect_tender_ids", lambda q: ["20040001"])
+    r = qa._from_facts(question, [hit("Seite", **ROW)], {})
+    assert r.text == f"{expected} [Ausschreibungsdaten 20040001]" and r.verified
+
+
+@pytest.mark.parametrize("question", [
+    "Welche E-Mail hat die Vergabestelle der Ausschreibung 20040001?", "Where is the contracting authority of tender 20040001 located?",
+    "Worum geht es in Anlage 5 der Ausschreibung 20040001?", "Which contracting authority issued the permit for tender 20040001?",
+])
+def test_other_questions_about_the_tender_go_to_the_model(monkeypatch, question):
+    monkeypatch.setattr(qa, "detect_tender_ids", lambda q: ["20040001"])
+    assert qa._from_facts(question, [hit("Seite", **ROW)], {}) is None
+
+
+def test_an_issuer_is_only_used_when_its_address_can_be_cut_off():
+    assert facts.issuer_name("Staatliches Baumanagement Weser-Leine Straße Brückenstraße 8 Plz, Ort 31582") == "Staatliches Baumanagement Weser-Leine"
+    assert facts.issuer_name("Stadt Leipzig, Amt für Gebäudemanagement Prager Straße 118 - 136 04092 Leipzig; E-Mail: a@b.de") == "Stadt Leipzig, Amt für Gebäudemanagement"
+    assert facts.issuer_name("Stadt Kempen Buttermarkt 1 47906 Kempen Telefon: 1") == "Stadt Kempen"
+    assert facts.issuer_name("Stadt Flensburg - Zentrale Vergabestelle Postanschrift Rathausplatz 1 Bezeichnung Schule") == "Stadt Flensburg - Zentrale Vergabestelle"
+    assert facts.issuer_name("Zur Angebotsabgabe/ Teilnahme auffordernde Stelle Bezeichnung Stadtverwaltung Lahnstein Postanschrift D 1") == "Stadtverwaltung Lahnstein"
+    assert facts.issuer_name("Gemeinde Kalefeld Kleiner Hagen 4, 37589 Kalefeld") == ""

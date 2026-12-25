@@ -16,7 +16,7 @@ Ask a question in German or English about hundreds of tender documents (PDFs and
 | What is private? | Documents, embeddings, the vector database and the language model all run locally. |
 | What did I build? | The ingestion and OCR pipeline, page-aware chunking, the hybrid retrieval and reranking pipeline, the FastAPI service and web app (upload, streamed answers, source pages), the evaluation set and every evaluation script. Models (BGE-M3, bge-reranker-v2-m3, Gemma 3) and Qdrant are used as they are. |
 
-**Stack:** Python 3.12 · Qdrant 1.20 · BGE-M3 embeddings (Jina v3 and Qwen3-0.6B compared) · BM25 + Reciprocal Rank Fusion · bge-reranker-v2-m3 cross-encoder · Ollama (gemma3:4b, qwen2.5:1.5b compared) · Tesseract OCR · FastAPI · web app (HTML/JS) · pytest · GitHub Actions
+**Stack:** Python 3.12 · Qdrant 1.20 · BGE-M3 embeddings ([Jina v3, Qwen3-0.6B and Snowflake Arctic compared](docs/EMBEDDING_MODELS.md)) · BM25 + Reciprocal Rank Fusion · bge-reranker-v2-m3 cross-encoder · Ollama (gemma3:4b, qwen2.5:1.5b compared) · Tesseract OCR · FastAPI · web app (HTML/JS) · pytest · GitHub Actions
 
 ---
 
@@ -37,7 +37,7 @@ Ask a question in German or English about hundreds of tender documents (PDFs and
 **Per question:**
 
 1. **Hybrid search:** vector search (meaning) and BM25 (exact words, ids, numbers), fused with Reciprocal Rank Fusion. An English question is also searched in German. A tender id in the question filters to that tender; a question comparing tenders searches each one separately.
-2. **Rerank:** a cross-encoder scores the best 100 candidates against the question and keeps the best.
+2. **Rerank:** 100 candidates are searched; a cross-encoder scores the best 40 of them against the question and keeps the best.
 3. **Decide:** if the best page scores too low, refuse instead of guessing.
 4. **Answer:** a question that only asks for a stored date is answered by code from that date, without the language model. For every other question a local LLM answers only from the selected, numbered passages and names the number it used.
 5. **Check:** code, not the model, turns that number into `[file:page]`, so a file that does not exist cannot be cited. It then looks the evidence up in the source. A click on the citation opens the PDF with the passage marked, also on scanned pages where OCR can find it.
@@ -84,7 +84,7 @@ See **[docs/RESULTS.md](docs/RESULTS.md)** for retrieval (tender and page recall
 | Tender metadata was never attached to chunks (the `DTAD-ID` column was never matched) | tender recall check | metadata joined by tender id |
 | Identical files in different tenders overwrote each other (1,537 chunks, 4.7%) | point-id audit | point ids include the tender |
 | Tender-id questions returned chunks from other tenders | per-question review | tender filter on both vector and keyword search |
-| The reranker only saw as many candidates as the final answer used (5 to 16) | code review against the evaluation | search 100 candidates, rerank, then cut |
+| The reranker only saw as many candidates as the final answer used (5 to 16) | code review against the evaluation | search 100 candidates, rerank the best 40, then cut |
 | The evaluation measured plain search, not the pipeline users get | code review | `run_eval.py --pipeline`, shared `answer()` |
 | The app compared a fusion score (about 0.03) with a 0.35 threshold, so it always fell back | code review | refusal decided on the reranker score, in one shared function |
 | Only PDFs were indexed; 73 of 105 tenders also carry GAEB bills of quantities | file-type inventory | Word, Excel and GAEB readers, collection `_v2` (page in the top 5 up, page ranking down on the dev set, so `_v1` stays the default) |
@@ -121,7 +121,7 @@ python -m venv .venv312; .\.venv312\Scripts\activate
 pip install torch                       # CUDA build if you have an NVIDIA GPU
 pip install -r requirements.txt; pip install -e .
 docker compose up -d                    # Qdrant 1.20
-ollama pull gemma3:4b                   # another model: RAGBOT_LLM_MODEL (qwen2.5:1.5b is too small, it refuses most questions)
+ollama pull gemma3:4b; python scripts/deployment/text_only_model.py   # leaves out the picture part, which overfills an 8 GB card; another model: RAGBOT_LLM_MODEL (qwen2.5:1.5b is too small, it refuses most questions)
 
 # Index (put the tender zips and the metadata Excel into data/raw first)
 python scripts/data_processing/ingest.py                         # unzip: one folder per tender
@@ -133,6 +133,9 @@ python scripts/data_processing/extract_facts.py                  # key dates of 
 $env:RAGBOT_API_KEY = "<choose-a-key>"; uvicorn src.api.main:app
 #   web app:   http://localhost:8000/app/#key=<choose-a-key>      (upload documents, ask, open the source page)
 #   REST docs: http://localhost:8000/api/docs
+#   without a language model: $env:RAGBOT_USE_LLM = "false" before uvicorn. Ollama is never called: deadlines, issuer, place,
+#   filters and counts are still answered by code, every other question shows the closest lines of the documents and their page.
+#   English questions are translated by a small model (opus-mt-en-de, 300 MB, downloaded once)
 
 # Measure it
 python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev --pipeline
@@ -163,7 +166,7 @@ ui/web/          the web app: HTML, CSS, JS (served by the API at /app/)
 scripts/         ingest, prepare_chunks, build_collections, extract_facts, copy_collection, build_bm25_index
 evaluation/      question set, verify_questions, run_eval, run_answers, compare_embedders, make_results, check_regression
 tests/unit/      offline tests (no Qdrant, no models), run in GitHub Actions
-docs/            RESULTS.md, reference document, diagrams
+docs/            RESULTS.md, EMBEDDING_MODELS.md, reference document, diagrams
 ```
 
 ---
@@ -175,7 +178,7 @@ docs/            RESULTS.md, reference document, diagrams
 - **OCR returns nothing:** install Tesseract with the `deu` language pack and put it on `PATH`.
 - **CUDA out of memory while indexing:** `build_collections.py` retries and resumes where it stopped; lower `RAGBOT_EMBED_BATCH_SIZE` if it keeps failing.
 - **The first answer is slow:** models load at server start (about 40 s); `/health` shows `models_loaded`.
-- **`/health` returns 503:** Qdrant is not running or the collection is empty.
+- **`/health` returns 503:** Qdrant is not running. With `points: 0` there is no tender library yet; uploads still work.
 - **API returns 503 "RAGBOT_API_KEY is not set":** set the key; there is deliberately no default.
 
 ---

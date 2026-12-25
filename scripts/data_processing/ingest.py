@@ -3,7 +3,7 @@
 Unzips every tender in data/raw into data/extract_v1/<tender_id>/ (one folder per tender), copies loose files, and cleans the
 metadata Excel. It does NOT build the index; the next steps are:
 
-    python scripts/data_processing/embed.py --mode append
+    python scripts/data_processing/prepare_chunks.py --workers 8
     python scripts/deployment/build_bm25_index.py
 """
 from __future__ import annotations
@@ -70,7 +70,7 @@ def main() -> None:
 
     pdf_count = sum(1 for _ in CFG.extract_dir.rglob("*.pdf"))
     print(f"\nDone: {pdf_count} PDFs ready in {CFG.extract_dir}")
-    print("Next: python scripts/data_processing/embed.py --mode append")
+    print("Next: python scripts/data_processing/prepare_chunks.py --workers 8")
 
 
 if __name__ == "__main__":

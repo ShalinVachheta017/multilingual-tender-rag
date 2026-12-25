@@ -217,87 +217,62 @@ class Indexer:
         tqdm.write(f"Found {total} files in {chunks_file}")
         self._index_records(read_records(chunks_file, tenders), total, base)
 
+    def _prepare_points(self, rec: dict, base: Path) -> List[tuple[str, dict, str]]:
+        """(point id, payload, full text) of every chunk of one file that is not in Qdrant yet."""
+        source_path = base / rec["rel_path"]
+        meta = self.joiner.enrich(source_path, {"dtad_id": rec["tender_id"]})   # tender row from the Excel
+        items = []
+        for c in rec["chunks"]:
+            text = clean_text(c["text"]) or ""        # clean the saved text here, so OCR never has to run again
+            payload = {**meta, "source_path": str(source_path), "chunk_idx": c["chunk_idx"], "page_start": c["page_start"], "page_end": c["page_end"],
+                       "doc_hash": rec["doc_hash"], "dtad_id": rec["tender_id"], "rel_path": rec["rel_path"],
+                       "text": text[:1500]}           # snippet for reranker/UI
+            items.append((self._point_id(rec["rel_path"], rec["doc_hash"], int(c["chunk_idx"])), payload, text))
+        if self.resume and items:                     # points already in Qdrant are not embedded again
+            stored = {str(p.id) for p in self.client.retrieve(
+                self.cfg.qdrant_collection, ids=[pid for pid, _, _ in items], with_payload=False, with_vectors=False)}
+            items = [item for item in items if item[0] not in stored]
+        return items
+
+    def _upload(self, points: List[qmodels.PointStruct], wait: bool) -> int:
+        """Send the buffered points and empty the buffer. Returns how many were sent."""
+        sent = len(points)
+        if sent:
+            self.client.upsert(collection_name=self.cfg.qdrant_collection, points=list(points), wait=wait)
+            tqdm.write(f"Uploaded batch: {sent} points")
+            points.clear()
+        if self.device == "cuda":
+            torch.cuda.empty_cache()
+        return sent
+
     def _index_records(self, records, total: int, base: Path):
         """Embed every chunk of every record and upsert it, with the same payload whichever way it was prepared."""
-        BUFFER_SIZE = int(self.cfg.embed_flush_chunks)
-        points_buffer: List[qmodels.PointStruct] = []
-        total_chunks = 0
-        processed_files = 0
+        buffer: List[qmodels.PointStruct] = []
+        total_chunks = processed_files = 0
+        batch = max(1, int(self.cfg.embed_batch_size) * 4)   # 4x embed_batch_size per encode call for throughput
 
         for rec in tqdm(records, total=total, desc="PDFs", unit="file"):
             name = Path(rec["rel_path"]).name
             try:
                 if rec["error"]:
                     raise RuntimeError(rec["error"])
-                chunks = rec["chunks"]
-                if not chunks:
+                if not rec["chunks"]:
                     tqdm.write(f" Skipped (no text): {name}")
                     continue
-
-                for c in chunks:                      # clean the saved text here, so OCR never has to run again
-                    c["text"] = clean_text(c["text"])
-                source_path = base / rec["rel_path"]
-                meta = self.joiner.enrich(source_path, {"dtad_id": rec["tender_id"]})   # tender row from the Excel
-                payloads = [
-                    {
-                        **meta,
-                        "source_path": str(source_path),
-                        "chunk_idx": c["chunk_idx"],
-                        "page_start": c["page_start"],
-                        "page_end": c["page_end"],
-                        "doc_hash": rec["doc_hash"],
-                        "dtad_id": rec["tender_id"],
-                        "rel_path": rec["rel_path"],
-                        "text": (c["text"] or "")[:1500],  # snippet for reranker/UI
-                    }
-                    for c in chunks
-                ]
-                texts = [c["text"] or "" for c in chunks]
-                ids = [self._point_id(pl["rel_path"], pl["doc_hash"], int(pl["chunk_idx"])) for pl in payloads]
-
-                if self.resume:                       # points already in Qdrant are not embedded again
-                    stored = {str(p.id) for p in self.client.retrieve(
-                        self.cfg.qdrant_collection, ids=ids, with_payload=False, with_vectors=False)}
-                    todo = [i for i, pid in enumerate(ids) if pid not in stored]
-                    payloads, texts, ids = [payloads[i] for i in todo], [texts[i] for i in todo], [ids[i] for i in todo]
-                    if not todo:
-                        processed_files += 1
-                        continue
-
-                # Batch over encode output for throughput (4x embed_batch_size is a good start)
-                batch_size = min(len(texts), max(1, int(self.cfg.embed_batch_size) * 4))
-                for i in range(0, len(texts), batch_size):
-                    vecs = self._embed(texts[i : i + batch_size])
-                    for v, pl, pid in zip(vecs, payloads[i : i + batch_size], ids[i : i + batch_size]):
-                        points_buffer.append(
-                            qmodels.PointStruct(
-                                id=pid,
-                                vector=v.tolist(),
-                                payload=pl,
-                            )
-                        )
-                    if len(points_buffer) >= BUFFER_SIZE:
-                        self.client.upsert(collection_name=self.cfg.qdrant_collection, points=points_buffer, wait=False)
-                        tqdm.write(f"Uploaded batch: {len(points_buffer)} points")
-                        total_chunks += len(points_buffer)
-                        points_buffer.clear()
-                        if self.device == "cuda":
-                            torch.cuda.empty_cache()
-
+                items = self._prepare_points(rec, base)
+                for i in range(0, len(items), batch):
+                    part = items[i : i + batch]
+                    vectors = self._embed([text for _, _, text in part])
+                    buffer += [qmodels.PointStruct(id=pid, vector=v.tolist(), payload=payload) for v, (pid, payload, _) in zip(vectors, part)]
+                    if len(buffer) >= int(self.cfg.embed_flush_chunks):
+                        total_chunks += self._upload(buffer, wait=False)
                 processed_files += 1
             except Exception as e:
                 if "CUDA" in str(e):       # the GPU is gone (sleep, driver reset): stop instead of failing every file
                     raise
                 tqdm.write(f"Error processing {name}: {e}")
-                continue
 
-        if points_buffer:  # final flush
-            self.client.upsert(collection_name=self.cfg.qdrant_collection, points=points_buffer, wait=True)
-            tqdm.write(f"Final upload: {len(points_buffer)} points")
-            total_chunks += len(points_buffer)
-
-        if self.device == "cuda":
-            torch.cuda.empty_cache()
+        total_chunks += self._upload(buffer, wait=True)
         tqdm.write("Indexing complete!")
         tqdm.write(f"Processed: {processed_files}/{total} files")
         tqdm.write(f"Total chunks upserted: {total_chunks}")
