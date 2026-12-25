@@ -6,12 +6,14 @@ punctuation make no difference, while a changed word, number or date does.
 from __future__ import annotations
 
 import io
+import logging
 import re
 import unicodedata
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+logger = logging.getLogger(__name__)
 MIN_CHARS = 4            # "40 mm" is the shortest useful quote
 
 
@@ -86,7 +88,10 @@ def highlight_pdf(path: Path, quote: str, first: int, last: Optional[int] = None
             page = doc[number - 1]
             words = [tuple(w[:5]) for w in page.get_text("words")]
             if sum(len(w[4]) for w in words) < 50:           # the same limit the reader uses to decide on OCR
-                words = _ocr_words(page)
+                try:
+                    words = _ocr_words(page)
+                except Exception as e:  # noqa: BLE001   no Tesseract, or too slow: the page is still shown, marked from its own text
+                    logger.warning("OCR for the highlight failed on page %s: %s", number, e)
             hits = _matching_words(words, quote)
             if not hits:
                 continue

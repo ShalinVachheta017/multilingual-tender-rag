@@ -45,8 +45,12 @@ def test_tender_list_and_details(site):
         assert client.get(f"/api/v1/tenders/{bad}", headers=h).status_code in (404, 200) and "files" not in client.get(f"/api/v1/tenders/{bad}", headers=h).text
 
 
-def test_page_picture_marks_the_quote_and_stays_in_its_folder(site):
+def test_page_picture_marks_the_quote_and_stays_in_its_folder(site, monkeypatch):
     client, h, cfg = site
+
+    def no_ocr(page):                  # the test page has little text, so OCR is tried; without Tesseract (CI) it must still show
+        raise RuntimeError("tesseract is not installed")
+    monkeypatch.setattr("src.core.textmatch._ocr_words", no_ocr)
     ask = {"collection": cfg.qdrant_collection, "rel_path": "20040001/sub/offer.pdf"}
     marked = client.get("/api/v1/page", headers=h, params={**ask, "page": 1, "quote": "Bindefrist endet am 03.06.2023"})
     assert marked.content.startswith(b"\x89PNG") and marked.headers["X-Pages"] == "2" and 0.4 < float(marked.headers["X-Highlight-Top"]) < 0.55
