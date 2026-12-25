@@ -1,7 +1,7 @@
 """Compare the embedding models on a question set, one after the other.
 
     python evaluation/compare_embedders.py                                   # mini collections, mini questions
-    python evaluation/compare_embedders.py --prefix tender --version _v1 \
+    python evaluation/compare_embedders.py --prefix tender --version _v4 \
         --dataset evaluation/datasets/g_de_en_48.json --split dev            # full corpus, 48 questions
     python evaluation/compare_embedders.py bge-m3 jina-v3                    # only some models
 

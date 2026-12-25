@@ -95,9 +95,9 @@ _QUOTED = re.compile(r'[„“”"«»][^„“”"«»]*[„“”"«»]')
 
 _ASKS_A_DATE = re.compile(r"^\W*(?:(?:bis|zu|ab|an|am|until|by|on)\s+)?(?:wann|when|(?:welche\w*|which|what|was)(?:\s+(?:is|ist|the|die|der|das))*\s+"
                           r"(?:date|day|datum|tag|deadline|\w*frist|\w*termin|binding|bid|submission|offer|opening))\b", re.I)
-_ASKS_MORE = re.compile(r"\b(?:und|and|sowie|wie|wo|wer|how|where|who|why|warum|vor|nach|before|after|"
-                        # another date than the stored one: bidder questions, documents handed in later, the start of a period
-                        r"(?:bieter|rück)?fragen?|questions?|quer(?:y|ies)|referen[cz]\w*|nachweis\w*|proofs?|certificates?|unterlagen|documents?|"
+_ASKS_MORE = re.compile(r"\b(?:und|and|sowie|wie|wo|wer|how|where|who|why|warum|vor|nach|before|after)\b", re.I)
+# another date than the stored one: bidder questions, documents handed in later, the start of a period
+_OTHER_DATE = re.compile(r"\b(?:(?:bieter|rück)?fragen?|questions?|quer(?:y|ies)|referen[cz]\w*|nachweis\w*|proofs?|certificates?|unterlagen|documents?|"
                         r"beginn\w*|begin\w*|start\w*|verlänger\w*|exten\w*|geändert|changed)\b", re.I)
 _EARLIEST = re.compile(r"früher|früheste|zuerst|earlier|earliest|first|sooner", re.I)
 
@@ -106,7 +106,7 @@ def only_about_dates(question: str) -> bool:
     """True when the stored dates are all the question needs."""
     # ponytail: a word test, strict on purpose: when in doubt the model reads the passages; a trained router if questions get more varied
     bare = _QUOTED.sub(" ", question)
-    return bool(asked_fields(bare) and _ASKS_A_DATE.search(bare) and not _ASKS_MORE.search(bare))
+    return bool(asked_fields(bare) and _ASKS_A_DATE.search(bare) and not _ASKS_MORE.search(bare) and not _OTHER_DATE.search(bare))
 
 
 _SAY = {"de": {"binding": "Die Bindefrist endet am {}", "submission": "Die Angebotsfrist endet am {}", "opening": "Der Eröffnungstermin ist am {}",
@@ -148,6 +148,8 @@ def direct_answer(question: str, tender_ids: Sequence[str], facts: Sequence[Dict
 
 def facts_for(question: str, tender_ids: Sequence[str], collection: str, per_field: int = 2) -> List[Dict[str, Any]]:
     """The stored facts that answer a question about a deadline of the named tenders (empty for every other question)."""
+    if _OTHER_DATE.search(_QUOTED.sub(" ", question)):      # the stored deadline would only lead the model to a wrong answer
+        return []
     store = load(collection)
     return [{**f, "tender_id": tid} for tid in tender_ids for field in asked_fields(_QUOTED.sub(" ", question))
             for f in by_support([f for f in store.get(tid, []) if f["field"] == field])[:per_field]]

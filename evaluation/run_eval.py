@@ -1,6 +1,6 @@
 """Retrieval check on a question set: does the right tender / file / page show up in the top results?
 
-    $env:RAGBOT_QDRANT_COLLECTION = "tender_bge-m3_v1"
+    $env:RAGBOT_QDRANT_COLLECTION = "tender_bge-m3_v4"
     python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev
     python evaluation/run_eval.py --dataset ... --split dev --rerank off --tag rerank-off   # the real pipeline, one change
 

@@ -97,6 +97,7 @@ def test_an_unknown_tender_is_not_answered_from_another_one(monkeypatch):
     "When must the references be submitted for tender 20046645?", "Wann beginnt die Bindefrist der Ausschreibung 20046645?"])
 def test_a_question_about_another_date_is_not_answered_with_the_stored_one(question):
     assert not facts.only_about_dates(question)
+    assert facts.facts_for(question, ["20046645"], "any") == []
     assert facts.only_about_dates("Wann endet die Angebotsfrist der Ausschreibung 20046645?")
 
 
@@ -182,3 +183,11 @@ def test_the_text_only_model_keeps_the_language_model_and_drops_the_pictures():
     spec.loader.exec_module(module)
     shown = "# made by ollama\nFROM language.gguf\nFROM pictures.gguf\nTEMPLATE x\nPARAMETER stop y\n"
     assert module.text_only(shown) == "FROM language.gguf\nTEMPLATE x\nPARAMETER stop y\n"
+
+
+def test_the_build_script_fills_the_collection_the_app_reads():
+    from src.core.config import AppConfig
+    from src.core.embedder_presets import env_for
+    fields, env = AppConfig.model_fields, env_for("bge-m3")
+    assert fields["qdrant_collection"].default == env["RAGBOT_QDRANT_COLLECTION"]
+    assert fields["uploads_collection"].default == env["RAGBOT_UPLOADS_COLLECTION"]

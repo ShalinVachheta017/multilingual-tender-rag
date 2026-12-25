@@ -50,7 +50,7 @@ class AppConfig(BaseSettings):
     embed_doc_prefix:  str  = ""
     embed_query_prefix:str  = ""
 
-    qdrant_collection: str  = "tender_bge-m3_v1"
+    qdrant_collection: str  = "tender_bge-m3_v4"   # _v4 = cleaned text, exact page numbers (25 Dec 2026); same version as in embedder_presets.py
     uploads_collection: str = "pageproof_uploads_bge-m3"   # documents uploaded in the web app; created on first upload
 
     # ─── Embedding-time knobs ──────────────────────────────────────────────

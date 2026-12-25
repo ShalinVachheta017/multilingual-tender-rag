@@ -31,6 +31,9 @@ PRESETS: dict[str, dict[str, str]] = {
 }
 
 
-def env_for(name: str, prefix: str = "tender", version: str = "_v1") -> dict[str, str]:
-    """Environment settings for one model, including its own collections, e.g. tender_bge-m3_v1."""
+VERSION = "_v4"      # goes up when the text or the page numbers in the index change
+
+
+def env_for(name: str, prefix: str = "tender", version: str = VERSION) -> dict[str, str]:
+    """Environment settings for one model, including its own collections, e.g. tender_bge-m3_v4."""
     return {**PRESETS[name], "RAGBOT_QDRANT_COLLECTION": f"{prefix}_{name}{version}", "RAGBOT_UPLOADS_COLLECTION": f"pageproof_uploads_{name}"}

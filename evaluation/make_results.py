@@ -156,7 +156,7 @@ def main() -> None:
     lines += ["", "## How to reproduce", "",
               "Every run above stores its main settings and the git commit. Re-run the same command at that commit:", "",
               "```powershell",
-              '$env:RAGBOT_QDRANT_COLLECTION = "tender_bge-m3_v1"',
+              '$env:RAGBOT_QDRANT_COLLECTION = "tender_bge-m3_v4"',
               "python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev",
               "python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev --rerank on --tag rerank-on",
               "python evaluation/run_answers.py --split dev",
