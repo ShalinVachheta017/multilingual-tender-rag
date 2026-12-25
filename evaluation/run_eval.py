@@ -26,7 +26,7 @@ from pathlib import Path
 
 from src.core.config import CFG
 from src.core.retrieval import retrieve_candidates
-from src.core.search import search_hybrid
+from src.core.search import detect_tender_id, search_dense, search_hybrid
 
 HERE = Path(__file__).parent
 K_LIST = (1, 5, 10)
@@ -72,6 +72,7 @@ def main() -> None:
     p.add_argument("--split", default="all", choices=["all", "dev", "test"])
     p.add_argument("--verified-only", action="store_true", help="use only questions you confirmed with verify_questions.py (dropped ones are always left out)")
     p.add_argument("--pipeline", action="store_true", help="use the real pipeline (retrieve_candidates) instead of hybrid search only")
+    p.add_argument("--dense", action="store_true", help="vector search only, without keywords: the embedding model on its own")
     p.add_argument("--rerank", choices=["on", "off"], help="reranker on or off (implies --pipeline)")
     p.add_argument("--dual-query", dest="dual_query", choices=["on", "off"], help="also search with a German translation of the query (implies --pipeline)")
     p.add_argument("--pool", type=int, help="candidates searched before reranking, instead of topk_candidate (implies --pipeline)")
@@ -91,6 +92,9 @@ def main() -> None:
     def retrieve(question: str):
         if pipeline:
             return retrieve_candidates(question, cfg, limit=max(K_LIST))
+        if args.dense:
+            tender = detect_tender_id(question)
+            return search_dense(question, limit=max(K_LIST), **({"tender_id": tender} if tender else {}))
         return search_hybrid(question, limit=cfg.topk_candidate)[: max(K_LIST)]
 
     dataset = Path(args.dataset)
@@ -120,9 +124,9 @@ def main() -> None:
     slices = {f"{key}={value}": summarize([r for r in rows if r[key] == value])
               for key in ("category", "ocr") for value in sorted({r[key] for r in rows}, key=str)}
     latency = {"p50_s": round(percentile(seconds, 0.5), 3), "p95_s": round(percentile(seconds, 0.95), 3)}
-    settings = {"mode": "pipeline" if pipeline else "hybrid-only", "collection": CFG.qdrant_collection, "embed_model": CFG.embed_model,
+    settings = {"mode": "pipeline" if pipeline else "dense-only" if args.dense else "hybrid-only", "collection": CFG.qdrant_collection, "embed_model": CFG.embed_model,
                 "pool": cfg.topk_candidate, "rerank": cfg.use_rerank if pipeline else None, "reranker_model": cfg.reranker_model if pipeline else None,
-                "dual_query": cfg.dual_query if pipeline else None, "llm_for_translation": cfg.llm_model if pipeline and cfg.dual_query else None,
+                "dual_query": cfg.dual_query if pipeline else None, "translation_model": (cfg.llm_model if cfg.use_llm else cfg.translate_model) if pipeline and cfg.dual_query else None,
                 **git_state()}
 
     print(f"collection: {CFG.qdrant_collection} | dataset {dataset.name} | split {args.split} | {len(rows)} answerable questions | {settings['mode']}"

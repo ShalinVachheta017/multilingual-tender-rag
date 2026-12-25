@@ -16,7 +16,7 @@ Ask a question in German or English about hundreds of tender documents (PDFs and
 | What is private? | Documents, embeddings, the vector database and the language model all run locally. |
 | What did I build? | The ingestion and OCR pipeline, page-aware chunking, the hybrid retrieval and reranking pipeline, the FastAPI service and web app (upload, streamed answers, source pages), the evaluation set and every evaluation script. Models (BGE-M3, bge-reranker-v2-m3, Gemma 3) and Qdrant are used as they are. |
 
-**Stack:** Python 3.12 · Qdrant 1.20 · BGE-M3 embeddings (Jina v3 and Qwen3-0.6B compared) · BM25 + Reciprocal Rank Fusion · bge-reranker-v2-m3 cross-encoder · Ollama (gemma3:4b, qwen2.5:1.5b compared) · Tesseract OCR · FastAPI · web app (HTML/JS) · pytest · GitHub Actions
+**Stack:** Python 3.12 · Qdrant 1.20 · BGE-M3 embeddings ([Jina v3, Qwen3-0.6B and Snowflake Arctic compared](docs/EMBEDDING_MODELS.md)) · BM25 + Reciprocal Rank Fusion · bge-reranker-v2-m3 cross-encoder · Ollama (gemma3:4b, qwen2.5:1.5b compared) · Tesseract OCR · FastAPI · web app (HTML/JS) · pytest · GitHub Actions
 
 ---
 
@@ -166,7 +166,7 @@ ui/web/          the web app: HTML, CSS, JS (served by the API at /app/)
 scripts/         ingest, prepare_chunks, build_collections, extract_facts, copy_collection, build_bm25_index
 evaluation/      question set, verify_questions, run_eval, run_answers, compare_embedders, make_results, check_regression
 tests/unit/      offline tests (no Qdrant, no models), run in GitHub Actions
-docs/            RESULTS.md, reference document, diagrams
+docs/            RESULTS.md, EMBEDDING_MODELS.md, reference document, diagrams
 ```
 
 ---

@@ -144,7 +144,7 @@ def main():
     print()
     print("Next steps:")
     print("  1. Hybrid search is on by default (use_hybrid in src/core/config.py)")
-    print("  2. Restart the UI: streamlit run ui/streamlit/app.py")
+    print("  2. Restart the server: uvicorn src.api.main:app")
     print("  3. Test with exact keyword queries like 'IT-Projekte' or 'CPV 45000000'")
     print()
 

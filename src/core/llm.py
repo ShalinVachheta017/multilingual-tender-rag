@@ -25,5 +25,6 @@ def llm_options(cfg=CFG, **extra) -> Dict[str, Any]:
 def ask_json(prompt: str, schema: Dict[str, Any], model: str, cfg=CFG, max_tokens: int = 320) -> Dict[str, Any]:
     """One reply in the given JSON schema, always the same for the same prompt (temperature 0). Raises when Ollama fails."""
     reply = client().chat(model=model, messages=[{"role": "user", "content": prompt}], format=schema,
-                        options=llm_options(cfg, temperature=0, num_predict=max_tokens), keep_alive=cfg.llm_keep_alive)
+                        options=llm_options(cfg, temperature=0, num_predict=max_tokens), keep_alive=cfg.llm_keep_alive,
+                        think=False)      # a "thinking" model spends its whole budget before the JSON starts
     return json.loads(reply["message"]["content"])

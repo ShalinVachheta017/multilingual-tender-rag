@@ -15,6 +15,11 @@ PRESETS: dict[str, dict[str, str]] = {
         "RAGBOT_EMBED_BATCH_SIZE": "8",
         "RAGBOT_EMBED_QUERY_PREFIX": QWEN_QUERY,
     },
+    "arctic-l-v2": {
+        "RAGBOT_EMBED_MODEL": "Snowflake/snowflake-arctic-embed-l-v2.0",
+        "RAGBOT_EMBED_QUERY_PREFIX": "query: ",
+    },
+    # Kept as this project first ran it. Jina v3 has its own retrieval mode (task=...), which is not used here.
     "jina-v3": {
         "RAGBOT_EMBED_MODEL": "jinaai/jina-embeddings-v3",
         "RAGBOT_EMBED_BATCH_SIZE": "8",
