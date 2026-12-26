@@ -19,7 +19,6 @@ The questions checked by hand. Runs from 24 December 2026 on also use the dates 
 | `g_de_en_48_dev_tender_bge-m3_v1_v21-fixes` * | pipeline, rerank True, dual True, pool 100 | dev | 28 | 100% | 60% | 95% | 0.72 | 1.372 | 3.409 |
 | `g_de_en_48_dev_tender_bge-m3_v2_rerank-on_dual-off` * | pipeline, rerank True, dual False, pool 100 | dev | 28 | 100% | 20% | 75% | 0.41 | 0.947 | 1.256 |
 | `g_de_en_48_dev_tender_bge-m3_v4_current` * | pipeline, rerank True, dual True, pool 100 | dev | 28 | 100% | 60% | 80% | 0.68 | 1.185 | 1.831 |
-| `g_de_en_48_dev_tender_bge-m3_v4_simplecheck` * | pipeline, rerank True, dual True, pool 100 | dev | 28 | 100% | 60% | 80% | 0.68 | 1.14 | 1.716 |
 | `g_de_en_48_test_tender_bge-m3_v1_rerank-on` | pipeline, rerank True, dual True, pool 100 | test | 14 | 100% | 50% | 90% | 0.66 | 1.43 | 2.677 |
 
 ### 320 machine-written questions

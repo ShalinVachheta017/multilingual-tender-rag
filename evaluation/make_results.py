@@ -33,7 +33,7 @@ def readme_block(retrieval: dict, answers: dict) -> str:
     model = HEADLINE_MODEL.replace(":", "-")
     # (column title, retrieval run, answer run). The test was run once, on version 2.0, and is not repeated for every change:
     # its column stays with those runs and says so.
-    runs = [("Dev now (tuned on)", f"g_de_en_48_dev_{CFG.qdrant_collection}_current", f"answers_g_de_en_48_dev_{model}_current"),
+    runs = [("Practice questions, current version", f"g_de_en_48_dev_{CFG.qdrant_collection}_current", f"answers_g_de_en_48_dev_{model}_current"),
             ("Test, version 2.0 (run once)", "g_de_en_48_test_tender_bge-m3_v1_rerank-on", "answers_g_de_en_48_test_gemma3-4b")]
     columns = []
     for title, search_run, answer_run in runs:
@@ -63,7 +63,7 @@ def readme_block(retrieval: dict, answers: dict) -> str:
             "Right page cited in the answer": pct(answered["citation_correct"]),
             "Trick questions refused": pct(answered["abstention_recall"]),
             "Answerable questions refused by mistake": pct(answered["false_refusal_rate"]),
-            "Time to answer, median / slowest 5%": f"{total['p50']} s / {total['p95']} s",
+            "Time to answer, median / slowest 5%": f"{total['p50']:.1f} s / {total['p95']:.1f} s",
         }
         for label, value in values.items():
             rows.setdefault(label, []).append(value)
