@@ -4,7 +4,7 @@
 
 **Ask tender documents a question in German or English. Get the answer and the page that proves it.**
 
-[![CI](https://github.com/ShalinVachheta017/multilingual-tender-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/ShalinVachheta017/multilingual-tender-rag/actions/workflows/ci.yml)
+[![CI](https://github.com/ShalinVachheta017/pageproof-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/ShalinVachheta017/pageproof-rag/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
 ![Python-3.12](https://img.shields.io/badge/Python-3.12-3776AB) ![FastAPI](https://img.shields.io/badge/FastAPI-009688) ![Qdrant](https://img.shields.io/badge/Qdrant-DC244C) ![BGE-M3](https://img.shields.io/badge/BGE--M3-6f42c1) ![BM25 + RRF](https://img.shields.io/badge/BM25%20%2B%20RRF-555555) ![bge-reranker-v2-m3](https://img.shields.io/badge/bge--reranker--v2--m3-6f42c1) ![Gemma 3 on Ollama](https://img.shields.io/badge/Gemma%203%20on%20Ollama-000000) ![Tesseract OCR](https://img.shields.io/badge/Tesseract%20OCR-4b8bbe) ![Docker](https://img.shields.io/badge/Docker-2496ED)
@@ -102,7 +102,7 @@ The two columns are different versions, so do not compare them directly. The tes
 You need Python 3.12, Docker, [Ollama](https://ollama.com) and Tesseract with German. The tender files are not in this repository, but you can upload your own documents.
 
 ```powershell
-git clone https://github.com/ShalinVachheta017/multilingual-tender-rag.git; cd multilingual-tender-rag
+git clone https://github.com/ShalinVachheta017/pageproof-rag.git; cd pageproof-rag
 python -m venv .venv312; .\.venv312\Scripts\activate        # Linux: source .venv312/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cu128     # without an NVIDIA GPU: pip install torch
 pip install -r requirements.txt; pip install -e .
