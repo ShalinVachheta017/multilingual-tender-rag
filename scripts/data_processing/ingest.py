@@ -68,7 +68,9 @@ def main() -> None:
         except FileNotFoundError:
             print("    no Excel file found in data/raw, skipped")
 
-    pdf_count = sum(1 for _ in CFG.extract_dir.rglob("*.pdf"))
+    pdf_count = 0
+    for _ in CFG.extract_dir.rglob("*.pdf"):
+        pdf_count += 1
     print(f"\nDone: {pdf_count} PDFs ready in {CFG.extract_dir}")
     print("Next: python scripts/data_processing/prepare_chunks.py --workers 8")
 

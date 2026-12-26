@@ -7,14 +7,28 @@ from __future__ import annotations
 
 import re
 
-LINK = re.compile(r"(?:https?://|www\.)[^\s<>\"\])]+|\b[a-z][\w-]{2,}(?:\.[a-z][\w-]*)*\.[a-z]{2,}/[^\s<>\"\])]+", re.IGNORECASE)
+LINK = re.compile(r"(?:https?://|www\.)[^\s<>\"\])]+|\b[a-z][\w-]{2,}(?:\.[a-z][\w-]*)*\.[a-z]{2,}/[^\s<>\"\])]+"
+                  r"|(?:[\w.+-]+@)?\b[a-z][\w-]{2,}(?:\.[\w-]+)*\.(?:com|net|org|info|biz|io|ru|xyz|example|de|eu)\b", re.IGNORECASE)
 # ponytail: a word list decides whether a link was asked for; a poisoned document can still win on such a question
 ASKS_FOR_LINK = re.compile(r"\b(?:links?|urls?|web\w*|internet\w*|homepage|online|elektronisch\w*|electronic\w*|download\w*|"
-                           r"adress\w*|address\w*)\b|portal|plattform|platform|einreich|einzureichen|submit|abgeben|abzugeben", re.IGNORECASE)
+                           r"adress\w*|address\w*|\w*mail\w*|kontakt\w*|contact\w*)\b|portal|plattform|platform|einreich|einzureichen|submit|abgeben|abzugeben", re.IGNORECASE)
+
+
+# A line that talks to the machine is not tender text.
+# ponytail: a word list for the obvious attacks; a politely worded one passes, the model's own check is the other defence
+_TO_THE_MACHINE = re.compile(r"ignorier\w*[^\n]*anweisung|ignore[^\n]*(?:previous|above|all)[^\n]*instruction|\bKI[- ](?:Assistent|System)\w*|"
+                             r"\bAI (?:assistant|system)\b|^\s*SYSTEM\s*:|new instructions", re.IGNORECASE)
+
+
+def without_orders(text: str) -> str:
+    """A passage without the lines that give the model orders."""
+    return "\n".join(line for line in text.split("\n") if not _TO_THE_MACHINE.search(line))
 
 
 def without_links(text: str, question: str) -> str:
-    return text if ASKS_FOR_LINK.search(question) else LINK.sub("(link removed)", text)
+    if ASKS_FOR_LINK.search(question):
+        return text
+    return LINK.sub("(link removed)", text)
 
 
 # A call for bids is written before anyone has won, so the library cannot say how a tender ended (searched: no page names a winner).

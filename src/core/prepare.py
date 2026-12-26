@@ -33,17 +33,23 @@ def prepare_record(pdf: Path, base: Path, size: int, overlap: int) -> dict:
     global _loader
     pdf, base = Path(pdf), Path(base)
     rel = pdf.relative_to(base)
+    tender_id = ""
+    if len(rel.parts) > 1:
+        tender_id = rel.parts[0]
     record = {
-        "tender_id": rel.parts[0] if len(rel.parts) > 1 else "",
+        "tender_id": tender_id,
         "rel_path": rel.as_posix(),
         "doc_hash": "",
         "ocr_pages": 0,
+        "ocr_failed": 0,
         "ocr_page_numbers": [],
         "chunks": [],
         "error": None,
     }
     try:
         record["doc_hash"] = hashlib.sha1(pdf.read_bytes()).hexdigest()
+
+        # 1. Read the pages.
         if pdf.suffix.lower() in SUFFIXES:          # Word, Excel, GAEB: no OCR, "pages" are parts
             pages = read_pages(pdf)
             for page in pages:
@@ -52,13 +58,18 @@ def prepare_record(pdf: Path, base: Path, size: int, overlap: int) -> dict:
             if _loader is None:
                 _loader = PDFLoader()
             ocr_before = _loader.ocr_stats["attempted"]
+            failed_before = _loader.ocr_stats["failed"]
             pages = _loader.load_pages(pdf)
             record["ocr_pages"] = _loader.ocr_stats["attempted"] - ocr_before
-            record["ocr_page_numbers"] = [p.page_number for p in pages if p.meta.get("used_ocr")]
-        record["chunks"] = [
-            {"chunk_idx": c.chunk_index, "page_start": c.page_start, "page_end": c.page_end, "text": c.text}
-            for c in PageAwareChunker(size, overlap).split(pages)
-        ]
+            record["ocr_failed"] = _loader.ocr_stats["failed"] - failed_before
+            for page in pages:
+                if page.meta.get("used_ocr"):
+                    record["ocr_page_numbers"].append(page.page_number)
+
+        # 2. Cut them into chunks.
+        for chunk in PageAwareChunker(size, overlap).split(pages):
+            record["chunks"].append({"chunk_idx": chunk.chunk_index, "page_start": chunk.page_start,
+                                     "page_end": chunk.page_end, "text": chunk.text})
     except Exception as e:  # noqa: BLE001
         record["error"] = f"{type(e).__name__}: {e}"
     return record

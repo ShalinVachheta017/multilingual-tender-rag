@@ -32,10 +32,24 @@ def main() -> None:
     out = facts_path(args.collection)
     out.write_text(json.dumps(store, ensure_ascii=False, indent=1), encoding="utf-8")
     for field in FIELDS:
-        values = [by_support([f for f in facts if f["field"] == field]) for facts in store.values()]
-        print(f"{field:11} found in {sum(map(bool, values)):3} of {len(tenders)} tenders, "
-              f"documents disagree in {sum(len(v) > 1 for v in values)}")
+        print_field(field, store, len(tenders))
     print(f"written: {out}")
+
+
+def print_field(field: str, store: dict, tender_count: int) -> None:
+    """How many tenders have this date, and in how many the documents give different dates."""
+    found, disagree = 0, 0
+    for facts in store.values():
+        of_this_field = []
+        for fact in facts:
+            if fact["field"] == field:
+                of_this_field.append(fact)
+        values = by_support(of_this_field)
+        if values:
+            found += 1
+        if len(values) > 1:
+            disagree += 1
+    print(f"{field:11} found in {found:3} of {tender_count} tenders, documents disagree in {disagree}")
 
 
 if __name__ == "__main__":

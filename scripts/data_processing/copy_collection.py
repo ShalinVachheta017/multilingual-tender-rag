@@ -38,8 +38,10 @@ def main() -> None:
     while True:
         points, offset = client.scroll(args.source, limit=args.batch, offset=offset, with_payload=True, with_vectors=True)
         if points:
-            client.upsert(args.target, points=[qmodels.PointStruct(id=pt.id, vector=pt.vector, payload=pt.payload)
-                                               for pt in points], wait=True)
+            new_points = []
+            for point in points:
+                new_points.append(qmodels.PointStruct(id=point.id, vector=point.vector, payload=point.payload))
+            client.upsert(args.target, points=new_points, wait=True)
             copied += len(points)
             print(f"\r{copied}/{info.points_count}", end="", flush=True)
         if offset is None:

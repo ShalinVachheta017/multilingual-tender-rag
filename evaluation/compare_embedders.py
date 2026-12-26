@@ -50,11 +50,22 @@ def main() -> None:
         collection = env_for(name, args.prefix, args.version)["RAGBOT_QDRANT_COLLECTION"]
         path = ROOT / "evaluation" / "results" / f"{Path(args.dataset).stem}_{args.split}_{collection}.json"
         results[name] = json.loads(path.read_text(encoding="utf-8"))["summary"]
+    print_tables(names, results)
+
+
+def print_tables(names: list[str], results: dict) -> None:
+    """One table per group (all, de, en): a row per model."""
     for group in results[names[0]]:
         print(f"\n[{group}]  n={results[names[0]][group]['questions']}")
-        print("model".ljust(14) + "".join(c.rjust(20) for c in COLUMNS))
+        header = "model".ljust(14)
+        for column in COLUMNS:
+            header += column.rjust(20)
+        print(header)
         for name in names:
-            print(name.ljust(14) + "".join(f"{results[name][group][c]:20.3f}" for c in COLUMNS))
+            line = name.ljust(14)
+            for column in COLUMNS:
+                line += f"{results[name][group][column]:20.3f}"
+            print(line)
 
 
 if __name__ == "__main__":

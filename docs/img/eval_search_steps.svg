@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="250" viewBox="0 0 720 250" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Right page in the top 5: 65, 70, 70 and 90 percent">
+<rect width="720" height="250" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="24" y="34" font-size="17" font-weight="600" fill="#1f2328">What each search step adds</text>
+<text x="24" y="55" font-size="13" fill="#59636e">Right page in the top 5, 20 practice questions, older index (the current index reaches 80% with both)</text>
+<text x="240" y="96" font-size="13" text-anchor="end" fill="#1f2328">Meaning + word search</text>
+<rect x="254" y="78" width="280" height="26" rx="4" fill="#9ab8e8"/>
+<text x="542" y="96" font-size="13" font-weight="600" fill="#1f2328">65%</text>
+<text x="240" y="136" font-size="13" text-anchor="end" fill="#1f2328">+ German translation</text>
+<rect x="254" y="118" width="301" height="26" rx="4" fill="#9ab8e8"/>
+<text x="563" y="136" font-size="13" font-weight="600" fill="#1f2328">70%</text>
+<text x="240" y="176" font-size="13" text-anchor="end" fill="#1f2328">+ reranker, no translation</text>
+<rect x="254" y="158" width="301" height="26" rx="4" fill="#9ab8e8"/>
+<text x="563" y="176" font-size="13" font-weight="600" fill="#1f2328">70%</text>
+<text x="240" y="216" font-size="13" text-anchor="end" fill="#1f2328">+ translation and reranker</text>
+<rect x="254" y="198" width="387" height="26" rx="4" fill="#1f6feb"/>
+<text x="649" y="216" font-size="13" font-weight="600" fill="#1f2328">90%</text>
+</svg>

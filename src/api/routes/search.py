@@ -53,19 +53,18 @@ def search_documents(request: SearchRequest):  # plain def: FastAPI runs it in a
         elif request.search_mode == "dense":
             points = search.search_dense(request.query, limit=request.top_k)
         elif request.search_mode == "bm25":
-            points = search.search_keywords(request.query, request.top_k)
+            points = search.search_keywords(request.query, request.top_k, tender_id=search.detect_tender_id(request.query))
         else:
             raise ValueError(f"Invalid search mode: {request.search_mode}")
 
-        documents = [
-            Document(
-                id=str(p.id),
-                content=(p.payload or {}).get("text", ""),
-                score=float(p.score or 0.0),
-                metadata=public_metadata(p.payload),
-            )
-            for p in points
-        ]
+        documents = []
+        for point in points:
+            documents.append(Document(
+                id=str(point.id),
+                content=(point.payload or {}).get("text", ""),
+                score=float(point.score or 0.0),
+                metadata=public_metadata(point.payload),
+            ))
 
         process_time = time.time() - start_time
         

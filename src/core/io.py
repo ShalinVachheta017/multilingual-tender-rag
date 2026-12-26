@@ -1,7 +1,7 @@
 # core/io.py
 from __future__ import annotations
 from pathlib import Path
-import csv, logging, re, shutil, zipfile
+import csv, logging, re, shutil, threading, zipfile
 from datetime import datetime
 from typing import List
 
@@ -115,8 +115,13 @@ class ZipIngestor:
         A tender that already has an output folder is skipped unless force=True.
         Returns the number of files written.
         """
+        tender_dirs = []
+        for path in self.raw_dir.iterdir():
+            if path.is_dir():
+                tender_dirs.append(path)
+
         total = 0
-        for tender_dir in sorted(p for p in self.raw_dir.iterdir() if p.is_dir()):
+        for tender_dir in sorted(tender_dirs):
             tender_id = tender_dir.name
             if only and tender_id not in only:
                 continue
@@ -145,11 +150,13 @@ def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
 class ExcelCleaner:
     """Find latest Excel (recursively) in raw_dir, clean, and write cleaned_metadata to metadata_dir."""
     def run(self) -> Path:
-        exc = sorted(CFG.raw_dir.rglob("*.xlsx"), key=lambda p: p.stat().st_mtime, reverse=True)
-        if not exc:
+        def changed_at(path):
+            return path.stat().st_mtime
+
+        found = sorted(CFG.raw_dir.rglob("*.xlsx"), key=changed_at, reverse=True)      # newest first
+        if not found:
             raise FileNotFoundError("No .xlsx in data/raw (recursively)")
-        src = exc[0]
-        df = pd.read_excel(src)
+        df = pd.read_excel(found[0])
         df = normalize_columns(df.dropna(how="all"))
         out_csv = CFG.metadata_dir / "cleaned_metadata.csv"
         out_xlsx = CFG.metadata_dir / "cleaned_metadata.xlsx"
@@ -157,6 +164,10 @@ class ExcelCleaner:
         df.to_excel(out_xlsx, index=False)
         logging.info(f"Cleaned metadata written: {out_csv}")
         return out_xlsx
+
+
+# PyMuPDF is not thread-safe: the upload worker and the page viewer take turns.
+PDF_LOCK = threading.RLock()
 
 
 class PDFLoader:
@@ -167,10 +178,13 @@ class PDFLoader:
 
     def load_pages(self, pdf_path: Path) -> List[DocumentPage]:
         pages: List[DocumentPage] = []
-        with fitz.open(pdf_path) as doc:
+        with PDF_LOCK:
+            doc = fitz.open(pdf_path)
+        try:
             for page_num in range(len(doc)):
-                page = doc[page_num]
-                native_text = (page.get_text() or "").strip()
+                with PDF_LOCK:
+                    page = doc[page_num]
+                    native_text = (page.get_text() or "").strip()
                 text = native_text
                 used_ocr = False
 
@@ -193,16 +207,21 @@ class PDFLoader:
                             meta={"loader": "pymupdf", "used_ocr": used_ocr},
                         )
                     )
+        finally:
+            with PDF_LOCK:
+                doc.close()
         return pages
 
     def _ocr_page(self, page, page_num: int, filename: str) -> str:
         """Extract text from page using OCR (pytesseract fallback)"""
         self.ocr_stats["attempted"] += 1
         try:
-            # 300 DPI render is a good balance
-            pix = page.get_pixmap(dpi=300)
-            img_data = pix.tobytes("png")
-            del pix
+            # 300 DPI render is a good balance; less for a building plan (A0), which would be 140 million pixels
+            with PDF_LOCK:
+                dpi = min(300, int(72 * 7000 / max(page.rect.width, page.rect.height)))
+                pix = page.get_pixmap(dpi=dpi)
+                img_data = pix.tobytes("png")
+                del pix
 
             image = Image.open(io.BytesIO(img_data))
             try:
@@ -210,6 +229,7 @@ class PDFLoader:
                     image,
                     lang=_OCR_LANGS,
                     config="--oem 1 --psm 6",
+                    timeout=120,                 # a stuck page must not stop the only upload worker
                 )
             finally:
                 image.close()
@@ -229,12 +249,14 @@ class PDFLoader:
 def _json_safe(row: dict) -> dict:
     """Drop empty cells (NaN) and turn numpy numbers and dates into plain Python values."""
     out = {}
-    for k, v in row.items():
-        if pd.isna(v):
+    for key, value in row.items():
+        if pd.isna(value):
             continue
-        if hasattr(v, "item"):
-            v = v.item()
-        out[k] = v if isinstance(v, (str, int, float, bool)) else str(v)
+        if hasattr(value, "item"):                      # a numpy number
+            value = value.item()
+        if not isinstance(value, (str, int, float, bool)):
+            value = str(value)                          # a date
+        out[key] = value
     return out
 
 
@@ -258,14 +280,14 @@ class ExcelMetadataJoiner:
                 logging.warning(f"ExcelMetadataJoiner: {self.cleaned_path} is empty, continuing without metadata.")
                 return
             df = normalize_columns(df)
-            if "dtad_id" in df.columns:
-                self._map = {
-                    str(row["dtad_id"]).strip(): _json_safe(row.to_dict())
-                    for _, row in df.iterrows()
-                    if pd.notna(row.get("dtad_id", None))
-                }
-            else:
+            if "dtad_id" not in df.columns:
                 logging.warning("ExcelMetadataJoiner: no 'dtad_id' column found.")
+                return
+            rows_by_id = {}
+            for _, row in df.iterrows():
+                if pd.notna(row.get("dtad_id", None)):
+                    rows_by_id[str(row["dtad_id"]).strip()] = _json_safe(row.to_dict())
+            self._map = rows_by_id
         except Exception as e:
             logging.exception(f"ExcelMetadataJoiner: failed to read {self.cleaned_path}: {e}")
 
@@ -276,9 +298,12 @@ class ExcelMetadataJoiner:
             return meta
 
         key = str(meta.get("dtad_id", "")).strip()
-        if not key:
-            stem_digits = "".join(ch for ch in Path(path).stem if ch.isdigit())
-            key = stem_digits[:8] if len(stem_digits) >= 8 else stem_digits
+        if not key:                                          # take the first 8 digits of the file name
+            digits = ""
+            for character in Path(path).stem:
+                if character.isdigit():
+                    digits += character
+            key = digits[:8]
 
         if key and key in self._map:
             merged = {**meta, **self._map[key]}

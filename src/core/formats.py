@@ -38,67 +38,97 @@ def _parts(lines: Iterable[str], path: Path, limit: int = PART_CHARS) -> List[Do
 
 
 def read_docx(path: Path) -> List[DocumentPage]:
+    """A Word file: paragraphs first, then the tables."""
     import docx
-    d = docx.Document(str(path))
-    lines = [p.text for p in d.paragraphs]
-    for table in d.tables:
+    document = docx.Document(str(path))
+    lines = []
+    for paragraph in document.paragraphs:
+        lines.append(paragraph.text)
+    for table in document.tables:
         for row in table.rows:
-            cells = list(dict.fromkeys(c.text.strip() for c in row.cells if c.text.strip()))  # merged cells repeat
+            cells = []
+            for cell in row.cells:
+                text = cell.text.strip()
+                if text and text not in cells:           # merged cells repeat
+                    cells.append(text)
             lines.append(" | ".join(cells))
     return _parts(lines, path)
 
 
 def read_xlsx(path: Path) -> List[DocumentPage]:
+    """An Excel file: one part per sheet, one line per row."""
     import openpyxl
-    wb = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
+    workbook = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
     pages = []
     try:
-        for ws in wb.worksheets:
-            rows = [" | ".join(str(v).strip() for v in row if v is not None and str(v).strip())
-                    for row in ws.iter_rows(values_only=True)]
-            text = "\n".join([f"Tabelle: {ws.title}"] + [r for r in rows if r])
-            if len(text) > len(ws.title) + 10:
+        for sheet in workbook.worksheets:
+            lines = [f"Tabelle: {sheet.title}"]
+            for row in sheet.iter_rows(values_only=True):
+                cells = []
+                for value in row:
+                    if value is not None and str(value).strip():
+                        cells.append(str(value).strip())
+                if cells:
+                    lines.append(" | ".join(cells))
+            text = "\n".join(lines)
+            if len(text) > len(sheet.title) + 10:        # skip empty sheets
                 pages.append(DocumentPage(len(pages) + 1, text, path))
     finally:
-        wb.close()
+        workbook.close()
     return pages
 
 
-def _text(el) -> str:
-    return " ".join(" ".join(t.strip() for t in el.itertext() if t.strip()).split()) if el is not None else ""
+def _text(element) -> str:
+    """All text inside an XML element, with single spaces. "" when the element is missing."""
+    if element is None:
+        return ""
+    pieces = []
+    for text in element.itertext():
+        if text.strip():
+            pieces.append(text.strip())
+    return " ".join(" ".join(pieces).split())
 
 
 def read_x83(path: Path) -> List[DocumentPage]:
+    """A GAEB X83 file (XML): the bill of quantities, one line per position."""
     root = ET.parse(str(path)).getroot()
     lines: List[str] = []
+    _walk_x83(root, [], "", lines)
 
-    def walk(node, numbers: List[str], heading: str) -> None:
-        for child in node:
-            tag = child.tag.rsplit("}", 1)[-1]
-            if tag == "BoQCtgy":
-                label = _text(child.find("{*}LblTx"))
-                no = numbers + [child.get("RNoPart", "")]
-                lines.append(f"## {'.'.join(no)} {label}".strip())
-                walk(child, no, label)
-            elif tag == "Item":
-                no = ".".join(numbers + [child.get("RNoPart", "")])
-                qty, unit = _text(child.find("{*}Qty")), _text(child.find("{*}QU"))
-                desc = _text(child.find("{*}Description"))
-                lines.append(f"Pos. {no} | {qty} {unit} | {desc}".replace("|  |", "|"))
-            elif tag in ("BoQ", "BoQBody", "Itemlist", "Award"):
-                walk(child, numbers, heading)
-
-    walk(root, [], "")
-    items = [i for i, line in enumerate(lines) if line.startswith("Pos. ")]
-    if not items:
+    item_lines = []                                     # where each position starts
+    for index, line in enumerate(lines):
+        if line.startswith("Pos. "):
+            item_lines.append(index)
+    if not item_lines:
         return _parts(lines, path)
-    pages, start = [], 0
-    for k in range(ITEMS_PER_PART, len(items), ITEMS_PER_PART):  # cut after every 25th item
-        end = items[k]
+
+    pages = []
+    start = 0
+    for count in range(ITEMS_PER_PART, len(item_lines), ITEMS_PER_PART):    # cut after every 25th item
+        end = item_lines[count]
         pages.append(DocumentPage(len(pages) + 1, "\n".join(lines[start:end]), path))
         start = end
     pages.append(DocumentPage(len(pages) + 1, "\n".join(lines[start:]), path))
     return pages
+
+
+def _walk_x83(node, numbers: List[str], heading: str, lines: List[str]) -> None:
+    """Go through the XML tree and add one line per category and position."""
+    for child in node:
+        tag = child.tag.rsplit("}", 1)[-1]
+        if tag == "BoQCtgy":                            # a category such as "01 Earthworks"
+            label = _text(child.find("{*}LblTx"))
+            number = numbers + [child.get("RNoPart", "")]
+            lines.append(f"## {'.'.join(number)} {label}".strip())
+            _walk_x83(child, number, label, lines)
+        elif tag == "Item":                             # a position: number | quantity | description
+            number = ".".join(numbers + [child.get("RNoPart", "")])
+            quantity = _text(child.find("{*}Qty"))
+            unit = _text(child.find("{*}QU"))
+            description = _text(child.find("{*}Description"))
+            lines.append(f"Pos. {number} | {quantity} {unit} | {description}".replace("|  |", "|"))
+        elif tag in ("BoQ", "BoQBody", "Itemlist", "Award"):
+            _walk_x83(child, numbers, heading, lines)
 
 
 def read_pages(path: Path) -> List[DocumentPage]:

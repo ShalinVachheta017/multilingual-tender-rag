@@ -1,191 +1,168 @@
-# PageProof: multilingual document Q&A with the source page
+<div align="center">
 
-Ask a question in German or English about hundreds of tender documents (PDFs and scanned pages; Word, Excel and GAEB bills of quantities can be uploaded too). The system finds the right page, answers with a citation such as `[Vergabeunterlagen.pdf:p4]`, and says *"not found in the documents"* when the evidence is not there. Everything runs on one laptop: no cloud API, no document leaves the machine.
+# PageProof
 
-*Kurz auf Deutsch: Fragen auf Deutsch oder Englisch zu Vergabeunterlagen stellen und eine Antwort mit Quelle und Seite bekommen, komplett lokal.*
+**Ask tender documents a question in German or English. Get the answer and the page that proves it.**
 
----
+[![CI](https://github.com/ShalinVachheta017/multilingual-tender-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/ShalinVachheta017/multilingual-tender-rag/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-## For recruiters, in one minute
+![Python-3.12](https://img.shields.io/badge/Python-3.12-3776AB) ![FastAPI](https://img.shields.io/badge/FastAPI-009688) ![Qdrant](https://img.shields.io/badge/Qdrant-DC244C) ![BGE-M3](https://img.shields.io/badge/BGE--M3-6f42c1) ![BM25 + RRF](https://img.shields.io/badge/BM25%20%2B%20RRF-555555) ![bge-reranker-v2-m3](https://img.shields.io/badge/bge--reranker--v2--m3-6f42c1) ![Gemma 3 on Ollama](https://img.shields.io/badge/Gemma%203%20on%20Ollama-000000) ![Tesseract OCR](https://img.shields.io/badge/Tesseract%20OCR-4b8bbe) ![Docker](https://img.shields.io/badge/Docker-2496ED)
 
-| Question | Answer |
-|---|---|
-| What problem? | Public tenders (calls for bids) come with hundreds of pages in mixed formats. Finding one requirement, deadline or quantity by hand takes a long time. |
-| What does it do? | Reads every document (OCR for scans), searches by meaning and by exact words, re-ranks the best pages, and answers with file and page, or refuses. |
-| How do I know it works? | A fixed bilingual question set (German/English pairs, dev split and sealed test split) and scripts that measure retrieval, answers, citations, refusals and latency. See [docs/RESULTS.md](docs/RESULTS.md). |
-| What is private? | Documents, embeddings, the vector database and the language model all run locally. |
-| What did I build? | The ingestion and OCR pipeline, page-aware chunking, the hybrid retrieval and reranking pipeline, the FastAPI service and web app (upload, streamed answers, source pages), the evaluation set and every evaluation script. Models (BGE-M3, bge-reranker-v2-m3, Gemma 3) and Qdrant are used as they are. |
+[How it works](#how-it-works) · [Evaluation](#evaluation) · [Guardrails](#guardrails) · [Quick start](#quick-start)
 
-**Stack:** Python 3.12 · Qdrant 1.20 · BGE-M3 embeddings ([Jina v3, Qwen3-0.6B and Snowflake Arctic compared](docs/EMBEDDING_MODELS.md)) · BM25 + Reciprocal Rank Fusion · bge-reranker-v2-m3 cross-encoder · Ollama (gemma3:4b, qwen2.5:1.5b compared) · Tesseract OCR · FastAPI · web app (HTML/JS) · pytest · GitHub Actions
+</div>
 
----
+<div align="center">
+
+[![PageProof in 30 seconds: a question, the answer and its page](docs/video/pageproof_30s.gif)](docs/video/pageproof_30s.mp4)
+
+**[▶ 30-second demo with sound](docs/video/pageproof_30s.mp4)** · **[▶ 80-second technical walkthrough](docs/video/pageproof_80s.mp4)**
+
+</div>
+
+*Kurz auf Deutsch: Fragen zu Vergabeunterlagen stellen und eine Antwort mit Datei und Seite bekommen, komplett lokal.*
+
+## Highlights
+
+- **A source page with every answer.** Code, not the model, writes the file and page and looks up the quote.
+- **Says "not found"** instead of guessing: 4 of 4 trick questions refused.
+- **Reads scans.** 983 scanned pages in the library were read with OCR.
+- **Fully local.** About 30,000 passages, one laptop, an 8 GB GPU, no cloud API.
+- **Measured.** 48 hand-checked questions, with the scripts and result files in this repository.
 
 ## How it works
 
+[![80-second technical walkthrough](docs/video/pageproof_80s_poster.jpg)](docs/video/pageproof_80s.mp4)
+
+<p align="center"><em>▶ The pipeline, the measurements and the guardrails in 80 seconds</em></p>
+
+**Code does what code can do, and the model does the rest.** On the 32 practice questions, the model was needed for only 12.
+
+### 1. Ingestion
+
 ![Offline pipeline](docs/img/pipeline_offline.svg)
 
-**Offline, once:**
+PDF pages are read with PyMuPDF, or with Tesseract when a page is a scan. Text is cut into passages of 1,000 characters plus 400 of overlap, each keeping its page number. Passages are indexed by meaning (BGE-M3 in Qdrant) and by exact words (BM25). Deadlines are extracted and stored with the line they came from.
 
-1. **Ingest:** unzip each tender into its own folder (safe unzip, no path escapes, no overwrites between tenders).
-2. **Read:** PDF text with PyMuPDF, Tesseract OCR (German) for scanned pages; Word, Excel and GAEB `.x83` bills of quantities are read as text too.
-3. **Chunk:** page-aware chunks, so every chunk knows its file and page range; tender metadata (id, title, region) is attached to every chunk.
-4. **Index:** embeddings into Qdrant (one collection per embedding model) plus a BM25 keyword index.
-5. **Key dates:** the binding period, the submission deadline and the bid opening are read once from the text and stored with their file, page and the line as written.
+### 2. Answering
 
 ![Online pipeline](docs/img/pipeline_online.svg)
 
-**Per question:**
+Counting, filtering and deadlines are answered by code. Other questions are searched in both languages, reranked, and passed to Gemma 3, which must quote its source. A second call checks the quote.
 
-1. **Hybrid search:** vector search (meaning) and BM25 (exact words, ids, numbers), fused with Reciprocal Rank Fusion. An English question is also searched in German. A tender id in the question filters to that tender; a question comparing tenders searches each one separately.
-2. **Rerank:** 100 candidates are searched; a cross-encoder scores the best 40 of them against the question and keeps the best.
-3. **Decide:** if the best page scores too low, refuse instead of guessing.
-4. **Answer:** a question that only asks for a stored date is answered by code from that date, without the language model. For every other question a local LLM answers only from the selected, numbered passages and names the number it used.
-5. **Check:** code, not the model, turns that number into `[file:page]`, so a file that does not exist cannot be cited. It then looks the evidence up in the source. A click on the citation opens the PDF with the passage marked, also on scanned pages where OCR can find it.
+<p align="center"><img src="docs/img/app_answer.png" alt="An answer next to the PDF page it comes from, with the passage marked in yellow" width="900"></p>
 
-The web app, the REST API and the evaluation all call the same function (`answer()` in [src/core/qa.py](src/core/qa.py)), so what is measured is what users get.
+## Evaluation
 
----
-
-## Results
-
-All numbers are generated from result files by `evaluation/make_results.py`; none are typed by hand. Every result file stores its settings and git commit. Every expected answer was checked by hand against the source page before it was used.
+Search and answers are measured separately, so a wrong answer shows which of the two failed.
 
 <!-- results:start -->
-Default setting: hybrid search, reranker, German translation of English questions, gemma3:4b. Generated by `evaluation/make_results.py`.
+Default setting: hybrid search, reranker, German translation of English questions, gemma3-text:4b (test column: gemma3:4b and the older index). Generated by `evaluation/make_results.py`.
 
-| | Dev (tuned on) | Sealed test (run once) |
+| | Practice questions, current version | Test, version 2.0 (run once) |
 |---|---:|---:|
 | Questions (answerable / trick) | 28 / 4 | 14 / 2 |
 | Right tender in the top 5 | 100% | 100% |
-| Right page in the top 5 | 90% | 90% |
+| Right page in the top 5 | 80% | 90% |
 | Answer correct | 75% | 57% |
-| Right page cited in the answer | 58% | 67% |
+| Right page cited in the answer | 68% | 67% |
 | Trick questions refused | 100% | 100% |
 | Answerable questions refused by mistake | 4% | 14% |
-| Time to answer, median / slowest 5% | 4.519 s / 6.549 s | 4.259 s / 6.776 s |
+| Time to answer, median / slowest 5% | 1.6 s / 4.7 s | 4.3 s / 6.8 s |
 <!-- results:end -->
 
-**The sealed test is the number to trust: 8 of 14 questions answered correctly, both trick questions refused.** It was run once, on a fixed commit, after every expected answer had been checked by hand, and nothing was changed because of it.
+The two columns are different versions, so do not compare them directly. The test is small (one question is 7 points), and every question names the tender number, which makes search easier. The test questions were unseen when version 2.0 was tested, but were used again later to compare search models, so they are no longer a fresh test.
 
-- **Search works, the small model is the weak spot.** The right tender is always found and the right page is in the top 5 for 90% of the questions, but the 4B model often answers wrong with the right page in front of it. On the test it got 4 of 10 questions right; on dev 13 of 20.
-- **Deadline questions are answered by code** from dates stored at indexing: 4 of 4 right on the test, 8 of 8 on dev.
-- **"Quote found in the source" is not "correct".** The app shows this note when the quoted words really stand in the document. On the test, 2 of the 6 questions not answered correctly still had it, on dev 6 of 7.
-- **How answers are scored.** By comparing words, numbers and dates. For two dev question pairs other correct wordings were added after reading the answers, which raised dev from 18 to 21 of 28 without any change to the system. The test has no such additions, so it also fails "Stadt Flensburg" where "Stadt Flensburg - Zentrale Vergabestelle" was expected.
-- **The sets are small.** On the test one question is worth 7 points: read the numbers as signals, not as proof.
+**[All checks, scripts and caveats →](docs/EVALUATION.md)** · [Every run](docs/RESULTS.md)
 
-See **[docs/RESULTS.md](docs/RESULTS.md)** for retrieval (tender and page recall@k, MRR, by language and by question type), answers (answer match, citation correctness, false refusals, refusals on unanswerable questions), the first failing stage of every miss, and latency per stage (p50/p95).
+## Guardrails
 
-<!-- Video B (90 s technical walkthrough with charts) goes here once it is made. -->
+| | Protection |
+|---|---|
+| **Answers** | Code writes the source · quote looked up in the document · second model call checks it · weak evidence refused · "who won?" refused ([qa.py](src/core/qa.py), [citations.py](src/core/citations.py)) |
+| **Documents** | Lines giving the model orders are removed · planted links are removed · 0 of 12 test attacks worked ([guard.py](src/core/guard.py)) |
+| **Uploads** | Type, size, page and unpacked-size limits · ZIP files cannot write outside their folder ([uploads.py](src/core/uploads.py)) |
+| **Service** | Access key with no default · rate limit · short queue, then "busy" · an outage is never reported as "not found" ([security.py](src/api/security.py)) |
 
-### What evaluation found and fixed
+"Verified" means the quote exists in the document, not that the answer is right. The order filter is a word list, so a politely worded attack can pass.
 
-| Finding | How it was found | Fix |
-|---|---|---|
-| Tender metadata was never attached to chunks (the `DTAD-ID` column was never matched) | tender recall check | metadata joined by tender id |
-| Identical files in different tenders overwrote each other (1,537 chunks, 4.7%) | point-id audit | point ids include the tender |
-| Tender-id questions returned chunks from other tenders | per-question review | tender filter on both vector and keyword search |
-| The reranker only saw as many candidates as the final answer used (5 to 16) | code review against the evaluation | search 100 candidates, rerank the best 40, then cut |
-| The evaluation measured plain search, not the pipeline users get | code review | `run_eval.py --pipeline`, shared `answer()` |
-| The app compared a fusion score (about 0.03) with a 0.35 threshold, so it always fell back | code review | refusal decided on the reranker score, in one shared function |
-| Only PDFs were indexed; 73 of 105 tenders also carry GAEB bills of quantities | file-type inventory | Word, Excel and GAEB readers, collection `_v2` (page in the top 5 up, page ranking down on the dev set, so `_v1` stays the default) |
-| qwen2.5:1.5b never wrote a source in its answer and answered 2 of 4 trick questions | answer evaluation, 32 verified questions | default model gemma3:4b, which cited its sources and refused 4 of 4. With the later answer check, qwen2.5:1.5b refuses 17 of 28 answerable questions, gemma3:4b 1 of 28 |
-| English questions with a German tender title were taken for German (9 of 24), so they were not translated and got German answers | reading the answers | detect the language without the quoted title: right page in the top 5 from 70% to 80% |
-| 8 of 32 answers cited `datei.pdf`, a file that does not exist: the model copied the example from the prompt | reading the answers | example removed, invented file names are now counted: 0 of 32 |
-| With the database down, every question got "not found in the documents" | an evaluation run scoring 0% | an outage is now an error, unit test added |
-| The model picked the wrong date from pages holding several, and could not say which of two deadlines is later | reading the wrong answers | deadlines read once at indexing and compared by code: 8 of 8 deadline questions right, 2 of 8 before |
-| A new prompt asking for a quote made the model answer 3 of 4 trick questions | full dev run before merging | fixed JSON reply that first asks "is it in the sources?", then a second call that checks the quote: 4 of 4 refused |
-| The citation check missed answers citing several pages in one bracket (`[file.pdf:p130-131; p79-80]`) | reading the answers behind a 0% score | parser reads every page in the bracket, unit test added |
+## Design decisions
 
----
-
-## Serving: speed, caching and what happens under load
-
-PageProof is one FastAPI server. Everything below is measured by scripts in `evaluation/`; numbers are in [docs/RESULTS.md](docs/RESULTS.md).
-
-- **Models load at start.** The embedder, the reranker, the keyword index and the answer model are loaded in the background when the server starts (`/health` reports `models_loaded`), so the first user does not wait for them. A cold answer model takes about a minute to load on this laptop; `keep_alive` keeps it in memory afterwards.
-- **Sources first, then a checked answer.** The source cards arrive over server-sent events as soon as retrieval is done. The answer follows in one piece, after a second model call has checked that the quoted passage answers the question; a made-up answer is never shown and then taken back.
-- **Answer cache.** An identical question is answered from memory in milliseconds. The cache key contains the question, the searched collections and their versions, the model, the prompt version and the retrieval settings, so uploading or deleting a document, switching the model or changing a setting never returns a stale answer.
-- **Prompt cache.** Ollama reuses the processed start of the previous prompt while the model stays loaded. `evaluation/measure_prompt_cache.py` measures it: an identical prompt is read in about 7 ms. A new prompt of about 500 tokens takes about 36 ms, so on this machine reading the prompt is not the bottleneck; loading the model and writing the answer are.
-- **Queue in front of the GPU.** The embedder, the reranker and the answer model share one GPU. At most two answers are computed at once; others wait, and after two minutes get a clear "busy" (503). `/api/v1/info` shows the median and the slowest 5% for every stage, the cache hit rate and how many requests wait.
-- **Upload safety.** Only PDF, Word, Excel and GAEB X83 files are accepted, checked by header and size, stored under a generated folder name, and indexed by a single background worker. A source file can only be opened from inside the tender folder or the upload folder.
-- **Passage text is data.** The prompt tells the model that instructions inside a document are not instructions. `evaluation/run_robustness.py` also asks every question written differently (typos, no umlauts, uppercase, filler, very long) and reports the drop.
-
----
+| Decision | Because |
+|---|---|
+| Stored deadlines are compared by code | The model got 2 of 8 date questions right, code gets 8 of 8 |
+| Keep BGE-M3 | A newer model tied with it on the same cleaned text ([comparison](docs/EMBEDDING_MODELS.md)) |
+| Text-only copy of Gemma 3 | Answers went from 9 to 13 s down to about 2 s |
+| No model routing | Two smaller models answered nothing that the 4B model missed |
+| No agent | A second automatic search found no more pages (85 of 160 before and after) |
 
 ## Quick start
 
-Requirements: Python 3.12, Docker Desktop, [Ollama](https://ollama.com), Tesseract with the German language pack, an NVIDIA GPU for indexing (search and answers also run on CPU).
+You need Python 3.12, Docker, [Ollama](https://ollama.com) and Tesseract with German. The tender files are not in this repository, but you can upload your own documents.
 
 ```powershell
-python -m venv .venv312; .\.venv312\Scripts\activate
-pip install torch                       # CUDA build if you have an NVIDIA GPU
+git clone https://github.com/ShalinVachheta017/multilingual-tender-rag.git; cd multilingual-tender-rag
+python -m venv .venv312; .\.venv312\Scripts\activate        # Linux: source .venv312/bin/activate
+pip install torch --index-url https://download.pytorch.org/whl/cu128     # without an NVIDIA GPU: pip install torch
 pip install -r requirements.txt; pip install -e .
-docker compose up -d                    # Qdrant 1.20
-ollama pull gemma3:4b; python scripts/deployment/text_only_model.py   # leaves out the picture part, which overfills an 8 GB card; another model: RAGBOT_LLM_MODEL (qwen2.5:1.5b is too small, it refuses most questions)
+docker compose up -d
+ollama pull gemma3:4b; python scripts/deployment/text_only_model.py
 
-# Index (put the tender zips and the metadata Excel into data/raw first)
-python scripts/data_processing/ingest.py                         # unzip: one folder per tender
-python scripts/data_processing/prepare_chunks.py --workers 12    # read + OCR + chunk, once
-python scripts/data_processing/build_collections.py bge-m3       # embed into Qdrant + BM25 index
-python scripts/data_processing/extract_facts.py                  # key dates of every tender
+$env:RAGBOT_API_KEY = "<choose-a-key>"; uvicorn src.api.main:app       # Linux: export RAGBOT_API_KEY=...
+# open http://localhost:8000/app/#key=<choose-a-key> and upload a PDF
+```
 
-# Use it
-$env:RAGBOT_API_KEY = "<choose-a-key>"; uvicorn src.api.main:app
-#   web app:   http://localhost:8000/app/#key=<choose-a-key>      (upload documents, ask, open the source page)
-#   REST docs: http://localhost:8000/api/docs
-#   without a language model: $env:RAGBOT_USE_LLM = "false" before uvicorn. Ollama is never called: deadlines, issuer, place,
-#   filters and counts are still answered by code, every other question shows the closest lines of the documents and their page.
-#   English questions are translated by a small model (opus-mt-en-de, 300 MB, downloaded once)
+On Windows, after this setup you can double-click `start-pageproof.cmd` instead. It uses a smaller model to save memory (`ollama pull granite4:1b-h`): on the practice questions it got 68% of answers right, against 75% for the larger one (measured before the latest fixes). Add `-Model gemma3-text:4b` to use the larger one.
 
-# Measure it
-python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev --pipeline
-python evaluation/run_answers.py --split dev
-python evaluation/run_robustness.py --split dev                  # same question, written differently
-python evaluation/load_test.py --key <choose-a-key> --users 1 2 4 8 --cache-pass   # p50/p95/p99 under load
+<details><summary>Index your own tender library and measure it</summary>
+
+Put the files into `data/raw/<8-digit tender id>/*.zip`, plus an Excel table with a `DTAD-ID` column.
+
+```powershell
+python scripts/data_processing/ingest.py
+python scripts/data_processing/prepare_chunks.py --workers 12
+python scripts/data_processing/build_collections.py bge-m3
+python scripts/data_processing/extract_facts.py
+
+python evaluation/run_eval.py --dataset evaluation/datasets/g_de_en_48.json --split dev --rerank on --tag current
+python evaluation/run_answers.py --split dev --tag current
+python evaluation/run_injection.py
 python evaluation/make_results.py
 ```
 
-**Or with Docker** (after indexing; Ollama keeps running on the host):
+The measurement scripts need the original tenders. `python -m pytest tests/unit` needs no models or documents.
 
-```powershell
-$env:RAGBOT_API_KEY = "<choose-a-key>"; docker compose --profile api up -d --build
-```
+</details>
 
-The image is 3 GB and uses CPU PyTorch, so it runs anywhere but is slower: about 27 s per answer on this laptop, against about 7 s with the GPU outside Docker. For a GPU image, start from a CUDA base image and install the CUDA build of PyTorch (see the [Dockerfile](Dockerfile)).
+<details><summary>Problems and answers</summary>
 
-Every setting can be changed with an environment variable `RAGBOT_<NAME>` (see [src/core/config.py](src/core/config.py)), for example `RAGBOT_USE_RERANK=false` or `RAGBOT_QDRANT_COLLECTION=tender_bge-m3_v2`.
+- **Without Ollama:** set `RAGBOT_USE_LLM=false`. Code still answers dates, issuers and counts; other questions show the closest lines and their page.
+- **Everything in Docker:** `docker compose --profile api up -d --build`. The image uses the CPU, so answers are slower.
+- **`/health` returns 503:** Qdrant is not running. `points: 0` means that there is no library yet; uploads still work.
+- **503 "RAGBOT_API_KEY is not set":** set the key. There is no default on purpose.
+- **Slow answers on an 8 GB card:** use the text-only model above. `LLAMA_ARG_CACHE_RAM=0` before starting Ollama also saves main memory.
+- **Qdrant version mismatch:** server and `qdrant-client` need the same minor version (1.20).
+- **Settings:** every value in [src/core/config.py](src/core/config.py) can be set as `RAGBOT_<NAME>`.
 
----
+</details>
 
-## Project layout
+## Project structure
 
 ```text
-src/core/        reading and OCR, chunking, search; retrieval.py, facts.py, llm.py, citations.py, and qa.py with answer()
-src/api/         FastAPI: /api/v1/chat (+ /chat/stream), /search, /documents (upload), /source, /info, /health
-ui/web/          the web app: HTML, CSS, JS (served by the API at /app/)
-scripts/         ingest, prepare_chunks, build_collections, extract_facts, copy_collection, build_bm25_index
-evaluation/      question set, verify_questions, run_eval, run_answers, compare_embedders, make_results, check_regression
-tests/unit/      offline tests (no Qdrant, no models), run in GitHub Actions
-docs/            RESULTS.md, EMBEDDING_MODELS.md, reference document, diagrams
+src/core/     search, answering, citations, guardrails, indexing
+src/api/      FastAPI routes, key check, queue
+ui/web/       web app (plain HTML and JavaScript)
+evaluation/   question sets, scripts, result files
+scripts/      ingestion and deployment
+tests/unit/   tests that need no models or documents
 ```
 
----
+## Limits
 
-## Troubleshooting
+- Tables and sums are often wrong. Text inside older GAEB files and drawings is not read.
+- The main library is built from PDFs. Word, Excel and GAEB files work as uploads.
+- One shared key, no user accounts, no follow-up questions.
+- One laptop: more than a few users at once have to wait.
 
-- **Qdrant version mismatch:** server (docker-compose.yml) and `qdrant-client` must share the minor version (1.20).
-- **Windows Smart App Control blocks packages:** use Python 3.12 from python.org in a fresh virtual environment.
-- **OCR returns nothing:** install Tesseract with the `deu` language pack and put it on `PATH`.
-- **CUDA out of memory while indexing:** `build_collections.py` retries and resumes where it stopped; lower `RAGBOT_EMBED_BATCH_SIZE` if it keeps failing.
-- **The first answer is slow:** models load at server start (about 40 s); `/health` shows `models_loaded`.
-- **`/health` returns 503:** Qdrant is not running. With `points: 0` there is no tender library yet; uploads still work.
-- **API returns 503 "RAGBOT_API_KEY is not set":** set the key; there is deliberately no default.
-
----
-
-## Roadmap and records
-
-- [NEXT_STEPS.md](NEXT_STEPS.md): the plan, open items and how each one is measured
-- [WORK_LOG.md](WORK_LOG.md): every commit, grouped by day
-
-Author: Shalin Vachheta · Licence: see [LICENSE](LICENSE)
+[Licence](LICENSE) · Author: Shalin Vachheta

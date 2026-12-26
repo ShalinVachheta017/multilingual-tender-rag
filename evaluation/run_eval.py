@@ -32,32 +32,64 @@ HERE = Path(__file__).parent
 K_LIST = (1, 5, 10)
 
 
-def evidence_match(hit, files, pages) -> bool:
+def evidence_match(hit, files, pages, tender_ids=()) -> bool:
+    """True when the passage is from a required file and its page range holds the required page."""
     payload = hit.payload or {}
     name = Path(payload.get("rel_path", "")).name
+    if tender_ids and payload.get("dtad_id") not in tender_ids:     # many tenders attach a file of the same name
+        return False
     start, end = int(payload.get("page_start") or 0), int(payload.get("page_end") or 0)
-    return any(name == f and start <= p <= max(end, start) for f, p in zip(files, pages))
+    for file, page in zip(files, pages):
+        if name == file and start <= page <= max(end, start):
+            return True
+    return False
 
 
 def first_rank(hits, test) -> int | None:
-    return next((i for i, h in enumerate(hits, start=1) if test(h)), None)
+    """Position (1 = first) of the first hit that passes the test, or None."""
+    for position, hit in enumerate(hits, start=1):
+        if test(hit):
+            return position
+    return None
 
 
 def summarize(rows: list[dict]) -> dict:
-    n_t = len(rows)
-    ev = [r for r in rows if r["has_evidence"]]
-    out = {"questions": n_t, "with_page_evidence": len(ev)}
+    """Recall@k: share of questions with the right thing in the top k. MRR: average of 1 / its position."""
+    with_pages = []
+    for row in rows:
+        if row["has_evidence"]:
+            with_pages.append(row)
+    out = {"questions": len(rows), "with_page_evidence": len(with_pages)}
     for k in K_LIST:
-        out[f"tender_recall@{k}"] = sum(bool(r["tender_rank"]) and r["tender_rank"] <= k for r in rows) / max(n_t, 1)
-        out[f"evidence_recall@{k}"] = sum(bool(r["evidence_rank"]) and r["evidence_rank"] <= k for r in ev) / max(len(ev), 1)
-    out["tender_mrr@10"] = sum(1 / r["tender_rank"] for r in rows if r["tender_rank"]) / max(n_t, 1)
-    out["evidence_mrr@10"] = sum(1 / r["evidence_rank"] for r in ev if r["evidence_rank"]) / max(len(ev), 1)
+        out[f"tender_recall@{k}"] = _recall(rows, "tender_rank", k)
+        out[f"evidence_recall@{k}"] = _recall(with_pages, "evidence_rank", k)
+    out["tender_mrr@10"] = _mrr(rows, "tender_rank")
+    out["evidence_mrr@10"] = _mrr(with_pages, "evidence_rank")
     return out
 
 
+def _recall(rows: list[dict], key: str, k: int) -> float:
+    found = 0
+    for row in rows:
+        if row[key] and row[key] <= k:
+            found += 1
+    return found / max(len(rows), 1)
+
+
+def _mrr(rows: list[dict], key: str) -> float:
+    scores = []
+    for row in rows:
+        if row[key]:
+            scores.append(1 / row[key])
+    return sum(scores) / max(len(rows), 1)       # sum() adds decimals more precisely than a loop with +=
+
+
 def percentile(values: list[float], q: float) -> float:
+    """q = 0.5: the middle value; q = 0.95: only 5% are bigger."""
+    if not values:
+        return 0.0
     ordered = sorted(values)
-    return ordered[min(int(q * len(ordered)), len(ordered) - 1)] if ordered else 0.0
+    return ordered[min(int(q * len(ordered)), len(ordered) - 1)]
 
 
 def git_state() -> dict:
@@ -98,42 +130,57 @@ def main() -> None:
     def retrieve(question: str):
         if pipeline:
             return retrieve_candidates(question, cfg, limit=max(K_LIST))
-        if args.dense:
-            tender = detect_tender_id(question)
-            return search_dense(question, limit=max(K_LIST), **({"tender_id": tender} if tender else {}))
-        return search_hybrid(question, limit=cfg.topk_candidate)[: max(K_LIST)]
+        if not args.dense:
+            return search_hybrid(question, limit=cfg.topk_candidate)[: max(K_LIST)]
+        tender = detect_tender_id(question)
+        if tender:
+            return search_dense(question, limit=max(K_LIST), tender_id=tender)
+        return search_dense(question, limit=max(K_LIST))
 
     dataset = Path(args.dataset)
-    questions = json.loads(dataset.read_text(encoding="utf-8"))["questions"]
-    questions = [q for q in questions
-                 if q["answerable"] and not q.get("dropped")
-                 and (args.split == "all" or q.get("split", "dev") == args.split)
-                 and (not args.verified_only or q.get("verified_by_user"))]
+    questions = []
+    for q in json.loads(dataset.read_text(encoding="utf-8"))["questions"]:
+        if not q["answerable"] or q.get("dropped"):
+            continue
+        if args.split != "all" and q.get("split", "dev") != args.split:
+            continue
+        if args.verified_only and not q.get("verified_by_user"):
+            continue
+        questions.append(q)
     if questions:
         retrieve(questions[0]["question"])  # warm-up: loading the models must not count as retrieval time
+
     rows, seconds = [], []
     for q in questions:
-        t0 = time.perf_counter()
+        started = time.perf_counter()
         hits = retrieve(q["question"])
-        seconds.append(time.perf_counter() - t0)
-        has_ev = bool(q["required_files"])
-        rows.append({
-            "id": q["id"], "language": q.get("language", "de"), "category": q["category"], "ocr": bool(q.get("ocr")),
-            "has_evidence": has_ev,
-            "tender_rank": first_rank(hits, lambda h: (h.payload or {}).get("dtad_id") in q["required_tender_ids"]),
-            "evidence_rank": first_rank(hits, lambda h: evidence_match(h, q["required_files"], q["required_pages"])) if has_ev else None,
-        })
+        seconds.append(time.perf_counter() - started)
+        rows.append(score_one(q, hits))
 
     summary = {"all": summarize(rows)}
     for lang in sorted({r["language"] for r in rows}):
         summary[lang] = summarize([r for r in rows if r["language"] == lang])
-    slices = {f"{key}={value}": summarize([r for r in rows if r[key] == value])
-              for key in ("category", "ocr") for value in sorted({r[key] for r in rows}, key=str)}
+    slices = {}                                   # the same numbers per category, and for scanned / not scanned
+    for key in ("category", "ocr"):
+        for value in sorted({r[key] for r in rows}, key=str):
+            slices[f"{key}={value}"] = summarize([r for r in rows if r[key] == value])
     latency = {"p50_s": round(percentile(seconds, 0.5), 3), "p95_s": round(percentile(seconds, 0.95), 3)}
-    settings = {"mode": "pipeline" if pipeline else "dense-only" if args.dense else "hybrid-only", "collection": CFG.qdrant_collection, "embed_model": CFG.embed_model,
-                "pool": cfg.topk_candidate, "rerank": cfg.use_rerank if pipeline else None, "reranker_model": cfg.reranker_model if pipeline else None,
-                "dual_query": cfg.dual_query if pipeline else None, "translation_model": (cfg.llm_model if cfg.use_llm else cfg.translate_model) if pipeline and cfg.dual_query else None,
-                **config_state(cfg), **git_state()}
+
+    mode = "hybrid-only"
+    if args.dense:
+        mode = "dense-only"
+    if pipeline:
+        mode = "pipeline"
+    settings = {"mode": mode, "collection": CFG.qdrant_collection, "embed_model": CFG.embed_model,
+                "pool": cfg.topk_candidate, "rerank": None, "reranker_model": None, "dual_query": None, "translation_model": None}
+    if pipeline:
+        settings["rerank"] = cfg.use_rerank
+        settings["reranker_model"] = cfg.reranker_model
+        settings["dual_query"] = cfg.dual_query
+        if cfg.dual_query:
+            settings["translation_model"] = cfg.llm_model if cfg.use_llm else cfg.translate_model
+    settings.update(config_state(cfg))
+    settings.update(git_state())
 
     print(f"collection: {CFG.qdrant_collection} | dataset {dataset.name} | split {args.split} | {len(rows)} answerable questions | {settings['mode']}"
           f" | retrieval p50 {latency['p50_s']}s p95 {latency['p95_s']}s")
@@ -142,11 +189,30 @@ def main() -> None:
               f"page@1 {s['evidence_recall@1']:.3f} @5 {s['evidence_recall@5']:.3f} @10 {s['evidence_recall@10']:.3f} | "
               f"page MRR {s['evidence_mrr@10']:.3f}")
 
-    out = HERE / "results" / f"{dataset.stem}_{args.split}_{CFG.qdrant_collection}{'_' + args.tag if args.tag else ''}.json"
+    file_name = f"{dataset.stem}_{args.split}_{CFG.qdrant_collection}"
+    if args.tag:
+        file_name += f"_{args.tag}"
+    out = HERE / "results" / f"{file_name}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps({"settings": settings, "latency": latency, "collection": CFG.qdrant_collection, "dataset": dataset.name,
                                "split": args.split, "summary": summary, "slices": slices, "rows": rows}, indent=2), encoding="utf-8")
     print(f"written: {out}")
+
+
+def score_one(q: dict, hits) -> dict:
+    """At which position did the right tender and the right page come back?"""
+    def right_tender(hit):
+        return (hit.payload or {}).get("dtad_id") in q["required_tender_ids"]
+
+    def right_page(hit):
+        return evidence_match(hit, q["required_files"], q["required_pages"], q.get("required_tender_ids") or ())
+
+    has_pages = bool(q["required_files"])
+    evidence_rank = None
+    if has_pages:
+        evidence_rank = first_rank(hits, right_page)
+    return {"id": q["id"], "language": q.get("language", "de"), "category": q["category"], "ocr": bool(q.get("ocr")),
+            "has_evidence": has_pages, "tender_rank": first_rank(hits, right_tender), "evidence_rank": evidence_rank}
 
 
 if __name__ == "__main__":

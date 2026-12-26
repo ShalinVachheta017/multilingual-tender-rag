@@ -13,7 +13,6 @@ import threading
 import time
 from dataclasses import dataclass
 from functools import lru_cache
-from itertools import zip_longest
 from typing import Any, Dict, List, Optional, Sequence
 
 from langdetect import DetectorFactory, detect
@@ -58,11 +57,22 @@ _ENGLISH = re.compile(r"\b(?:the|is|are|how|who|where|when|what|which|and|or|an?
 def language_of(text: str) -> str:
     """Language of the question itself. Quoted titles are ignored: a German tender title made an English question "German"."""
     own_words = _QUOTED.sub(" ", text)
-    german, english = len(_GERMAN.findall(own_words)), len(_ENGLISH.findall(own_words))
-    if german != english:       # the small words decide; langdetect took "Wie tief ist die Fuge?" for English
-        return "de" if german > english else "en"
+    german = len(_GERMAN.findall(own_words))
+    english = len(_ENGLISH.findall(own_words))
+    # The small words decide. langdetect alone took "Wie tief ist die Fuge?" for English.
+    if german > english:
+        return "de"
+    if english > german:
+        return "en"
+    # A tie: ask langdetect. It needs at least one letter.
+    if re.search(r"[^\W\d_]", own_words):
+        sample = own_words
+    else:
+        sample = text
     try:
-        return "de" if detect(own_words if re.search(r"[^\W\d_]", own_words) else text) == "de" else "en"
+        if detect(sample) == "de":
+            return "de"
+        return "en"
     except Exception:
         return "de"
 
@@ -72,7 +82,8 @@ def _translate_to_de(text: str) -> str:
     try:
         prompt = ("Übersetze exakt ins Deutsche. Erhalte Namen, Zahlen, Fachbegriffe. "
                   "Nicht zusammenfassen oder umformulieren.\n\nTEXT:\n" + text + "\n\nDEUTSCH:")
-        out = client().chat(model=CFG.llm_model, messages=[{"role": "user", "content": prompt}],
+        # a short limit: there is a small translator to fall back on (30 s still covers loading the model cold)
+        out = client(30).chat(model=CFG.llm_model, messages=[{"role": "user", "content": prompt}],
                           options=llm_options(temperature=0.0, num_predict=160), keep_alive=CFG.llm_keep_alive)
         return out["message"]["content"].strip()
     except Exception as e:
@@ -82,33 +93,56 @@ def _translate_to_de(text: str) -> str:
 
 @lru_cache(maxsize=1)
 def _translator():
+    """The small English-to-German model. Loaded once."""
     import torch
     from transformers import MarianMTModel, MarianTokenizer
     source = {"pretrained_model_name_or_path": CFG.translate_model, "revision": CFG.translate_revision}
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    return MarianTokenizer.from_pretrained(**source), MarianMTModel.from_pretrained(**source).eval().to(device)
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
+    tokenizer = MarianTokenizer.from_pretrained(**source)
+    model = MarianMTModel.from_pretrained(**source).eval().to(device)
+    return tokenizer, model
 
 
 @lru_cache(maxsize=512)
 def _small_translation(text: str) -> str:
+    """Translate with the small model. Quoted titles are put back unchanged."""
     with MODEL_LOCK:
         tokenizer, model = _translator()
-        # Curly quotes made this model write dots until its limit. Titles go back in as asked: it also "corrects" German titles.
-        batch = tokenizer([_QUOTED.sub(lambda m: f'"{m[0][1:-1]}"', text)], return_tensors="pt", truncation=True).to(model.device)
-        out = model.generate(**batch, num_beams=4, max_new_tokens=2 * batch["input_ids"].shape[1] + 10)
-    german, titles = tokenizer.decode(out[0], skip_special_tokens=True), _QUOTED.findall(text)
+
+        def straight_quotes(match):
+            # Curly quotes made this model write dots until its limit.
+            inside = match[0][1:-1]
+            return f'"{inside}"'
+
+        prepared = _QUOTED.sub(straight_quotes, text)
+        batch = tokenizer([prepared], return_tensors="pt", truncation=True).to(model.device)
+        longest_answer = 2 * batch["input_ids"].shape[1] + 10
+        out = model.generate(**batch, num_beams=4, max_new_tokens=longest_answer)
+    german = tokenizer.decode(out[0], skip_special_tokens=True)
+
+    # The model also "corrects" German titles, so put the original titles back.
+    titles = _QUOTED.findall(text)
     if len(_QUOTED.findall(german)) == len(titles):
-        keep = iter(titles)
-        return _QUOTED.sub(lambda _: next(keep), german)
-    return " ".join([german, *titles])
+        remaining = iter(titles)
+
+        def next_title(match):
+            return next(remaining)
+
+        return _QUOTED.sub(next_title, german)
+    return " ".join([german] + titles)
 
 
 def german_question(text: str, cfg=CFG) -> str:
     """The question in German: as asked, or translated by the answer model, or by the small model when that one is off or down."""
     if language_of(text) == "de":
         return text
-    if cfg.use_llm and (german := _translate_to_de(text)):
-        return german
+    if cfg.use_llm:
+        german = _translate_to_de(text)
+        if german:
+            return german
     try:
         return _small_translation(text)
     except Exception as e:
@@ -118,12 +152,31 @@ def german_question(text: str, cfg=CFG) -> str:
 
 def closest_lines(question: str, texts: Sequence[str], size: int = 4) -> tuple[int, str]:
     """(index of the text, its `size` neighbouring lines that fit the question best), judged by the reranker. Raises when it is unavailable."""
+    # Cut every text into small windows of neighbouring lines.
     windows = []
-    for n, text in enumerate(texts):
-        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-        windows += [(n, " ".join(lines[i:i + size])[:900]) for i in range(max(1, len(lines) - size + 1)) if lines]
-    scores = rerank_scores([(question, w) for _, w in windows], batch_size=32, max_length=256)
-    return max(zip(scores, windows), key=lambda x: x[0])[1]
+    for text_number, text in enumerate(texts):
+        lines = []
+        for line in text.splitlines():
+            if line.strip():
+                lines.append(line.strip())
+        if not lines:
+            continue
+        number_of_windows = max(1, len(lines) - size + 1)
+        for start in range(number_of_windows):
+            window = " ".join(lines[start:start + size])
+            windows.append((text_number, window[:900]))
+
+    # Score every window and keep the best one (the first one wins a tie).
+    pairs = []
+    for text_number, window in windows:
+        pairs.append((question, window))
+    scores = rerank_scores(pairs, batch_size=32, max_length=256)
+
+    best = 0
+    for position in range(1, len(windows)):
+        if scores[position] > scores[best]:
+            best = position
+    return windows[best]
 
 
 @lru_cache(maxsize=1)
@@ -185,88 +238,157 @@ def _unload() -> None:
 
 def _rerank(question: str, hits: List[Hit], cfg) -> List[Hit]:
     """Blend reranker score and search score, keep the best `rerank_keep`. On failure keep the search order."""
-    hits = hits[: int(cfg.rerank_candidates)]   # the cross-encoder is the slow step: score only the best of the pool
+    hits = hits[: int(cfg.rerank_candidates)]   # the reranker is the slow step: score only the best of the pool
+
+    pairs = []
+    for hit in hits:
+        pairs.append((question, hit.text[:1800]))
     try:
-        scores = rerank_scores([(question, h.text[:1800]) for h in hits], batch_size=int(cfg.rerank_batch), max_length=512)
+        scores = rerank_scores(pairs, batch_size=int(cfg.rerank_batch), max_length=512)
     except Exception as e:
         logger.warning("Reranker unavailable, keeping search order: %s", e)
         return hits
-    for h, s in zip(hits, scores):
-        h.rerank_score = float(s)
-    # The search score cannot be blended raw: a keyword-only hit carries a BM25 score (10 or more), a vector hit a
-    # cosine (below 1), so a keyword hit used to drown the reranker. The search position (1 at the top, falling to 0) is on one scale.
-    w = float(cfg.rerank_weight)
-    position = {id(h): 1.0 - i / len(hits) for i, h in enumerate(hits)}
-    blended = sorted(hits, key=lambda h: w * h.rerank_score + (1.0 - w) * position[id(h)], reverse=True)
-    return blended[: int(cfg.rerank_keep)]
+
+    # Final score = 80% reranker score + 20% search position.
+    # The search position is 1.0 at the top and falls towards 0. The raw search score cannot be used:
+    # a keyword hit scores 10 or more and a vector hit below 1, so keyword hits drowned the reranker.
+    weight = float(cfg.rerank_weight)
+    total = len(hits)
+    scored = []
+    for position, hit in enumerate(hits):
+        hit.rerank_score = float(scores[position])
+        search_position = 1.0 - position / total
+        final_score = weight * hit.rerank_score + (1.0 - weight) * search_position
+        scored.append((final_score, hit))
+
+    def first_value(pair):
+        return pair[0]
+
+    scored.sort(key=first_value, reverse=True)
+
+    best_hits = []
+    for final_score, hit in scored[: int(cfg.rerank_keep)]:
+        best_hits.append(hit)
+    return best_hits
 
 
 def _resolve_collections(collections: Optional[Sequence[str]], cfg) -> List[str]:
     """None = the main collection, exactly as the evaluation uses it. A list = only the ones that exist and hold points."""
     if not collections:
         return [cfg.qdrant_collection]
-    return [c for c in dict.fromkeys(collections) if collection_ready(c)]
+    ready = []
+    for name in collections:
+        if name not in ready and collection_ready(name):
+            ready.append(name)
+    return ready
 
 
 def retrieve_candidates(user_text: str, cfg=CFG, limit: Optional[int] = None,
                         timings: Optional[Dict[str, float]] = None,
                         collections: Optional[Sequence[str]] = None) -> List[Hit]:
-    """Search deep (`topk_candidate` candidates), optionally also with a German translation, rerank, then cut to `limit` (default `final_k`).
+    """The whole search. Returns the best passages for a question.
 
-    `collections` picks where to search (the tender library, the uploads, or both: the lists are fused with RRF).
+    Steps: 1. translate, 2. search, 3. rerank, 4. put stored dates first, 5. cut to `limit` (default `final_k`).
+    `collections` picks where to search (the tender library, the uploads, or both).
     Pass a dict as `timings` to get the seconds spent in each stage.
     """
-    t = timings if timings is not None else {}
-    limit = int(limit or cfg.final_k)          # how many hits the caller gets back
-    pool = max(int(cfg.topk_candidate), limit)  # how many candidates are searched and reranked
-    search = search_hybrid if cfg.use_hybrid else search_dense
+    if timings is None:
+        timings = {}
+    limit = int(limit or cfg.final_k)                    # how many passages the caller gets back
+    pool = max(int(cfg.topk_candidate), limit)           # how many passages are searched
+    if cfg.use_hybrid:
+        search = search_hybrid                           # meaning + exact words
+    else:
+        search = search_dense                            # meaning only
     names = _resolve_collections(collections, cfg)
     if not names:
-        t.update(translate=0.0, search=0.0, rerank=0.0)
+        timings.update(translate=0.0, search=0.0, rerank=0.0)
         return []
 
-    t0 = time.perf_counter()
+    # 1. Translate: an English question is also searched in German.
+    started = time.perf_counter()
     queries = [user_text]
     if cfg.force_german_retrieval or cfg.dual_query:
         german = german_question(user_text, cfg)
-        queries = [user_text, german] if cfg.dual_query else [german]
-    t["translate"] = time.perf_counter() - t0
+        if cfg.dual_query:
+            queries = [user_text, german]
+        else:
+            queries = [german]
+    timings["translate"] = time.perf_counter() - started
 
-    t0 = time.perf_counter()
+    # 2. Search. A question naming several tenders searches each one on its own,
+    #    so one tender cannot push the other out. The ids come from the question as asked.
+    started = time.perf_counter()
     tender_ids = detect_tender_ids(user_text)
-    # Route: a comparison of tenders searches each one on its own, so one tender cannot push the other out.
-    # The id comes from the question as asked, so a translation that garbles it cannot open the search to every tender.
-    groups = tender_ids or [None]
-    share = cfg if len(groups) == 1 else cfg.model_copy(update={"rerank_candidates": cfg.rerank_candidates // len(groups)})
-    found = [_search_all(search, queries, names, pool // len(groups), tid) for tid in groups]
-    t["search"] = time.perf_counter() - t0
+    if tender_ids:
+        groups = tender_ids
+    else:
+        groups = [None]                                  # None = all tenders
+    share = cfg
+    if len(groups) > 1:
+        share = cfg.model_copy(update={"rerank_candidates": cfg.rerank_candidates // len(groups)})
+    found = []
+    for tender_id in groups:
+        found.append(_search_all(search, queries, names, pool // len(groups), tender_id))
+    timings["search"] = time.perf_counter() - started
 
-    t0 = time.perf_counter()
-    is_id_lookup = bool(re.fullmatch(r"\d{8}", user_text.strip()))  # an exact id needs no reranking
+    # 3. Rerank, with the German question: the documents are German.
+    #    (An English question scored the right page 0.2 instead of 0.77.)
+    started = time.perf_counter()
+    is_id_lookup = bool(re.fullmatch(r"\d{8}", user_text.strip()))   # a bare tender number needs no reranking
     if cfg.use_rerank and not is_id_lookup:
-        # The documents are German: the reranker scored an English question near 0 on the right page (0.2 instead of 0.77 for q14).
-        found = [_rerank(queries[-1], hits, share) if hits else [] for hits in found]
-    hits = [h for row in zip_longest(*found) for h in row if h is not None]   # the tenders take turns
-    t["rerank"] = time.perf_counter() - t0
-    # Route: a question about a stored deadline gets that line first.
+        reranked = []
+        for tender_hits in found:
+            if tender_hits:
+                reranked.append(_rerank(queries[-1], tender_hits, share))
+            else:
+                reranked.append([])
+        found = reranked
+
+    # The tenders take turns: best of the first, best of the second, then their second best, and so on.
+    hits = []
+    longest = 0
+    for tender_hits in found:
+        longest = max(longest, len(tender_hits))
+    for position in range(longest):
+        for tender_hits in found:
+            if position < len(tender_hits):
+                hits.append(tender_hits[position])
+    timings["rerank"] = time.perf_counter() - started
+
+    # 4. A question about a stored deadline gets that line first.
     if cfg.use_facts and cfg.qdrant_collection in names:
-        hits = _fact_hits(user_text, tender_ids, cfg.qdrant_collection) + hits
+        stored = _fact_hits(user_text, tender_ids, cfg.qdrant_collection)
+        hits = stored + hits
+        limit = max(limit, len(stored))       # a question naming three tenders must not lose one tender's dates
     return hits[:limit]
 
 
 def _search_all(search, queries: List[str], names: List[str], pool: int, tender_id: Optional[str]) -> List[Hit]:
-    """Every query in every collection, fused into one list with RRF."""
-    result_sets, origin = [], {}
-    only = {"tender_id": tender_id} if tender_id else {}
+    """Search every question in every collection, and join the result lists into one (RRF)."""
+    only = {}
+    if tender_id:
+        only["tender_id"] = tender_id
+
+    result_lists = []
+    came_from = {}                                   # point id -> collection it was found in
     for name in names:
-        for q in dict.fromkeys(queries):  # drops a duplicate query
-            points = search(q, pool, collection=name, **only)
-            result_sets.append(points)
-            origin.update({str(p.id): name for p in points})
-    points = result_sets[0] if len(result_sets) == 1 else rrf(result_sets)[:pool]
-    hits = [_to_hit(p) for p in points]
-    for h, p in zip(hits, points):
-        h.payload = {**h.payload, "collection": origin.get(str(p.id), names[0])}
+        for query in dict.fromkeys(queries):         # dict.fromkeys drops a repeated question
+            points = search(query, pool, collection=name, **only)
+            result_lists.append(points)
+            for point in points:
+                came_from[str(point.id)] = name
+
+    if len(result_lists) == 1:
+        points = result_lists[0]
+    else:
+        points = rrf(result_lists)[:pool]
+
+    hits = []
+    for point in points:
+        hit = _to_hit(point)
+        hit.payload = {**hit.payload, "collection": came_from.get(str(point.id), names[0])}
+        hits.append(hit)
     return hits
 
 

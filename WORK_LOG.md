@@ -1,46 +1,33 @@
 # Repository Work Log
 
-Generated on 2026-12-25 from the complete local Git object graph after refreshing `origin`.
+Generated on 2026-12-26 from the complete local Git object graph after refreshing `origin`.
 
 > Scope: unique commits reachable from local branches, tags, and local `origin/*` tracking refs. Git tracks files, not empty folders, so folder changes are inferred from file paths. Era names are working labels inferred from the commits, not release tags.
 
 ## Current checkpoint
 
-- Branch: `feature/v2.1-facts-and-context`
-- HEAD: `bbe18a08`
+- Branch: `review-fixes-and-evaluation`
+- HEAD: `498824b3`
 - Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **138**
-- Active commit dates: **24**
-- Latest commit date in the graph: `2026-12-25`
+- Unique commits: **147**
+- Active commit dates: **25**
+- Latest commit date in the graph: `2026-12-26`
 - Product checkpoint: **version 2.1, built and reviewed**. See `NEXT_STEPS.md`.
 
 ### Refs included
 
-- `feature/checked-citations -> 86954e09`
-- `feature/v2.1-facts-and-context -> bbe18a08`
-- `feature/web-ui -> 768da1da`
-- `main -> e1a5b197`
-- `origin -> e1a5b197`
-- `origin/main -> e1a5b197`
+- `main -> 71493c24`
+- `review-fixes-and-evaluation -> 498824b3`
+- `origin -> 28563e98`
+- `origin/main -> 28563e98`
 - `archive/cleanup-qdrant-only -> 68994bb3`
+- `archive/v2.1-history -> dd06111d`
 - `v1-before-refactor -> 0e0a48d4`
 - `v2.0 -> 57fec4be`
 
 ### Working tree when regenerated
 
-- ` M NEXT_STEPS.md`
 - ` M WORK_LOG.md`
-- ` M docs/RESULTS.md`
-- ` M docs/results_numbers.json`
-- ` M evaluation/make_results.py`
-- ` M ui/web/app.css`
-- ` M ui/web/app.js`
-- ` M ui/web/index.html`
-- `?? docs/img/app_answer.png`
-- `?? docs/img/app_start.png`
-- `?? evaluation/judge.py`
-- `?? evaluation/results/g_de_en_48_dev_tender_bge-m3_v4_current.json`
-- `?? evaluation/results/judge_all_qwen3.5-2b.json`
 
 ## Era overview
 
@@ -50,7 +37,7 @@ Generated on 2026-12-25 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 103 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 112 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -1500,7 +1487,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `86954e09` Model notes in the settings match the new results
 
 - Full hash: `86954e09bbad83d33aab504beccff80ed63c162f`
-- Refs: `feature/checked-citations`
 - Modified (1):
   - `src/core/config.py`
 
@@ -1557,7 +1543,7 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `e1a5b197` Version 2.0.0: README without the video until it is final, private planning notes no longer in the repository
 
 - Full hash: `e1a5b19704b5bea2c7baa7c74d6014d850c33ad4`
-- Refs: `tag: v2.0, origin/main, origin/HEAD, main`
+- Refs: `tag: v2.0`
 - Modified (7):
   - `.gitignore`
   - `NEXT_STEPS.md`
@@ -1641,7 +1627,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `768da1da` Filters, counts and first or last deadline across all tenders, answered by code from the tender table (not yet called by the answer pipeline)
 
 - Full hash: `768da1dab406b2887b3a55fef542d7bcf61952e9`
-- Refs: `feature/web-ui`
 - Added (2):
   - `src/core/across.py`
   - `tests/unit/test_across.py`
@@ -1707,9 +1692,9 @@ Every unique commit appears once below. File operations come directly from Git n
 
 **Current: PageProof 2.0.** Without Ollama, English questions are translated by a small model and the closest four lines are shown. Wrote 320 harder search questions (by gemma3:4b, not checked by hand) and compared Jina v3, Qwen3-0.6B, BGE-M3 and Snowflake Arctic L v2. The first Arctic result was unfair because only its index held cleaned text; after rebuilding BGE-M3 from cleaned text the full search is a tie (right page first 43% against 41%, in the top 5 65% against 65%), so BGE-M3 stays. Details in docs/EMBEDDING_MODELS.md. Tried four smaller answer models: none beat gemma3:4b. Then a review of the whole repository from five sides (answer code, evaluation, API and web app, newcomer, clean-up) and the fixes: one question at a time on the models, small translation and closest lines when Ollama is down, no answers from another tender, exact page numbers (new index _v4), failed uploads removed, no contact data in API replies, unused files deleted. Found why answers took 10 to 30 s: Ollama also loaded the picture part of gemma3, which overfilled the 8 GB card; the text-only copy answers in about 2 s. Repeated BGE-M3 against Arctic with the answer model: 21 of 28 each on the practice questions, 11 and 10 of 14 on the old test, so BGE-M3 stays. Corrective and agentic RAG looked at and not built. Later the same day: less graphics memory (questions embedded on the processor, half of the reranker in main memory, all models unloaded after 5 minutes without a question; about 5.2 GB in total while answering, nothing from PageProof when idle; still 21 of 28 and 4 of 4, about 0.3 s slower per question). Keyword scores from a word table: 1.4 ms instead of 130 ms, same results. Measured and dropped: an automatic second search in the likely tenders (85 of 160 before and after), asking again after a refusal (3 of 10 new answers right), reranking 20 instead of 40, removing the tender number from the search text (120 and 118 of 160). Built instead: the app offers the likely tenders when nothing is found. New web app layout with list, chat and PDF page in one window. Answers were slower that day (7 to 10 s from the model), with the old code too: the laptop ran in its Silent power plan.
 
-- Commits: **16**
-- File events: added 27, modified 98, deleted 16, renamed 1
-- Areas touched: `.gitignore`, `docker-compose.yml`, `docs`, `evaluation`, `NEXT_STEPS.md`, `README.md`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
+- Commits: **21**
+- File events: added 73, modified 163, deleted 34, renamed 2
+- Areas touched: `.gitignore`, `docker-compose.yml`, `docs`, `evaluation`, `NEXT_STEPS.md`, `pyproject.toml`, `README.md`, `scripts`, `src`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `e602b22e` Long functions in across.py and index.py split up; same answers on 5,568 questions and the same points for 25 files
 
@@ -1939,9 +1924,293 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `bbe18a08` Work log refreshed
 
 - Full hash: `bbe18a088ea86088ea02fe8b7bf2f5f35db4360e`
-- Refs: `HEAD -> feature/v2.1-facts-and-context`
 - Modified (1):
   - `WORK_LOG.md`
+
+#### `f2dd9128` Faithfulness and relevance judge, current-index retrieval run, simpler web app layout, screenshots
+
+- Full hash: `f2dd9128b0e320b79b635fa02c9dcf8b786168e4`
+- Refs: `tag: archive/v2.1-history`
+- Added (5):
+  - `docs/img/app_answer.png`
+  - `docs/img/app_start.png`
+  - `evaluation/judge.py`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v4_current.json`
+  - `evaluation/results/judge_all_qwen3.5-2b.json`
+- Modified (8):
+  - `NEXT_STEPS.md`
+  - `WORK_LOG.md`
+  - `docs/RESULTS.md`
+  - `docs/results_numbers.json`
+  - `evaluation/make_results.py`
+  - `ui/web/app.css`
+  - `ui/web/app.js`
+  - `ui/web/index.html`
+
+#### `5c1907d7` PageProof 2.1: tender facts answered by code, new web app, measured quality
+
+- Full hash: `5c1907d747f37e4ea62600399406935c79eaaca3`
+- Added (41):
+  - `docs/EMBEDDING_MODELS.md`
+  - `docs/img/app_answer.png`
+  - `docs/img/app_start.png`
+  - `evaluation/datasets/hard_320.json`
+  - `evaluation/generate_hard_questions.py`
+  - `evaluation/judge.py`
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-4b_v21-code.json`
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-4b_v21-fixes.json`
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-text-4b_after-v2.0_arctic-l-v2.json`
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-text-4b_after-v2.0_bge-m3.json`
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-text-4b_less-gpu.json`
+  - `evaluation/results/answers_g_de_en_48_dev_granite4-1b-h_after-v2.0_bge-m3.json`
+  - `evaluation/results/answers_g_de_en_48_dev_qwen3.5-2b_after-v2.0_bge-m3.json`
+  - `evaluation/results/answers_g_de_en_48_test_gemma3-text-4b_after-v2.0_arctic-l-v2.json`
+  - `evaluation/results/answers_g_de_en_48_test_gemma3-text-4b_after-v2.0_bge-m3.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_v21-code.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v1_v21-fixes.json`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v4_current.json`
+  - `evaluation/results/hard_320_all_tender_bge-m3_v4_light_rr20.json`
+  - `evaluation/results/hard_320_all_tender_bge-m3_v4_light_rr40.json`
+  - `evaluation/results/hard_320_dev_tender_arctic-l-v2_v1_dense.json`
+  - `evaluation/results/hard_320_dev_tender_arctic-l-v2_v1_pipeline.json`
+  - `evaluation/results/hard_320_dev_tender_arctic-l-v2_v4_dense.json`
+  - `evaluation/results/hard_320_dev_tender_arctic-l-v2_v4_pipeline.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v1_dense.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v1_pipeline.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v3_dense.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v3_pipeline.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v4_dense.json`
+  - `evaluation/results/hard_320_dev_tender_bge-m3_v4_pipeline.json`
+  - `evaluation/results/hard_320_dev_tender_jina-v3_v1_dense.json`
+  - `evaluation/results/hard_320_dev_tender_jina-v3_v1_pipeline.json`
+  - `evaluation/results/hard_320_dev_tender_qwen3-0.6b_v1_dense.json`
+  - `evaluation/results/judge_all_qwen3.5-2b.json`
+  - `scripts/deployment/text_only_model.py`
+  - `src/api/routes/tenders.py`
+  - `src/core/across.py`
+  - `src/core/tenders.py`
+  - `tests/unit/test_across.py`
+  - `tests/unit/test_reliability.py`
+  - `tests/unit/test_tenders.py`
+- Modified (49):
+  - `.gitignore`
+  - `NEXT_STEPS.md`
+  - `README.md`
+  - `WORK_LOG.md`
+  - `docker-compose.yml`
+  - `docs/RESULTS.md`
+  - `docs/img/pipeline_offline.svg`
+  - `docs/img/pipeline_online.svg`
+  - `docs/results_numbers.json`
+  - `evaluation/check_regression.py`
+  - `evaluation/compare_embedders.py`
+  - `evaluation/generate_questions.py`
+  - `evaluation/make_results.py`
+  - `evaluation/run_answers.py`
+  - `evaluation/run_eval.py`
+  - `scripts/data_processing/build_collections.py`
+  - `scripts/data_processing/ingest.py`
+  - `scripts/data_processing/prepare_chunks.py`
+  - `scripts/deployment/build_bm25_index.py`
+  - `scripts/manual_checks/check_api.py`
+  - `src/api/common.py`
+  - `src/api/main.py`
+  - `src/api/routes/chat.py`
+  - `src/api/routes/documents.py`
+  - `src/api/routes/search.py`
+  - `src/api/security.py`
+  - `src/core/__init__.py`
+  - `src/core/chunking.py`
+  - `src/core/citations.py`
+  - `src/core/config.py`
+  - `src/core/embedder_presets.py`
+  - `src/core/facts.py`
+  - `src/core/guard.py`
+  - `src/core/hybrid_search.py`
+  - `src/core/index.py`
+  - `src/core/io.py`
+  - `src/core/llm.py`
+  - `src/core/qa.py`
+  - `src/core/retrieval.py`
+  - `src/core/search.py`
+  - `src/core/textmatch.py`
+  - `src/core/uploads.py`
+  - `tests/unit/test_answer_logic.py`
+  - `tests/unit/test_citations.py`
+  - `tests/unit/test_guard.py`
+  - `tests/unit/test_retrieval_basics.py`
+  - `ui/web/app.css`
+  - `ui/web/app.js`
+  - `ui/web/index.html`
+- Deleted (18):
+  - `docs/archive/manual_evaluation_v1.py`
+  - `docs/img/change_loop.svg`
+  - `docs/img/data_split.svg`
+  - `docs/img/defects_by_stage.svg`
+  - `docs/img/failure_funnel.svg`
+  - `docs/img/hours.svg`
+  - `docs/img/one_page.svg`
+  - `docs/img/p1_p2_link.svg`
+  - `docs/img/roadmap.svg`
+  - `docs/img/timeline.svg`
+  - `scripts/manual_checks/check_multilingual.py`
+  - `scripts/project_tracking/dashboard_assets/base.css`
+  - `scripts/project_tracking/dashboard_assets/dashboard.css`
+  - `scripts/project_tracking/dashboard_assets/dashboard.js`
+  - `scripts/project_tracking/dashboard_assets/tokens.css`
+  - `tests/test_id_lookup.py`
+  - `ui/web/base.css`
+  - `ui/web/tokens.css`
+- Renamed (1):
+  - `scripts/project_tracking/build_progress_dashboard.py` -> `scripts/project_tracking/build_work_log.py`
+
+#### `11fc04ce` CI: let plain pytest find the tests folder
+
+- Full hash: `11fc04ce6ec20ca62dd92e7c88d31b6010f5eae7`
+- Modified (1):
+  - `pyproject.toml`
+
+#### `28563e98` Show a page even when OCR is not available for the highlight
+
+- Full hash: `28563e981286bad5abd8215163b9fbc63308fe8c`
+- Refs: `origin/main, origin/HEAD`
+- Modified (2):
+  - `src/core/textmatch.py`
+  - `tests/unit/test_tenders.py`
+
+#### `71493c24` README rewritten with screenshots; clearer wording on the start page
+
+- Full hash: `71493c24d16d52dd0995da348dac2dc5953be2d6`
+- Refs: `main`
+- Modified (5):
+  - `README.md`
+  - `docs/img/app_answer.png`
+  - `docs/img/app_start.png`
+  - `ui/web/app.js`
+  - `ui/web/index.html`
+
+### 2026-12-26
+
+**Current: PageProof 2.0.** Reviewed bugs, robustness, scalability and design, then fixed: a failed re-upload deleted the good copy; dates before a time were reported as not found; citations in library-wide answers could not be opened; unfinished uploads are removed at start; limits on waiting uploads, pages and unpacked size; failed OCR is reported; a full answer queue says busy at once and cached or table answers skip it; keyword index written safely and reloaded when it changes; lines that give the model orders never reach the prompt. Dev answers unchanged (75% correct, 68% right page cited); page@5 stays 80% (removing duplicate passages did not help). Added an Evaluation section to the README and updated its results table. Measured model routing and semantic caching and built neither: the small models answered nothing the 4B model missed, and questions about another deadline looked more alike than the same question in English.
+
+- Commits: **4**
+- File events: added 10, modified 81
+- Areas touched: `docker-compose.yml`, `docs`, `evaluation`, `README.md`, `scripts`, `src`, `start-pageproof.cmd`, `tests`, `ui`, `WORK_LOG.md`
+
+#### `de4e346a` Simpler code across the app and scripts; one-click start for Windows
+
+- Full hash: `de4e346ac3da89caa74c01e5fb1fa8650bdbdfb3`
+- Added (2):
+  - `scripts/deployment/start_app.ps1`
+  - `start-pageproof.cmd`
+- Modified (44):
+  - `evaluation/check_regression.py`
+  - `evaluation/compare_embedders.py`
+  - `evaluation/generate_hard_questions.py`
+  - `evaluation/generate_questions.py`
+  - `evaluation/judge.py`
+  - `evaluation/load_test.py`
+  - `evaluation/make_checklist.py`
+  - `evaluation/make_results.py`
+  - `evaluation/run_answers.py`
+  - `evaluation/run_eval.py`
+  - `evaluation/run_injection.py`
+  - `evaluation/run_robustness.py`
+  - `evaluation/verify_questions.py`
+  - `scripts/data_processing/copy_collection.py`
+  - `scripts/data_processing/extract_facts.py`
+  - `scripts/data_processing/ingest.py`
+  - `scripts/data_processing/prepare_chunks.py`
+  - `scripts/data_processing/profile_corpus.py`
+  - `scripts/project_tracking/build_work_log.py`
+  - `src/api/common.py`
+  - `src/api/main.py`
+  - `src/api/routes/chat.py`
+  - `src/api/routes/documents.py`
+  - `src/api/routes/search.py`
+  - `src/api/security.py`
+  - `src/core/across.py`
+  - `src/core/cache.py`
+  - `src/core/chunking.py`
+  - `src/core/citations.py`
+  - `src/core/config.py`
+  - `src/core/facts.py`
+  - `src/core/formats.py`
+  - `src/core/guard.py`
+  - `src/core/hybrid_search.py`
+  - `src/core/index.py`
+  - `src/core/io.py`
+  - `src/core/prepare.py`
+  - `src/core/qa.py`
+  - `src/core/retrieval.py`
+  - `src/core/search.py`
+  - `src/core/tenders.py`
+  - `src/core/textmatch.py`
+  - `src/core/uploads.py`
+  - `ui/web/app.js`
+
+#### `6e267638` Fix upload data loss, date matching and citations; limits under load; evaluation in the README
+
+- Full hash: `6e2676380bd34eab54a4107f93786748541fd83e`
+- Added (2):
+  - `evaluation/results/answers_g_de_en_48_dev_gemma3-text-4b_current.json`
+  - `tests/unit/test_fixes.py`
+- Modified (31):
+  - `README.md`
+  - `docker-compose.yml`
+  - `docs/RESULTS.md`
+  - `docs/results_numbers.json`
+  - `evaluation/make_results.py`
+  - `evaluation/results/g_de_en_48_dev_tender_bge-m3_v4_current.json`
+  - `evaluation/run_answers.py`
+  - `evaluation/run_eval.py`
+  - `evaluation/run_injection.py`
+  - `evaluation/run_robustness.py`
+  - `scripts/project_tracking/build_work_log.py`
+  - `src/api/common.py`
+  - `src/api/main.py`
+  - `src/api/routes/chat.py`
+  - `src/api/routes/documents.py`
+  - `src/api/routes/search.py`
+  - `src/api/security.py`
+  - `src/core/citations.py`
+  - `src/core/guard.py`
+  - `src/core/hybrid_search.py`
+  - `src/core/index.py`
+  - `src/core/io.py`
+  - `src/core/llm.py`
+  - `src/core/prepare.py`
+  - `src/core/qa.py`
+  - `src/core/retrieval.py`
+  - `src/core/tenders.py`
+  - `src/core/textmatch.py`
+  - `src/core/uploads.py`
+  - `tests/unit/test_serving.py`
+  - `ui/web/app.js`
+
+#### `3aeac169` Work log refreshed
+
+- Full hash: `3aeac1691d3b19525310a03e5ce1f6a5be685793`
+- Modified (1):
+  - `WORK_LOG.md`
+
+#### `498824b3` README with demo videos; evaluation page; newer screenshot
+
+- Full hash: `498824b3ed20b07526cd37ee932a5dbadbde9681`
+- Refs: `HEAD -> review-fixes-and-evaluation`
+- Added (6):
+  - `docs/EVALUATION.md`
+  - `docs/img/eval_search_steps.svg`
+  - `docs/video/pageproof_30s.gif`
+  - `docs/video/pageproof_30s.mp4`
+  - `docs/video/pageproof_80s.mp4`
+  - `docs/video/pageproof_80s_poster.jpg`
+- Modified (5):
+  - `README.md`
+  - `docs/RESULTS.md`
+  - `docs/img/app_answer.png`
+  - `docs/results_numbers.json`
+  - `evaluation/make_results.py`
 
 ## Rebuild
 

@@ -30,21 +30,36 @@ ERRORS = {401: {"model": ErrorResponse, "description": "Invalid API key"},
 def chat(request: ChatRequest):  # plain def: FastAPI runs it in a thread, so a slow answer does not block other requests
     start = time.time()
     try:
-        with answer_slot():
-            result = answer(request.query, limit=request.top_k, collections=collections_for(request.scope), use_cache=request.use_cache)
+        result = answer(request.query, limit=request.top_k, collections=collections_for(request.scope), use_cache=request.use_cache,
+                        gate=answer_slot)
         STATS.add(result.timings, result.cached, result.refused)
-        sources = [Document(id=f"{h.payload.get('rel_path') or 'unknown'}#{h.payload.get('chunk_idx', '')}", content=h.text, score=h.score,
-                            metadata=public_metadata(h.payload)) for h in result.hits]
+
+        sources = []
+        for hit in result.hits:
+            source_id = f"{hit.payload.get('rel_path') or 'unknown'}#{hit.payload.get('chunk_idx', '')}"
+            sources.append(Document(id=source_id, content=hit.text, score=hit.score, metadata=public_metadata(hit.payload)))
+        confidence = None
+        if result.hits:
+            confidence = result.hits[0].rerank_score      # how well the best passage fits the question
+
         return ChatResponse(query=request.query, answer=result.text, sources=sources,
-                            confidence=result.hits[0].rerank_score if result.hits else None, refused=result.refused,
+                            confidence=confidence, refused=result.refused,
                             citations=result.citations, verified=result.verified,
-                            cached=result.cached, timings={k: round(v, 3) for k, v in result.timings.items()},
+                            cached=result.cached, timings=_rounded(result.timings),
                             process_time=time.time() - start)
     except HTTPException:
         raise
     except Exception as e:
         logger.error("Chat error: %s", e, exc_info=True)
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "The question could not be answered. Details are in the server log.")
+
+
+def _rounded(timings: dict) -> dict:
+    """Seconds per stage, 3 digits."""
+    rounded = {}
+    for stage, seconds in timings.items():
+        rounded[stage] = round(seconds, 3)
+    return rounded
 
 
 _waking = threading.Lock()
@@ -73,18 +88,21 @@ def _event(name: str, data: dict) -> str:
 def chat_stream(request: ChatRequest):
     def events():
         try:
-            with answer_slot():
-                for ev in answer_stream(request.query, limit=request.top_k, collections=collections_for(request.scope),
-                                        use_cache=request.use_cache):
-                    if ev["type"] == "sources":
-                        yield _event("sources", {"sources": [source_dict(h) for h in ev["hits"]]})
-                    elif ev["type"] == "token":
-                        yield _event("token", {"text": ev["text"]})
-                    else:
-                        a = ev["answer"]
-                        STATS.add(a.timings, a.cached, a.refused)
-                        yield _event("done", {"text": a.text, "citations": a.citations, "verified": a.verified, "refused": a.refused, "reason": a.reason, "cached": a.cached,
-                                              "timings": {k: round(v, 3) for k, v in a.timings.items()}})
+            for event in answer_stream(request.query, limit=request.top_k, collections=collections_for(request.scope),
+                                       use_cache=request.use_cache, gate=answer_slot):
+                if event["type"] == "sources":
+                    found = []
+                    for hit in event["hits"]:
+                        found.append(source_dict(hit))
+                    yield _event("sources", {"sources": found})
+                elif event["type"] == "token":
+                    yield _event("token", {"text": event["text"]})
+                else:
+                    result = event["answer"]
+                    STATS.add(result.timings, result.cached, result.refused)
+                    yield _event("done", {"text": result.text, "citations": result.citations, "verified": result.verified,
+                                          "refused": result.refused, "reason": result.reason, "cached": result.cached,
+                                          "timings": _rounded(result.timings)})
         except HTTPException as e:
             yield _event("error", {"status": e.status_code, "detail": e.detail})
         except Exception as e:  # noqa: BLE001

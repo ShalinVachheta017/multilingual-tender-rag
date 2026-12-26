@@ -62,72 +62,100 @@ def main() -> None:
 
     path = Path(args.dataset)
     data = json.loads(path.read_text(encoding="utf-8"))
-    groups: dict[str, list[dict]] = defaultdict(list)
-    for q in data["questions"]:
-        groups[q.get("pair_id", q["id"])].append(q)
-
-    todo = []
-    for gid, qs in groups.items():
-        if args.split != "all" and qs[0].get("split", "dev") != args.split:
-            continue
-        if args.ids:
-            if gid in args.ids or any(q["id"] in args.ids for q in qs):
-                todo.append(qs)
-        elif not all(q.get("verified_by_user") or q.get("dropped") for q in qs):
-            todo.append(qs)
+    todo = questions_to_check(data["questions"], args)
     print(f"{len(todo)} question(s) to check in {path.name}\n")
 
     for n, qs in enumerate(todo, start=1):
-        first = qs[0]
-        print("=" * 78)
-        print(f"[{n}/{len(todo)}] {first.get('pair_id', first['id'])} ({first['category']}, split {first.get('split', '-')})")
-        for q in qs:
-            print(f"  {q['language'].upper()} QUESTION: {q['question']}")
-            print(f"  {q['language'].upper()} EXPECTED: {q['expected_answer']}")
-        print(f"EVIDENCE : {first['evidence']}")
-        if first.get("review_hint"):
-            print(f"HINT     : {first['review_hint']}")
-        if first["required_files"]:
-            for tid, name, page in zip(first["required_tender_ids"], first["required_files"], first["required_pages"]):
-                pdf = find_pdf(tid, name)
-                print(f"  PDF page {page}: {pdf or 'NOT FOUND: ' + name}")
-                if pdf and not args.no_open:
-                    open_pdf(pdf, page)
-        elif first["answerable"]:
-            show_metadata(first["required_tender_ids"])
-        else:
-            for tid in first["required_tender_ids"]:
-                folder = CFG.extract_dir / tid
-                print(f"  Search the PDFs in {folder} for the answer (award decision, number of bids). If it is not there, the expected answer is right.")
-                if not args.no_open and folder.exists():
-                    os.startfile(folder)                      # opens the folder in Explorer
-
-        while True:
-            answer = input("[y] correct  [c] correct it  [d] drop  [s] skip  [q] quit > ").strip().lower()
-            if answer in {"y", "c", "d", "s", "q"}:
-                break
-        if answer == "q":
+        show_question(n, len(todo), qs, open_files=not args.no_open)
+        choice = ask_choice()
+        if choice == "q":
             break
-        if answer == "y":
-            for q in qs:
-                q.update(verified_by_user=True, dropped=False)
-        elif answer == "c":
-            for q in qs:
-                new = input(f"  Correct {q['language'].upper()} answer > ").strip()
-                if new:
-                    q["expected_answer"] = new
-                q.update(verified_by_user=True, dropped=False)
-        elif answer == "d":
-            note = input("  Why (optional) > ").strip()
-            for q in qs:
-                q.update(verified_by_user=False, dropped=True, note=note)
-
+        record_choice(qs, choice)
         if not args.dry_run:                                   # save after every question, so quitting loses nothing
             path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     questions = data["questions"]
-    print(f"\n{sum(bool(q.get('verified_by_user')) for q in questions)} verified, "
-          f"{sum(bool(q.get('dropped')) for q in questions)} dropped, of {len(questions)} questions.")
+    verified, dropped = 0, 0
+    for q in questions:
+        verified += bool(q.get("verified_by_user"))
+        dropped += bool(q.get("dropped"))
+    print(f"\n{verified} verified, {dropped} dropped, of {len(questions)} questions.")
+
+
+def questions_to_check(questions: list[dict], args) -> list[list[dict]]:
+    """The pairs named on the command line, or every pair that is neither verified nor dropped."""
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for q in questions:
+        groups[q.get("pair_id", q["id"])].append(q)
+
+    todo = []
+    for group_id, qs in groups.items():
+        if args.split != "all" and qs[0].get("split", "dev") != args.split:
+            continue
+        if args.ids:
+            named = group_id in args.ids
+            for q in qs:
+                if q["id"] in args.ids:
+                    named = True
+            if named:
+                todo.append(qs)
+            continue
+        for q in qs:
+            if not (q.get("verified_by_user") or q.get("dropped")):
+                todo.append(qs)
+                break
+    return todo
+
+
+def show_question(n: int, total: int, qs: list[dict], open_files: bool) -> None:
+    """Print one pair and open the place where the answer should be."""
+    first = qs[0]
+    print("=" * 78)
+    print(f"[{n}/{total}] {first.get('pair_id', first['id'])} ({first['category']}, split {first.get('split', '-')})")
+    for q in qs:
+        print(f"  {q['language'].upper()} QUESTION: {q['question']}")
+        print(f"  {q['language'].upper()} EXPECTED: {q['expected_answer']}")
+    print(f"EVIDENCE : {first['evidence']}")
+    if first.get("review_hint"):
+        print(f"HINT     : {first['review_hint']}")
+    if first["required_files"]:
+        for tid, name, page in zip(first["required_tender_ids"], first["required_files"], first["required_pages"]):
+            pdf = find_pdf(tid, name)
+            print(f"  PDF page {page}: {pdf or 'NOT FOUND: ' + name}")
+            if pdf and open_files:
+                open_pdf(pdf, page)
+    elif first["answerable"]:
+        show_metadata(first["required_tender_ids"])
+    else:
+        for tid in first["required_tender_ids"]:
+            folder = CFG.extract_dir / tid
+            print(f"  Search the PDFs in {folder} for the answer (award decision, number of bids). If it is not there, the expected answer is right.")
+            if open_files and folder.exists():
+                os.startfile(folder)                      # opens the folder in Explorer
+
+
+def ask_choice() -> str:
+    while True:
+        answer = input("[y] correct  [c] correct it  [d] drop  [s] skip  [q] quit > ").strip().lower()
+        if answer in {"y", "c", "d", "s", "q"}:
+            return answer
+
+
+def record_choice(qs: list[dict], choice: str) -> None:
+    """Write the decision into both questions of the pair ("s" changes nothing)."""
+    if choice == "y":
+        for q in qs:
+            q.update(verified_by_user=True, dropped=False)
+    elif choice == "c":
+        for q in qs:
+            new = input(f"  Correct {q['language'].upper()} answer > ").strip()
+            if new:
+                q["expected_answer"] = new
+            q.update(verified_by_user=True, dropped=False)
+    elif choice == "d":
+        note = input("  Why (optional) > ").strip()
+        for q in qs:
+            q.update(verified_by_user=False, dropped=True, note=note)
 
 
 if __name__ == "__main__":

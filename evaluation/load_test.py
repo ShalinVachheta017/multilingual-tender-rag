@@ -25,8 +25,11 @@ HERE = Path(__file__).parent
 
 
 def pct(values: list[float], q: float) -> float:
+    """q = 0.5: the middle value; q = 0.95: only 5% are slower."""
+    if not values:
+        return 0.0
     ordered = sorted(values)
-    return round(ordered[min(int(q * len(ordered)), len(ordered) - 1)], 3) if ordered else 0.0
+    return round(ordered[min(int(q * len(ordered)), len(ordered) - 1)], 3)
 
 
 def ask(base: str, key: str, question: str, use_cache: bool) -> dict:
@@ -52,6 +55,7 @@ def ask(base: str, key: str, question: str, use_cache: bool) -> dict:
 
 
 def run_level(base: str, key: str, questions: list[str], users: int, per_user: int, use_cache: bool) -> dict:
+    """`users` people ask at the same time, each `per_user` questions one after the other."""
     results: list[dict] = []
     lock = threading.Lock()
 
@@ -62,18 +66,39 @@ def run_level(base: str, key: str, questions: list[str], users: int, per_user: i
                 results.append(res)
 
     started = time.perf_counter()
-    threads = [threading.Thread(target=user, args=(n,)) for n in range(users)]
-    [t.start() for t in threads]
-    [t.join() for t in threads]
+    threads = []
+    for n in range(users):
+        threads.append(threading.Thread(target=user, args=(n,)))
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
     wall = time.perf_counter() - started
-    ok = [r for r in results if r["status"] == 200]
-    firsts = [r["first"] for r in ok if r["first"] is not None]
-    totals = [r["total"] for r in ok]
-    return {"users": users, "requests": len(results), "ok": len(ok), "busy_503": sum(r["status"] == 503 for r in results),
-            "errors": sum(r["status"] not in (200, 503) for r in results), "seconds": round(wall, 1),
+    return level_numbers(users, results, wall)
+
+
+def level_numbers(users: int, results: list[dict], wall: float) -> dict:
+    ok, busy, errors = [], 0, 0
+    for r in results:
+        if r["status"] == 200:
+            ok.append(r)
+        elif r["status"] == 503:
+            busy += 1
+        else:
+            errors += 1
+    firsts, totals = [], []
+    for r in ok:
+        if r["first"] is not None:
+            firsts.append(r["first"])
+        totals.append(r["total"])
+    mean = 0
+    if totals:
+        mean = round(statistics.mean(totals), 3)
+    return {"users": users, "requests": len(results), "ok": len(ok), "busy_503": busy,
+            "errors": errors, "seconds": round(wall, 1),
             "requests_per_s": round(len(ok) / wall, 3),
             "first_words_s": {"p50": pct(firsts, 0.5), "p95": pct(firsts, 0.95), "p99": pct(firsts, 0.99)},
-            "answer_s": {"p50": pct(totals, 0.5), "p95": pct(totals, 0.95), "p99": pct(totals, 0.99), "mean": round(statistics.mean(totals), 3) if totals else 0}}
+            "answer_s": {"p50": pct(totals, 0.5), "p95": pct(totals, 0.95), "p99": pct(totals, 0.99), "mean": mean}}
 
 
 def main() -> None:

@@ -46,8 +46,11 @@ class AnswerCache:
     def stats(self) -> Dict[str, Any]:
         with self._lock:
             total = self.hits + self.misses
+            rate = None
+            if total:
+                rate = round(self.hits / total, 3)
             return {"entries": len(self._data), "hits": self.hits, "misses": self.misses,
-                    "hit_rate": round(self.hits / total, 3) if total else None, "max_entries": self.max_entries, "ttl_s": self.ttl_s}
+                    "hit_rate": rate, "max_entries": self.max_entries, "ttl_s": self.ttl_s}
 
 
 class LatencyStats:
@@ -64,14 +67,28 @@ class LatencyStats:
             self._rows.append({"cached": cached, "refused": refused, **timings})
 
     def summary(self) -> Dict[str, Any]:
+        """How many answers, and the p50 / p95 seconds of every stage."""
         with self._lock:
             rows = list(self._rows)
             out: Dict[str, Any] = {"answers": len(rows), "active": self.active, "waiting": self.waiting, "rejected_busy": self.rejected}
         for stage in ("translate", "search", "rerank", "llm", "total"):
-            values = sorted(r[stage] for r in rows if stage in r and not r["cached"])
+            values = []
+            for row in rows:
+                if stage in row and not row["cached"]:
+                    values.append(row[stage])
             if values:
-                out[stage] = {"p50": round(values[len(values) // 2], 3), "p95": round(values[min(int(0.95 * len(values)), len(values) - 1)], 3)}
-        cached = sorted(r["total"] for r in rows if r["cached"] and "total" in r)
+                out[stage] = self._middle_and_slow(values, 3)
+        cached = []
+        for row in rows:
+            if row["cached"] and "total" in row:
+                cached.append(row["total"])
         if cached:
-            out["cached_total"] = {"p50": round(cached[len(cached) // 2], 4), "p95": round(cached[min(int(0.95 * len(cached)), len(cached) - 1)], 4)}
+            out["cached_total"] = self._middle_and_slow(cached, 4)
         return out
+
+    @staticmethod
+    def _middle_and_slow(values: list, digits: int) -> Dict[str, float]:
+        """p50 = the middle value, p95 = only 5% are slower."""
+        values = sorted(values)
+        slow_position = min(int(0.95 * len(values)), len(values) - 1)
+        return {"p50": round(values[len(values) // 2], digits), "p95": round(values[slow_position], digits)}

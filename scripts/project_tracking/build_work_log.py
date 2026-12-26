@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 DAILY_NOTES = {
+    "2026-12-26": "Reviewed bugs, robustness, scalability and design, then fixed: a failed re-upload deleted the good copy; dates before a time were reported as not found; citations in library-wide answers could not be opened; unfinished uploads are removed at start; limits on waiting uploads, pages and unpacked size; failed OCR is reported; a full answer queue says busy at once and cached or table answers skip it; keyword index written safely and reloaded when it changes; lines that give the model orders never reach the prompt. Dev answers unchanged (75% correct, 68% right page cited); page@5 stays 80% (removing duplicate passages did not help). Added an Evaluation section to the README and updated its results table. Measured model routing and semantic caching and built neither: the small models answered nothing the 4B model missed, and questions about another deadline looked more alike than the same question in English.",
     "2025-08-07": "Created the first RAG repository shape, configuration, GPU batch embedding, requirements, and a Milvus-ready pipeline.",
     "2025-08-12": "Replaced Milvus with Qdrant and added the first Qdrant pipeline, Compose setup, tests, and privacy ignores.",
     "2025-08-13": "Added a Qdrant RAG API and Streamlit UI, then merged the migration work.",
@@ -188,7 +189,10 @@ def change_kind(status: str) -> str:
 
 
 def change_counts(changes: list[FileChange]) -> Counter[str]:
-    return Counter(change_kind(change.status) for change in changes)
+    counts: Counter[str] = Counter()
+    for change in changes:
+        counts[change_kind(change.status)] += 1
+    return counts
 
 
 def changed_areas(changes: list[FileChange]) -> list[str]:
@@ -207,12 +211,20 @@ def ref_snapshot() -> list[str]:
         "refs/remotes/origin",
         "refs/tags",
     )
-    return [line for line in output.splitlines() if line]
+    return _non_empty_lines(output)
+
+
+def _non_empty_lines(text: str) -> list[str]:
+    lines = []
+    for line in text.splitlines():
+        if line:
+            lines.append(line)
+    return lines
 
 
 def working_tree() -> list[str]:
     output = git("status", "--short", "--untracked-files=normal")
-    return [line for line in output.splitlines() if line]
+    return _non_empty_lines(output)
 
 
 def stage_counts(commits: list[Commit]) -> Counter[str]:
@@ -234,7 +246,10 @@ def format_commit_changes(commit: Commit) -> list[str]:
         if kind in {"Renamed", "Copied"} and len(change.paths) >= 2:
             rendered = f"`{change.paths[0]}` -> `{change.paths[1]}`"
         else:
-            rendered = " / ".join(f"`{path}`" for path in change.paths)
+            quoted = []
+            for path in change.paths:
+                quoted.append(f"`{path}`")
+            rendered = " / ".join(quoted)
         groups[kind].append(rendered)
 
     lines: list[str] = []
@@ -244,20 +259,52 @@ def format_commit_changes(commit: Commit) -> list[str]:
         if not paths:
             continue
         lines.append(f"- {kind} ({len(paths)}):")
-        lines.extend(f"  - {path}" for path in paths)
+        for path in paths:
+            lines.append(f"  - {path}")
     return lines
 
 
 def build_work_log(commits: list[Commit], tree: list[str]) -> str:
+    """The whole WORK_LOG.md as one text."""
+    by_day: dict[str, list[Commit]] = defaultdict(list)
+    for commit in commits:
+        by_day[commit.day].append(commit)
+
+    lines = header_lines(commits, by_day, tree)
+    add_era_overview(lines, commits)
+    lines.extend(
+        [
+            "",
+            "## Daily history",
+            "",
+            "Every unique commit appears once below. File operations come directly from Git name-status output.",
+            "",
+        ]
+    )
+    for day in sorted(by_day):
+        add_day(lines, day, by_day[day])
+    lines.extend(
+        [
+            "## Rebuild",
+            "",
+            "From the repository root:",
+            "",
+            "```powershell",
+            ".\\.venv\\Scripts\\python.exe scripts\\project_tracking\\build_work_log.py",
+            "```",
+            "",
+            "This rewrites this log from Git.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def header_lines(commits: list[Commit], by_day: dict, tree: list[str]) -> list[str]:
     branch = git("branch", "--show-current") or "detached HEAD"
     head = git("rev-parse", "--short", "HEAD")
     origin = git("remote", "get-url", "origin", check=False) or "No origin remote configured"
     refs = ref_snapshot()
-    by_day: dict[str, list[Commit]] = defaultdict(list)
-    for commit in commits:
-        by_day[commit.day].append(commit)
-    counts = stage_counts(commits)
-
     lines = [
         "# Repository Work Log",
         "",
@@ -278,13 +325,18 @@ def build_work_log(commits: list[Commit], tree: list[str]) -> str:
         "### Refs included",
         "",
     ]
-    lines.extend(f"- `{ref}`" for ref in refs)
+    for ref in refs:
+        lines.append(f"- `{ref}`")
     lines.extend(["", "### Working tree when regenerated", ""])
-    if tree:
-        lines.extend(f"- `{item}`" for item in tree)
-    else:
+    for item in tree:
+        lines.append(f"- `{item}`")
+    if not tree:
         lines.append("- Clean")
+    return lines
 
+
+def add_era_overview(lines: list[str], commits: list[Commit]) -> None:
+    counts = stage_counts(commits)
     lines.extend(
         [
             "",
@@ -295,74 +347,57 @@ def build_work_log(commits: list[Commit], tree: list[str]) -> str:
         ]
     )
     for stage in STAGES:
-        end = "current" if stage["end"] == "9999-12-31" else stage["end"]
+        end = stage["end"]
+        if end == "9999-12-31":
+            end = "current"
         lines.append(
             f"| {stage['label']}: {stage['name']} | {stage['start']} to {end} | {counts[stage['key']]} | {stage['summary']} |"
         )
 
+
+def add_day(lines: list[str], day: str, day_commits: list[Commit]) -> None:
+    all_changes = []
+    for commit in day_commits:
+        all_changes.extend(commit.changes)
+    counts = change_counts(all_changes)
+    stage = stage_for(day)
+    summary = DAILY_NOTES.get(day, "Recorded repository work; see the commit and file details below.")
+
+    parts = []
+    for kind in ["Added", "Modified", "Deleted", "Renamed", "Copied"]:
+        if counts[kind]:
+            parts.append(f"{kind.lower()} {counts[kind]}")
+    change_summary = ", ".join(parts) or "no direct file-status rows"
+
+    quoted_areas = []
+    for area in changed_areas(all_changes):
+        quoted_areas.append(f"`{area}`")
+    areas = ", ".join(quoted_areas) or "merge metadata only"
+
     lines.extend(
         [
+            f"### {day}",
             "",
-            "## Daily history",
+            f"**{stage['label']}: {stage['name']}.** {summary}",
             "",
-            "Every unique commit appears once below. File operations come directly from Git name-status output.",
+            f"- Commits: **{len(day_commits)}**",
+            f"- File events: {change_summary}",
+            f"- Areas touched: {areas}",
             "",
         ]
     )
-
-    for day in sorted(by_day):
-        day_commits = by_day[day]
-        all_changes = [change for commit in day_commits for change in commit.changes]
-        counts_day = change_counts(all_changes)
-        areas = changed_areas(all_changes)
-        stage = stage_for(day)
-        summary = DAILY_NOTES.get(day, "Recorded repository work; see the commit and file details below.")
-        change_summary = ", ".join(
-            f"{kind.lower()} {counts_day[kind]}"
-            for kind in ["Added", "Modified", "Deleted", "Renamed", "Copied"]
-            if counts_day[kind]
-        ) or "no direct file-status rows"
-
+    for commit in day_commits:
         lines.extend(
             [
-                f"### {day}",
+                f"#### `{commit.short_hash}` {commit.subject}",
                 "",
-                f"**{stage['label']}: {stage['name']}.** {summary}",
-                "",
-                f"- Commits: **{len(day_commits)}**",
-                f"- File events: {change_summary}",
-                f"- Areas touched: {', '.join(f'`{area}`' for area in areas) if areas else 'merge metadata only'}",
-                "",
+                f"- Full hash: `{commit.full_hash}`",
             ]
         )
-        for commit in day_commits:
-            lines.extend(
-                [
-                    f"#### `{commit.short_hash}` {commit.subject}",
-                    "",
-                    f"- Full hash: `{commit.full_hash}`",
-                ]
-            )
-            if commit.refs:
-                lines.append(f"- Refs: `{commit.refs}`")
-            lines.extend(format_commit_changes(commit))
-            lines.append("")
-
-    lines.extend(
-        [
-            "## Rebuild",
-            "",
-            "From the repository root:",
-            "",
-            "```powershell",
-            ".\\.venv\\Scripts\\python.exe scripts\\project_tracking\\build_work_log.py",
-            "```",
-            "",
-            "This rewrites this log from Git.",
-            "",
-        ]
-    )
-    return "\n".join(lines)
+        if commit.refs:
+            lines.append(f"- Refs: `{commit.refs}`")
+        lines.extend(format_commit_changes(commit))
+        lines.append("")
 
 
 def main() -> None:
@@ -371,7 +406,10 @@ def main() -> None:
         raise SystemExit("No commits were found in the repository.")
     for _ in range(2):      # the second pass lists WORK_LOG.md itself as changed
         (ROOT / "WORK_LOG.md").write_text(build_work_log(commits, working_tree()), encoding="utf-8", newline="\n")
-    print(f"Wrote {ROOT / 'WORK_LOG.md'}: {len(commits)} commits, {len({c.day for c in commits})} dates")
+    days = set()
+    for commit in commits:
+        days.add(commit.day)
+    print(f"Wrote {ROOT / 'WORK_LOG.md'}: {len(commits)} commits, {len(days)} dates")
 
 
 if __name__ == "__main__":

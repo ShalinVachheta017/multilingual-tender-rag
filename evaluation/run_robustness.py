@@ -29,11 +29,14 @@ ASCII = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "Ä": "Ae
 def typos(text: str, rng: random.Random, n: int = 2) -> str:
     """Swap two neighbouring letters inside n of the longer words."""
     words = text.split()
-    longer = [i for i, w in enumerate(words) if len(re.sub(r"\W", "", w)) >= 6]
+    longer = []                                   # positions of words with 6 letters or more
+    for i, word in enumerate(words):
+        if len(re.sub(r"\W", "", word)) >= 6 and not any(c.isdigit() for c in word):    # a changed tender number is another question
+            longer.append(i)
     for i in rng.sample(longer, min(n, len(longer))):
-        w = words[i]
-        j = rng.randrange(1, len(w) - 2)
-        words[i] = w[:j] + w[j + 1] + w[j] + w[j + 2:]
+        word = words[i]
+        j = rng.randrange(1, len(word) - 2)
+        words[i] = word[:j] + word[j + 1] + word[j] + word[j + 2:]
     return " ".join(words)
 
 
@@ -60,33 +63,59 @@ def main() -> None:
     args = p.parse_args()
 
     dataset = Path(args.dataset)
-    questions = [q for q in json.loads(dataset.read_text(encoding="utf-8"))["questions"]
-                 if q["answerable"] and q["required_files"] and not q.get("dropped")
-                 and (args.split == "all" or q.get("split", "dev") == args.split)
-                 and (not args.verified_only or q.get("verified_by_user"))]
+    questions = []
+    for q in json.loads(dataset.read_text(encoding="utf-8"))["questions"]:
+        if not q["answerable"] or not q["required_files"] or q.get("dropped"):
+            continue
+        if args.split != "all" and q.get("split", "dev") != args.split:
+            continue
+        if args.verified_only and not q.get("verified_by_user"):
+            continue
+        questions.append(q)
+
     rng = random.Random(args.seed)
-    ranks: dict[str, list] = {}
+    ranks: dict[str, list] = {}               # form of the question -> position of the right page, per question
     for q in questions:
         for name, text in variants(q, rng).items():
-            hits = retrieve_candidates(text[:1000], CFG, limit=10)
-            ranks.setdefault(name, []).append(first_rank(hits, lambda h: evidence_match(h, q["required_files"], q["required_pages"])))
+            ranks.setdefault(name, []).append(rank_of_page(q, text))
 
-    def stats(r):
-        n = max(len(r), 1)
-        return {"page@5": sum(bool(x) and x <= 5 for x in r) / n, "mrr@10": sum(1 / x for x in r if x) / n}
-
-    summary = {name: stats(r) for name, r in ranks.items()}
+    summary = {}
+    for name, found in ranks.items():
+        summary[name] = stats(found)
     base = summary["original"]
     print(f"collection: {CFG.qdrant_collection} | {len(questions)} questions with a page | split {args.split}")
     print(f"{'form of the question':28} {'page@5':>8} {'MRR':>7} {'drop vs original (MRR)':>24}")
     for name, s in summary.items():
         print(f"{name:28} {s['page@5']:8.2f} {s['mrr@10']:7.3f} {s['mrr@10'] - base['mrr@10']:+24.3f}")
-    ng = f"_ng{CFG.bm25_ngram}" if CFG.bm25_ngram else ""
-    out = HERE / "results" / f"robustness_{dataset.stem}_{args.split}_{CFG.qdrant_collection}{ng}.json"
+
+    ngram = ""
+    if CFG.bm25_ngram:
+        ngram = f"_ng{CFG.bm25_ngram}"
+    out = HERE / "results" / f"robustness_{dataset.stem}_{args.split}_{CFG.qdrant_collection}{ngram}.json"
     out.write_text(json.dumps({"settings": {"collection": CFG.qdrant_collection, "rerank": CFG.use_rerank, "dual_query": CFG.dual_query,
                                             "pool": CFG.topk_candidate, "bm25_ngram": CFG.bm25_ngram, "seed": args.seed, **git_state()},
                                "questions": len(questions), "summary": summary}, indent=2), encoding="utf-8")
     print(f"written: {out}")
+
+
+def rank_of_page(q: dict, text: str) -> int | None:
+    def right_page(hit):
+        return evidence_match(hit, q["required_files"], q["required_pages"], q.get("required_tender_ids") or ())
+
+    hits = retrieve_candidates(text[:1000], CFG, limit=10)
+    return first_rank(hits, right_page)
+
+
+def stats(ranks: list) -> dict:
+    count = max(len(ranks), 1)
+    in_top_5 = 0
+    reciprocal = []
+    for rank in ranks:
+        if rank:
+            reciprocal.append(1 / rank)
+            if rank <= 5:
+                in_top_5 += 1
+    return {"page@5": in_top_5 / count, "mrr@10": sum(reciprocal) / count}
 
 
 if __name__ == "__main__":
