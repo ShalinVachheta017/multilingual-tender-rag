@@ -237,6 +237,8 @@ def search_keywords(query_text: str, limit: int, collection: Optional[str] = Non
     from .hybrid_search import search_bm25
 
     collection = collection or CFG.qdrant_collection
+    if collection == CFG.uploads_collection:
+        tender_id = None                                    # uploaded documents carry no tender id (as in search_dense)
     bm25 = search_bm25(query_text, top_k=limit, collection=collection, tender_id=tender_id)  # [(point_id, score), ...] best first
     if not bm25:
         return []

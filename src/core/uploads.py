@@ -290,31 +290,31 @@ class UploadManager:
             device = "cuda"
         else:
             device = "cpu"
-        for start in range(0, len(chunks), batch):
-            part = chunks[start:start + batch]
-            texts = []
-            for chunk in part:
-                texts.append(CFG.embed_doc_prefix + (chunk["text"] or ""))
-            with MODEL_LOCK:                # one batch at a time, so questions get their turn
-                vectors = embedder.encode(texts, batch_size=int(CFG.embed_batch_size), normalize_embeddings=True,
-                                          convert_to_numpy=True, show_progress_bar=False, device=device)
-            points = []
-            for chunk, vector in zip(part, vectors):
-                payload = {"dtad_id": "", "upload_id": doc_id, "title": job["filename"], "kind": "upload", "uploaded_at": now,
-                           "source_path": str(path), "rel_path": record["rel_path"], "chunk_idx": chunk["chunk_idx"],
-                           "page_start": chunk["page_start"], "page_end": chunk["page_end"], "doc_hash": record["doc_hash"],
-                           "text": (chunk["text"] or "")[:1500]}
-                point_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{record['rel_path']}|{record['doc_hash']}|{chunk['chunk_idx']}"))
-                points.append(qmodels.PointStruct(id=point_id, vector=[float(x) for x in vector], payload=payload))
-            client.upsert(CFG.uploads_collection, wait=True, points=points)
-            self._update(job, progress=0.2 + 0.7 * min(1.0, (start + batch) / len(chunks)))
-
-        # 4. Give the graphics card back to the answer model.
-        if device == "cuda" and not CFG.embed_on_gpu:
-            with MODEL_LOCK:                # questions load a fresh one into main memory, so the card is free again
-                _embedder.cache_clear()
-                del embedder
-                torch.cuda.empty_cache()
+        try:
+            for start in range(0, len(chunks), batch):
+                part = chunks[start:start + batch]
+                texts = []
+                for chunk in part:
+                    texts.append(CFG.embed_doc_prefix + (chunk["text"] or ""))
+                with MODEL_LOCK:                # one batch at a time, so questions get their turn
+                    vectors = embedder.encode(texts, batch_size=int(CFG.embed_batch_size), normalize_embeddings=True,
+                                              convert_to_numpy=True, show_progress_bar=False, device=device)
+                points = []
+                for chunk, vector in zip(part, vectors):
+                    payload = {"dtad_id": "", "upload_id": doc_id, "title": job["filename"], "kind": "upload", "uploaded_at": now,
+                               "source_path": str(path), "rel_path": record["rel_path"], "chunk_idx": chunk["chunk_idx"],
+                               "page_start": chunk["page_start"], "page_end": chunk["page_end"], "doc_hash": record["doc_hash"],
+                               "text": (chunk["text"] or "")[:1500]}
+                    point_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{record['rel_path']}|{record['doc_hash']}|{chunk['chunk_idx']}"))
+                    points.append(qmodels.PointStruct(id=point_id, vector=[float(x) for x in vector], payload=payload))
+                client.upsert(CFG.uploads_collection, wait=True, points=points)
+                self._update(job, progress=0.2 + 0.7 * min(1.0, (start + batch) / len(chunks)))
+        finally:        # 4. Give the graphics card back to the answer model, also when a batch failed.
+            if device == "cuda" and not CFG.embed_on_gpu:
+                with MODEL_LOCK:                # questions load a fresh one into main memory, so the card is free again
+                    _embedder.cache_clear()
+                    del embedder
+                    torch.cuda.empty_cache()
 
         # 5. Keyword index, and forget old cached answers.
         self._update(job, stage="building the keyword index", progress=0.95)

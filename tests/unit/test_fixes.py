@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.api import common
-from src.core import search, uploads
+from src.core import across, retrieval, search, uploads
 from src.core.config import CFG
 from src.core.guard import without_links
 from src.core.hybrid_search import BM25Index
@@ -86,3 +86,27 @@ def test_bare_links_are_removed_unless_asked_for():
     assert "evil.example" not in without_links("Siehe evil.example für Details", "Bis wann gilt die Bindefrist?")
     assert without_links("info@stadt.de", "What is the e-mail?") == "info@stadt.de"
     assert without_links("Die Datei a.pdf", "Welche Datei?") == "Die Datei a.pdf"
+
+
+def test_the_road_filter_finds_compounds_that_end_in_strasse():
+    road = next(written for asked, written in across.TRADES if asked.search("road works"))
+    for title in ("Ausbau der Bundesstraße B3", "Kreisstraße K12", "Kreisstrasse K12"):
+        assert road.search(across._fold(title)), title
+
+
+def test_a_passage_found_for_two_tenders_is_listed_once(monkeypatch):
+    upload = MagicMock(id="u", score=1.0, payload={"text": "upload passage"})
+    monkeypatch.setattr(retrieval, "detect_tender_ids", lambda q: ["11111111", "22222222"])
+    monkeypatch.setattr(retrieval, "collection_ready", lambda name: True)
+    monkeypatch.setattr(retrieval, "search_hybrid", lambda *a, **k: [upload])
+    cfg = CFG.model_copy(update={"dual_query": False, "use_rerank": False, "use_facts": False, "use_hybrid": True})
+    hits = retrieval.retrieve_candidates("compare", cfg, collections=[CFG.uploads_collection])
+    assert [h.text for h in hits] == ["upload passage"]
+
+
+@pytest.mark.parametrize("collection, expected", [(CFG.uploads_collection, None), (CFG.qdrant_collection, "11111111")])
+def test_keyword_search_filters_by_tender_only_in_the_library(monkeypatch, collection, expected):
+    asked = {}
+    monkeypatch.setattr("src.core.hybrid_search.search_bm25", lambda q, **kwargs: asked.update(kwargs) or [])
+    search.search_keywords("Frist", 5, collection, "11111111")
+    assert asked["tender_id"] == expected
