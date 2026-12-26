@@ -6,20 +6,21 @@ Generated on 2026-12-26 from the complete local Git object graph after refreshin
 
 ## Current checkpoint
 
-- Branch: `main`
-- HEAD: `37494b69`
+- Branch: `review-fixes-and-comments`
+- HEAD: `06dc66f7`
 - Origin: `https://github.com/ShalinVachheta017/pageproof-rag.git`
-- Unique commits: **150**
+- Unique commits: **155**
 - Active commit dates: **25**
 - Latest commit date in the graph: `2026-12-26`
 - Product checkpoint: **version 2.1, built and reviewed**. See `NEXT_STEPS.md`.
 
 ### Refs included
 
-- `main -> 37494b69`
+- `main -> d9455e8c`
+- `review-fixes-and-comments -> 06dc66f7`
 - `review-fixes-and-evaluation -> 8371ca63`
-- `origin -> 4704c2d3`
-- `origin/main -> 4704c2d3`
+- `origin -> d9455e8c`
+- `origin/main -> d9455e8c`
 - `origin/review-fixes-and-evaluation -> 8371ca63`
 - `archive/cleanup-qdrant-only -> 68994bb3`
 - `archive/v2.1-history -> dd06111d`
@@ -38,7 +39,7 @@ Generated on 2026-12-26 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 115 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 120 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -2090,11 +2091,11 @@ Every unique commit appears once below. File operations come directly from Git n
 
 ### 2026-12-26
 
-**Current: PageProof 2.0.** Reviewed bugs, robustness, scalability and design, then fixed: a failed re-upload deleted the good copy; dates before a time were reported as not found; citations in library-wide answers could not be opened; unfinished uploads are removed at start; limits on waiting uploads, pages and unpacked size; failed OCR is reported; a full answer queue says busy at once and cached or table answers skip it; keyword index written safely and reloaded when it changes; lines that give the model orders never reach the prompt. Dev answers unchanged (75% correct, 68% right page cited); page@5 stays 80% (removing duplicate passages did not help). Added an Evaluation section to the README and updated its results table. Measured model routing and semantic caching and built neither: the small models answered nothing the 4B model missed, and questions about another deadline looked more alike than the same question in English.
+**Current: PageProof 2.0.** Reviewed bugs, robustness, scalability and design, then fixed: a failed re-upload deleted the good copy; dates before a time were reported as not found; citations in library-wide answers could not be opened; unfinished uploads are removed at start; limits on waiting uploads, pages and unpacked size; failed OCR is reported; a full answer queue says busy at once and cached or table answers skip it; keyword index written safely and reloaded when it changes; lines that give the model orders never reach the prompt. Dev answers unchanged (75% correct, 68% right page cited); page@5 stays 80% (removing duplicate passages did not help). Added an Evaluation section to the README and updated its results table. Measured model routing and semantic caching and built neither: the small models answered nothing the 4B model missed, and questions about another deadline looked more alike than the same question in English. Another review of the whole repository then fixed: uploaded passages listed twice when a question named two tenders; the road filter could not match words such as Bundesstraße or Kreisstraße; keyword search skipped uploads when a question held a tender number; a failed upload left the embedder on the graphics card; the answer check counted a same-named file of another tender as the right page, and --model did not change the translation model. Added plain-English reading guides and comments to across.py, facts.py and guard.py; the logic is unchanged.
 
-- Commits: **7**
-- File events: added 10, modified 86
-- Areas touched: `docker-compose.yml`, `docs`, `evaluation`, `README.md`, `scripts`, `src`, `start-pageproof.cmd`, `tests`, `ui`, `WORK_LOG.md`
+- Commits: **12**
+- File events: added 10, modified 98
+- Areas touched: `.dockerignore`, `.gitignore`, `docker-compose.yml`, `docs`, `evaluation`, `README.md`, `scripts`, `src`, `start-pageproof.cmd`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `de4e346a` Simpler code across the app and scripts; one-click start for Windows
 
@@ -2220,18 +2221,55 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `4704c2d3` Merge pull request #2 from ShalinVachheta017/review-fixes-and-evaluation
 
 - Full hash: `4704c2d34b0a082790660b3c830e5448b338767b`
-- Refs: `origin/main, origin/HEAD`
 - Merge commit; Git reports no direct file list for this merge in the default history view.
 
 #### `37494b69` Repository renamed to pageproof-rag: links and videos updated
 
 - Full hash: `37494b698bb406e4bcf6a3b8e86c82adcd296ea7`
-- Refs: `HEAD -> main`
 - Modified (4):
   - `README.md`
   - `docs/video/pageproof_30s.gif`
   - `docs/video/pageproof_30s.mp4`
   - `docs/video/pageproof_80s.mp4`
+
+#### `d9455e8c` Work log refreshed
+
+- Full hash: `d9455e8cc21fffe65c15fdd25745f1490108ee16`
+- Refs: `origin/main, origin/HEAD, main`
+- Modified (1):
+  - `WORK_LOG.md`
+
+#### `6e2bc875` Fix six bugs found in review, and add a reading guide to across.py
+
+- Full hash: `6e2bc8756d85b20945676ed302d43f2fa63905f8`
+- Modified (6):
+  - `evaluation/run_answers.py`
+  - `src/core/across.py`
+  - `src/core/retrieval.py`
+  - `src/core/search.py`
+  - `src/core/uploads.py`
+  - `tests/unit/test_fixes.py`
+
+#### `8bb3fa73` Explain facts.py and guard.py with reading guides and comments
+
+- Full hash: `8bb3fa7339b420ba95a426c1c499e7f3b7d0bfc3`
+- Modified (2):
+  - `src/core/facts.py`
+  - `src/core/guard.py`
+
+#### `0bddf9a3` Keep the personal course file out of git and Docker
+
+- Full hash: `0bddf9a3791a29616f8c0c0a84fde30e0b56c23b`
+- Modified (2):
+  - `.dockerignore`
+  - `.gitignore`
+
+#### `06dc66f7` Work log note for the review fixes
+
+- Full hash: `06dc66f77bf2e0f9cfa5157137bb58ad5afdb79d`
+- Refs: `HEAD -> review-fixes-and-comments`
+- Modified (1):
+  - `scripts/project_tracking/build_work_log.py`
 
 ## Rebuild
 
