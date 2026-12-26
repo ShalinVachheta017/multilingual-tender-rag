@@ -6,20 +6,21 @@ Generated on 2026-12-26 from the complete local Git object graph after refreshin
 
 ## Current checkpoint
 
-- Branch: `review-fixes-and-evaluation`
-- HEAD: `498824b3`
-- Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **147**
+- Branch: `main`
+- HEAD: `37494b69`
+- Origin: `https://github.com/ShalinVachheta017/pageproof-rag.git`
+- Unique commits: **150**
 - Active commit dates: **25**
 - Latest commit date in the graph: `2026-12-26`
 - Product checkpoint: **version 2.1, built and reviewed**. See `NEXT_STEPS.md`.
 
 ### Refs included
 
-- `main -> 71493c24`
-- `review-fixes-and-evaluation -> 498824b3`
-- `origin -> 28563e98`
-- `origin/main -> 28563e98`
+- `main -> 37494b69`
+- `review-fixes-and-evaluation -> 8371ca63`
+- `origin -> 4704c2d3`
+- `origin/main -> 4704c2d3`
+- `origin/review-fixes-and-evaluation -> 8371ca63`
 - `archive/cleanup-qdrant-only -> 68994bb3`
 - `archive/v2.1-history -> dd06111d`
 - `v1-before-refactor -> 0e0a48d4`
@@ -37,7 +38,7 @@ Generated on 2026-12-26 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 112 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 115 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -2073,7 +2074,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `28563e98` Show a page even when OCR is not available for the highlight
 
 - Full hash: `28563e981286bad5abd8215163b9fbc63308fe8c`
-- Refs: `origin/main, origin/HEAD`
 - Modified (2):
   - `src/core/textmatch.py`
   - `tests/unit/test_tenders.py`
@@ -2081,7 +2081,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `71493c24` README rewritten with screenshots; clearer wording on the start page
 
 - Full hash: `71493c24d16d52dd0995da348dac2dc5953be2d6`
-- Refs: `main`
 - Modified (5):
   - `README.md`
   - `docs/img/app_answer.png`
@@ -2093,8 +2092,8 @@ Every unique commit appears once below. File operations come directly from Git n
 
 **Current: PageProof 2.0.** Reviewed bugs, robustness, scalability and design, then fixed: a failed re-upload deleted the good copy; dates before a time were reported as not found; citations in library-wide answers could not be opened; unfinished uploads are removed at start; limits on waiting uploads, pages and unpacked size; failed OCR is reported; a full answer queue says busy at once and cached or table answers skip it; keyword index written safely and reloaded when it changes; lines that give the model orders never reach the prompt. Dev answers unchanged (75% correct, 68% right page cited); page@5 stays 80% (removing duplicate passages did not help). Added an Evaluation section to the README and updated its results table. Measured model routing and semantic caching and built neither: the small models answered nothing the 4B model missed, and questions about another deadline looked more alike than the same question in English.
 
-- Commits: **4**
-- File events: added 10, modified 81
+- Commits: **7**
+- File events: added 10, modified 86
 - Areas touched: `docker-compose.yml`, `docs`, `evaluation`, `README.md`, `scripts`, `src`, `start-pageproof.cmd`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `de4e346a` Simpler code across the app and scripts; one-click start for Windows
@@ -2197,7 +2196,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `498824b3` README with demo videos; evaluation page; newer screenshot
 
 - Full hash: `498824b3ed20b07526cd37ee932a5dbadbde9681`
-- Refs: `HEAD -> review-fixes-and-evaluation`
 - Added (6):
   - `docs/EVALUATION.md`
   - `docs/img/eval_search_steps.svg`
@@ -2211,6 +2209,29 @@ Every unique commit appears once below. File operations come directly from Git n
   - `docs/img/app_answer.png`
   - `docs/results_numbers.json`
   - `evaluation/make_results.py`
+
+#### `8371ca63` Work log refreshed
+
+- Full hash: `8371ca6344d53d636365c13fc6880d7dab1434ef`
+- Refs: `origin/review-fixes-and-evaluation, review-fixes-and-evaluation`
+- Modified (1):
+  - `WORK_LOG.md`
+
+#### `4704c2d3` Merge pull request #2 from ShalinVachheta017/review-fixes-and-evaluation
+
+- Full hash: `4704c2d34b0a082790660b3c830e5448b338767b`
+- Refs: `origin/main, origin/HEAD`
+- Merge commit; Git reports no direct file list for this merge in the default history view.
+
+#### `37494b69` Repository renamed to pageproof-rag: links and videos updated
+
+- Full hash: `37494b698bb406e4bcf6a3b8e86c82adcd296ea7`
+- Refs: `HEAD -> main`
+- Modified (4):
+  - `README.md`
+  - `docs/video/pageproof_30s.gif`
+  - `docs/video/pageproof_30s.mp4`
+  - `docs/video/pageproof_80s.mp4`
 
 ## Rebuild
 
