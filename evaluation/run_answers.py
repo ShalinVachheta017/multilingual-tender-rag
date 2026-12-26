@@ -227,7 +227,8 @@ def main() -> None:
     expected = pair_answers(all_questions)
     questions = choose_questions(all_questions, args)
     if questions:
-        warm_up(CFG.model_copy(update={"llm_model": args.model}))  # model loading is not answer time
+        CFG.llm_model = args.model      # translation reads it too: one model per run, never a mix
+        warm_up()                       # model loading is not answer time
 
     rows = []
     for i, q in enumerate(questions, 1):
@@ -287,8 +288,9 @@ def check_one(q: dict, expected: dict, model: str) -> dict:
             tender_retrieved = True
     evidence_retrieved, evidence_in_prompt = None, None      # None: the question has no page to find
     if files:
-        evidence_retrieved = _any_evidence(result.hits, files, pages)
-        evidence_in_prompt = _any_evidence(prompt_hits, files, pages)
+        wanted = q.get("required_tender_ids") or ()          # many tenders attach a file of the same name
+        evidence_retrieved = _any_evidence(result.hits, files, pages, wanted)
+        evidence_in_prompt = _any_evidence(prompt_hits, files, pages, wanted)
 
     answer_match, right_citation, verified = None, None, None
     if q["answerable"]:

@@ -5,6 +5,15 @@
 German tender forms write these dates in a handful of fixed ways ("Bindefrist endet am 03.06.2023"). A small model often
 picks the wrong date from a page that holds several, so a question about such a date gets the exact line as its first source.
 Each fact keeps its file, page and the line it came from. When documents of one tender disagree, every value is kept.
+
+HOW TO READ THIS FILE: three jobs, in this order.
+
+    1. At indexing time   extract()        "Bindefrist endet am: 9.6.23"  ->  binding = 09.06.2023, with file and page
+    2. At question time   facts_for()      "Bis wann gilt die Bindefrist von 20047479?"  ->  that stored line
+                          direct_answer()  the whole answer as a sentence, without the language model
+    3. Separately         table_values()   "Who issued tender X?" -> the value from the tender's table row
+
+The rule everywhere: when in doubt, return nothing. Then the model reads the passages instead.
 """
 from __future__ import annotations
 
@@ -17,15 +26,18 @@ from typing import Any, Dict, List, Sequence
 from .config import CFG
 
 logger = logging.getLogger(__name__)
+# A date: day.month.year, the year with 2 or 4 digits.
 _DATE = r"(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})(?!\d)"
 # only these words may stand between the name of a deadline and its date, so "Bindefrist: / Bauzeit: 20.03." is not a match
 _GAP = r"(?:[\s:*),.(]|\b(?:endet|läuft|ab|am|bis|zum|ist|der|und|Datum|Submissionstermin|Uhrzeit|spätestens)\b){0,14}"
 
 
+# The pattern "name of the deadline, a few filler words, a date".
 def _written(label: str) -> re.Pattern:
     return re.compile(rf"(?<![a-zäöü])(?:{label}){_GAP}{_DATE}", re.I)
 
 
+# The three deadlines. For each: how the answer names it, how a DOCUMENT writes it, how a QUESTION asks for it.
 FIELDS: Dict[str, Dict[str, Any]] = {
     "binding": {"label": "Bindefrist endet am", "written": _written("Bindefrist|Zuschlagsfrist|Zuschlags- und Bindefrist"),
                 "asked": re.compile(r"bindefrist|zuschlagsfrist|gebunden|binding period|bound (?:to|by)|bid validity|(?:offer|bid)s? valid", re.I)},
@@ -37,6 +49,7 @@ FIELDS: Dict[str, Dict[str, Any]] = {
 }
 
 
+# JOB 1: READ THE DATES FROM A DOCUMENT.
 def extract(record: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The facts in one prepared document (see prepare.py): field, date, page range and the line as written."""
     facts = []
@@ -58,6 +71,7 @@ def extract(record: Dict[str, Any]) -> List[Dict[str, Any]]:
     return facts
 
 
+# Example: 3 files say 03.06. and 1 file says 10.06. -> 03.06. comes first, 10.06. is kept as well.
 def by_support(facts: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """One entry per value, the value found in most documents first."""
     groups: Dict[str, List[Dict[str, Any]]] = {}
@@ -77,6 +91,7 @@ def by_support(facts: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return sorted(entries, key=document_count, reverse=True)
 
 
+# The dates are stored in one JSON file per collection: data/state/facts_<collection>.json
 def facts_path(collection: str):
     return CFG.state_dir / f"facts_{collection}.json"
 
@@ -114,6 +129,9 @@ def asked_fields(question: str) -> List[str]:
 _QUOTED = re.compile(r'[„“”"«»][^„“”"«»]*[„“”"«»]')
 
 
+# JOB 2: ANSWER A DEADLINE QUESTION. Code may answer alone only if all of this holds (only_about_dates):
+#   it names a stored deadline, it STARTS by asking for a date, it asks nothing more
+#   (no "and", "why", "after"), and it does not mean another date (bidder questions, start of works).
 _ASKS_A_DATE = re.compile(r"^\W*(?:(?:bis|zu|ab|an|am|until|by|on)\s+)?(?:wann|when|(?:welche\w*|which|what|was)(?:\s+(?:is|ist|the|die|der|das))*\s+"
                           r"(?:date|day|datum|tag|deadline|\w*frist|\w*termin|binding|bid|submission|offer|opening))\b", re.I)
 _ASKS_MORE = re.compile(r"\b(?:und|and|sowie|wie|wo|wer|how|where|who|why|warum|vor|nach|before|after)\b", re.I)
@@ -130,6 +148,7 @@ def only_about_dates(question: str) -> bool:
     return bool(asked_fields(bare) and _ASKS_A_DATE.search(bare) and not _ASKS_MORE.search(bare) and not _OTHER_DATE.search(bare))
 
 
+# The sentences of the answer, in both languages.
 _SAY = {"de": {"binding": "Die Bindefrist endet am {}", "submission": "Die Angebotsfrist endet am {}", "opening": "Der Eröffnungstermin ist am {}",
                "latest": "späteres Datum", "earliest": "früheres Datum", "same": "gleiches Datum", "differ": "die Unterlagen nennen verschiedene Daten"},
         "en": {"binding": "The binding period (Bindefrist) ends on {}", "submission": "The submission deadline (Angebotsfrist) is {}",
@@ -137,6 +156,9 @@ _SAY = {"de": {"binding": "Die Bindefrist endet am {}", "submission": "Die Angeb
                "latest": "later date", "earliest": "earlier date", "same": "same date", "differ": "the documents give different dates"}}
 
 
+# Example, two tenders: "Which binding period ends later, A or B?"
+#     B: The binding period ... ends on 09.06.2023 [2] (later date).
+#     A: The binding period ... ends on 01.06.2023 [1] (earlier date).
 def direct_answer(question: str, tender_ids: Sequence[str], facts: Sequence[Dict[str, Any]], lang: str) -> str:
     """The answer to a pure deadline question, written by code: reading and comparing stored dates needs no model.
 
@@ -221,18 +243,22 @@ def facts_for(question: str, tender_ids: Sequence[str], collection: str, per_fie
 
 # ─── The tender's row in the metadata table: issuer, title, place, procedure ──────────────────────────────────────────
 
+# JOB 3: VALUES FROM THE TENDER TABLE (title, issuer, place, procedure).
 _TABLE = {   # payload key: how a question asks for it (in the order of citations.META_FIELDS, so the quote follows the row)
     "titel": re.compile(r"\bworum geht\b|\babout\b|\btitel\b|\btitle\b", re.I),
     "vergabestelle_komplett": re.compile(r"\bvergabestelle\b|\bauftraggeber\b|\bcontracting authority\b|\bwho issued\b|\bwer schreibt\b", re.I),
     "region": re.compile(r"\bregion\b|\bort\b|\bwo\b|\bwhere\b", re.I),
     "verfahrensart": re.compile(r"\bverfahrensart\b|\bvergabeart\b|\bprocedure type\b|\btype of procedure\b", re.I),
 }
+# Every word of the question must be in this list, else the model answers.
 _TABLE_WORDS = set("""
     worum geht es titel title about vergabestelle auftraggeber contracting authority who issued wer schreibt aus region ort wo where located
     verfahrensart vergabeart procedure type of used verwendet gilt wird liegt lautet hat has
     welche welcher welches welchem what which wie is ist was the der die das den dem in im with mit for für bei zu tender ausschreibung vergabe
     dtad id nummer number und and
 """.split())
+# The table holds the issuer's name and address in one cell. These three patterns cut the address off:
+# _ADDRESS at labels ("Postanschrift"), _FORM_WORDS removes leftover form text, _STREET cuts at a street and number.
 _ADDRESS = re.compile(r"[\s;,:-]*\b(?:Postanschrift|Adresse|Stra(?:ß|ss)e\b(?!\s*\d)|PLZ|Postleitzahl|Stadt/Ort|Ort\b|Land:|Telefon|Fax|E-Mail|Internet|URL|"
                       r"Bereich/Abteilung|Kontaktstelle|Zu H)", re.I)
 

@@ -6,3 +6,5 @@ media
 .pytest_cache
 .ruff_cache
 evaluation/results
+
+BUILD_FROM_SCRATCH.md

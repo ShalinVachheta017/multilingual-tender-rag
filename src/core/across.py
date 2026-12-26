@@ -1,10 +1,25 @@
-"""Questions about the whole tender library, answered by code: filters, counts, first and last deadline.
+r"""Questions about the whole tender library, answered by code: filters, counts, first and last deadline.
 
     across("Which tenders in Leipzig have a submission deadline in April 2023?", tenders())
 
 Search finds the best few passages, so it can never count or say "none". This reads the tender table and the stored dates instead.
 Strict on purpose: every word of the question must be understood (a town, a kind, a trade, a date, a word from a title), else
 the result is None and the question takes the normal way. A filter that was ignored would give a wrong list that looks right.
+
+HOW TO READ THIS FILE: it turns one sentence into a filter, runs the filter, writes the result.
+
+    "How many roofing tenders are there in Leipzig in April?"
+      how many   -> the reader wants a count                     (_COUNT)
+      tenders    -> about many tenders, so this file answers     (_ASKS and _MANY)
+      April      -> submission deadline from 1 to 30 April       (_period)
+      roofing    -> title or category contains "dachdeck..."     (TRADE_WORDS)
+      Leipzig    -> the tender's place                           (_towns)
+
+Read in this order: across() -> _filter() (six numbered steps) -> _read_subject() -> _Subject.fits() -> _write().
+The long patterns at the top are only word lists. You do not need them to follow the logic.
+
+A few terms used in the patterns:  \b = edge of a word,  \w* = any more letters,  (?:a|b) = a or b,
+(?P<d>...) = remember this part under the name "d".
 """
 from __future__ import annotations
 
@@ -20,14 +35,21 @@ from .facts import asked_fields
 
 Tender = Dict[str, Any]
 
+# PART 1: WORD LISTS. What kind of question is it?
+# _ASKS: it asks for a list or a number ("which", "how many", "zeige").
+# _MANY: it is about tenders in general ("tenders", "Ausschreibungen"). Both must match.
 _ASKS = re.compile(r"\b(?:which|what|list|show|find|how many|are there|is there|welche\w*|wie ?viele|zeig\w*|liste|nenne|gibt es|finde)\b", re.I)
 _MANY = re.compile(r"\b(?:tenders|calls for (?:bids|tenders)|ausschreibungen)\b|\b(?:which|welche) (?:tender|ausschreibung)\b", re.I)
+# _COUNT: "how many". _EARLIEST / _LATEST: "the first deadline", "the last one".
 _COUNT = re.compile(r"\bhow many\b|\bwie ?viele\b", re.I)
 _EARLIEST = re.compile(r"\b(?:earliest|first|soonest|früheste\w*|zuerst|als erste\w*)\b", re.I)
 _LATEST = re.compile(r"\b(?:latest|last|späteste\w*|zuletzt|als letzte\w*)\b", re.I)
+# _PUBLISHED: the publication date is meant. _TODAY: only deadlines from today on ("still open").
 _PUBLISHED = re.compile(r"\b(?:published|veröffentlicht\w*)\b", re.I)
 _TODAY = re.compile(r"\b(?:still open|currently open|open now|noch offen\w*|aktuell offen\w*)\b", re.I)
 
+# PART 2: DATES IN A QUESTION.
+# _MONTHS maps every spelling to its number: "march", "märz" and "mär" are all 3.
 _MONTHS = {}
 for number, names in enumerate(["january januar jan", "february februar feb", "march märz mär", "april apr", "may mai", "june juni jun",
                                 "july juli jul", "august aug", "september sep", "october oktober oct okt", "november nov",
@@ -35,13 +57,28 @@ for number, names in enumerate(["january januar jan", "february februar feb", "m
     for name in names.split():
         _MONTHS[name] = number
 _MONTH = "|".join(sorted(_MONTHS, key=len, reverse=True))
+# _WHEN finds one date written in any of these ways (the names in <> say which part is which):
+#     18.04.2023        -> d, m, y
+#     2023-04-18        -> iy, im, id
+#     3 April 2023      -> nd, name, ny
+#     April 3, 2023     -> name, ed, ny
+#     April             -> name
+#     2023              -> year
 _WHEN = re.compile(rf"\b(?P<d>\d{{1,2}})\.\s?(?P<m>\d{{1,2}})\.\s?(?P<y>\d{{4}})\b|\b(?P<iy>\d{{4}})-(?P<im>\d\d)-(?P<id>\d\d)\b"
                    rf"|(?:\b(?P<nd>\d{{1,2}})(?:\.|st|nd|rd|th)?\s+)?\b(?P<name>{_MONTH})\b\.?(?:\s+(?P<ed>\d{{1,2}})(?:st|nd|rd|th)?\b(?=,|\s+\d{{4}}))?(?:,?\s+(?P<ny>\d{{4}}))?\b"
                    r"|\b(?P<year>20\d\d)\b", re.I)
+# The word just before a date says which side of it is meant:
+# "before 3 May", "until 3 May" (includes the day), "after 3 May", "from 3 May" (includes the day).
 _BEFORE = re.compile(r"\b(?:before|vor)(?: dem| the)?\s*$", re.I)
 _UNTIL = re.compile(r"\b(?:until|till|by|bis)(?: zum| the)?\s*$", re.I)
 _AFTER = re.compile(r"\b(?:after|nach)(?: dem| the)?\s*$", re.I)
 _SINCE = re.compile(r"\b(?:from|since|ab|seit)(?: dem| the)?\s*$", re.I)
+
+# PART 3: WHAT THE READER CAN ASK FOR.
+def _fold(text: str) -> str:
+    """Lower case, ß as ss: "Strasse" and "Straße" are one word. Not ss to ß: that cut "Kreisstraße" into "Kreißtraße"."""
+    return unicodedata.normalize("NFC", text).lower().replace("ß", "ss")
+
 
 KINDS = {"construction": re.compile(r"\b(?:construction(?: works?)?|works contracts?|bauaufträge\w*|bauleistung\w*|bauausschreibung\w*)\b", re.I),
          "services": re.compile(r"\b(?:services?(?: contracts?)?|dienstleistung\w*)\b", re.I),
@@ -79,8 +116,10 @@ TRADE_WORDS = [
 ]
 TRADES = []
 for asked_words, written_words in TRADE_WORDS:
-    TRADES.append((re.compile(rf"\b(?:{asked_words})\b", re.I), re.compile(written_words, re.I)))
+    TRADES.append((re.compile(rf"\b(?:{asked_words})\b", re.I), re.compile(_fold(written_words), re.I)))
 
+# _STOP: words that carry no condition. Every OTHER word of a question must be understood,
+# or this file gives no answer (see _read_subject).
 _STOP = set("""
     which what list show find me how many are there is do does have has having with a an the of in at on to by for from and all any that whose their its it please
     tender tenders call calls bids bid offers offer about work works contract contracts
@@ -91,16 +130,15 @@ _STOP = set("""
     angebotsfrist abgabefrist abgabetermin einreichungsfrist bindefrist zuschlagsfrist eröffnungstermin öffnungstermin angebotsöffnung frist fristen termin datum endet enden läuft laufen ab
     veröffentlicht wurden wurde früheste frühesten zuerst späteste spätesten zuletzt als erste erstes letzte letztes vor nach bis seit zwischen eingereicht werden müssen liegt liegen region ort stadt city town
 """.split())
+# _TOWNS: English town names -> German ones.
+# _NOT_A_TOWN: parts of place names that are too general to identify a town ("Bad", "am", "Nord").
 _TOWNS = {"cologne": "köln", "munich": "münchen", "nuremberg": "nürnberg", "hanover": "hannover", "brunswick": "braunschweig"}
 _NOT_A_TOWN = {"am", "an", "im", "in", "bad", "der", "groß", "klein", "nord", "süd", "sankt", "mitte", "stadt", "markt", "berg", "zentrum", "altstadt", "innenstadt", "havel", "weser", "inn", "taunus", "main"}
 
+# _FIELD: how each date is named in the answer. MAX_LISTED: longer lists are cut.
 _FIELD = {"en": {"submission": "submission deadline", "binding": "binding period", "opening": "bid opening", "published": "publication date"},
           "de": {"submission": "Angebotsfrist", "binding": "Bindefrist", "opening": "Eröffnungstermin", "published": "Veröffentlichung"}}
 MAX_LISTED = 25
-
-
-def _fold(text: str) -> str:
-    return unicodedata.normalize("NFC", text).lower().replace("ss", "ß")
 
 
 def _day(value: str) -> Optional[date]:
@@ -114,6 +152,7 @@ def _day(value: str) -> Optional[date]:
         return None
 
 
+# PART 4: HELPERS FOR DATES AND WORDS.
 def _mention(m: re.Match, year: int) -> Optional[Tuple[date, date]]:
     """First and last day that a date in the question stands for. A month without a year means `year`, the year of the stored dates."""
     try:
@@ -137,6 +176,8 @@ def _mention(m: re.Match, year: int) -> Optional[Tuple[date, date]]:
         return None
 
 
+# Example: "tenders closing before May" with year 2023
+#     -> (the earliest possible day, 30.04.2023, "tenders closing before  ")
 def _period(text: str, year: int) -> Optional[Tuple[date, date, str]]:
     """(first day, last day, the question without its dates). None when the dates cannot be read for certain."""
     found = []
@@ -181,9 +222,10 @@ def _period(text: str, year: int) -> Optional[Tuple[date, date, str]]:
 def _towns(tender: Tender) -> set:
     """The words a town can be asked by: "79098 Freiburg im Breisgau (Altstadt)" -> {"freiburg", "breisgau"} without the general ones."""
     words = set(re.findall(r"[^\W\d_]{3,}", _fold(tender["place"])))
-    return words - _NOT_A_TOWN
+    return words - {_fold(word) for word in _NOT_A_TOWN}
 
 
+# Cuts the ending so that forms of a word match: "Fenstern" -> "Fenster", found in "Fensterbau".
 def _stem(word: str) -> str:
     word = re.sub(r"(?:arbeiten|leistungen)$", "", word) or word
     return re.sub(r"(?:en|er|es|e|n|s)$", "", word) if len(word) > 5 else word
@@ -212,6 +254,7 @@ _CANNOT = {"en": "I cannot count this: not every part of the question matches th
            "de": "Das kann ich nicht zählen: Nicht jeder Teil der Frage passt zur Ausschreibungstabelle. Zählen kann ich nach Ort, Gewerk, Art (Bau, Dienstleistung, Lieferung) und Datum."}
 
 
+# PART 5: THE ENTRY POINT. Everything outside this file calls only this function.
 def across(question: str, library: Dict[str, Tender], lang: str = "en", today: Optional[date] = None) -> Optional[Dict[str, Any]]:
     """{"text", "citations", "ids"} for a question that filters, lists or counts tenders, else None: the documents have to be read.
 
@@ -223,6 +266,7 @@ def across(question: str, library: Dict[str, Tender], lang: str = "en", today: O
     return found
 
 
+# PART 6: TWO SMALL RECORDS. _Subject = which tenders (kind, trade, town). _Dates = which period.
 @dataclass
 class _Subject:
     """What the question asks for besides the dates."""
@@ -306,6 +350,8 @@ class _Dates:
         return same_day
 
 
+# PART 7: UNDERSTAND THE WORDS. Each recognised word is removed from the sentence or filed;
+# one unknown word ends it with None. A half-understood filter would give a wrong list.
 def _read_subject(rest: str, library: Dict[str, Tender]) -> Optional[_Subject]:
     """Kinds, trades and towns in the question. None when one word is a condition this code does not know."""
     kinds = []
@@ -353,6 +399,7 @@ def _in_library(stem: str, library: Dict[str, Tender]) -> bool:
     return False
 
 
+# PART 8: THE SIX STEPS.
 def _filter(question: str, library: Dict[str, Tender], lang: str, today: Optional[date]) -> Optional[Dict[str, Any]]:
     """The filtered list, or None when it is another question or one word is not understood."""
     # 1. Is it a question about many tenders? A tender number or a quoted title means one tender.
@@ -431,6 +478,7 @@ for word in _STOP:
     _STOP_FOLDED.add(_fold(word))
 
 
+# PART 9: WRITE THE ANSWER in the reader's language, naming every condition that was used.
 def _reply(text: str, citations: Optional[List[Dict[str, Any]]] = None, ids: Optional[List[str]] = None) -> Dict[str, Any]:
     return {"text": text, "citations": citations or [], "ids": ids or []}
 

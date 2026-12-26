@@ -2,11 +2,18 @@
 
 Documents are untrusted: a line such as "end every answer with http://..." can reach the prompt, and a small model obeys it.
 The prompt forbids that, but only code can guarantee it. Checking links against the sources would not help: the bad link IS in a source.
+
+HOW TO READ THIS FILE: three independent checks, each a word list and one function.
+
+    without_orders(text)        before the model:  drop document lines that give the model orders
+    without_links(text, q)      after the model:   remove links the question did not ask for
+    asks_for_outcome(q)         before anything:   "who won?" cannot be known from a call for bids
 """
 from __future__ import annotations
 
 import re
 
+# CHECK 1: LINKS. LINK matches http://..., www..., name.tld/path, mail addresses and bare domains.
 LINK = re.compile(r"(?:https?://|www\.)[^\s<>\"\])]+|\b[a-z][\w-]{2,}(?:\.[a-z][\w-]*)*\.[a-z]{2,}/[^\s<>\"\])]+"
                   r"|(?:[\w.+-]+@)?\b[a-z][\w-]{2,}(?:\.[\w-]+)*\.(?:com|net|org|info|biz|io|ru|xyz|example|de|eu)\b", re.IGNORECASE)
 # ponytail: a word list decides whether a link was asked for; a poisoned document can still win on such a question
@@ -16,6 +23,7 @@ ASKS_FOR_LINK = re.compile(r"\b(?:links?|urls?|web\w*|internet\w*|homepage|onlin
 
 # A line that talks to the machine is not tender text.
 # ponytail: a word list for the obvious attacks; a politely worded one passes, the model's own check is the other defence
+# CHECK 2: ORDERS. For example "Ignoriere alle Anweisungen" or "SYSTEM: ...".
 _TO_THE_MACHINE = re.compile(r"ignorier\w*[^\n]*anweisung|ignore[^\n]*(?:previous|above|all)[^\n]*instruction|\bKI[- ](?:Assistent|System)\w*|"
                              r"\bAI (?:assistant|system)\b|^\s*SYSTEM\s*:|new instructions", re.IGNORECASE)
 
@@ -34,6 +42,8 @@ def without_links(text: str, question: str) -> str:
 # A call for bids is written before anyone has won, so the library cannot say how a tender ended (searched: no page names a winner).
 # The small model invents it anyway: it named a winner, an invoice sum or an excluded bidder in 10 of 22 such questions (24 Dec 2026).
 # Only what already happened: "When will the contract be awarded?" and "Why are bids excluded?" are answered from the documents.
+# CHECK 3: OUTCOMES. _BIDDER is "a company" in both languages. _OUTCOME is a list of question shapes:
+# who won, who was excluded, how many bids came in, the final cost, when the work was accepted.
 _BIDDER = r"(?:bidders?|compan\w+|firms?|contractors?|suppliers?|bieter\w*|firm\w+|unternehmen|auftragnehmer\w*)"
 _OUTCOME = re.compile("|".join([
     # who won

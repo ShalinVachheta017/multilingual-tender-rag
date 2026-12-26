@@ -346,14 +346,22 @@ def retrieve_candidates(user_text: str, cfg=CFG, limit: Optional[int] = None,
         found = reranked
 
     # The tenders take turns: best of the first, best of the second, then their second best, and so on.
+    # An uploaded passage has no tender id, so every tender's search finds it: it is listed once.
     hits = []
+    seen = set()
     longest = 0
     for tender_hits in found:
         longest = max(longest, len(tender_hits))
     for position in range(longest):
         for tender_hits in found:
             if position < len(tender_hits):
-                hits.append(tender_hits[position])
+                hit = tender_hits[position]
+                if hit.payload.get("collection") == cfg.uploads_collection:
+                    key = (hit.payload.get("rel_path"), hit.payload.get("chunk_idx"))
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                hits.append(hit)
     timings["rerank"] = time.perf_counter() - started
 
     # 4. A question about a stored deadline gets that line first.
