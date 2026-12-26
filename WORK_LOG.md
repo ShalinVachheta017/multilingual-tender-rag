@@ -7,9 +7,9 @@ Generated on 2026-12-26 from the complete local Git object graph after refreshin
 ## Current checkpoint
 
 - Branch: `review-fixes-and-evaluation`
-- HEAD: `6e267638`
+- HEAD: `498824b3`
 - Origin: `https://github.com/ShalinVachheta017/multilingual-tender-rag.git`
-- Unique commits: **145**
+- Unique commits: **147**
 - Active commit dates: **25**
 - Latest commit date in the graph: `2026-12-26`
 - Product checkpoint: **version 2.1, built and reviewed**. See `NEXT_STEPS.md`.
@@ -17,7 +17,7 @@ Generated on 2026-12-26 from the complete local Git object graph after refreshin
 ### Refs included
 
 - `main -> 71493c24`
-- `review-fixes-and-evaluation -> 6e267638`
+- `review-fixes-and-evaluation -> 498824b3`
 - `origin -> 28563e98`
 - `origin/main -> 28563e98`
 - `archive/cleanup-qdrant-only -> 68994bb3`
@@ -37,7 +37,7 @@ Generated on 2026-12-26 from the complete local Git object graph after refreshin
 | RAG 1.0: Vector retrieval | 2025-08-12 to 2025-09-26 | 16 | Qdrant, API, Streamlit, OCR, multilingual embeddings, and retrieval debugging. |
 | RAG 1.x: Hybrid and evaluation | 2025-10-04 to 2025-11-02 | 11 | Diagrams, hybrid/BM25, FastAPI, evaluation, caching, and production-style layout. |
 | Maintenance: Documentation bridge | 2026-05-11 to 2026-05-11 | 2 | README structure and readability updates. |
-| Current: PageProof 2.0 | 2026-11-04 to current | 110 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
+| Current: PageProof 2.0 | 2026-11-04 to current | 112 | Project definition, corpus evidence, staged plan, simplification refactor, and the from-zero rebuild (per-tender corpus, BGE-M3, mini evaluation). |
 
 ## Daily history
 
@@ -2093,9 +2093,9 @@ Every unique commit appears once below. File operations come directly from Git n
 
 **Current: PageProof 2.0.** Reviewed bugs, robustness, scalability and design, then fixed: a failed re-upload deleted the good copy; dates before a time were reported as not found; citations in library-wide answers could not be opened; unfinished uploads are removed at start; limits on waiting uploads, pages and unpacked size; failed OCR is reported; a full answer queue says busy at once and cached or table answers skip it; keyword index written safely and reloaded when it changes; lines that give the model orders never reach the prompt. Dev answers unchanged (75% correct, 68% right page cited); page@5 stays 80% (removing duplicate passages did not help). Added an Evaluation section to the README and updated its results table. Measured model routing and semantic caching and built neither: the small models answered nothing the 4B model missed, and questions about another deadline looked more alike than the same question in English.
 
-- Commits: **2**
-- File events: added 4, modified 75
-- Areas touched: `docker-compose.yml`, `docs`, `evaluation`, `README.md`, `scripts`, `src`, `start-pageproof.cmd`, `tests`, `ui`
+- Commits: **4**
+- File events: added 10, modified 81
+- Areas touched: `docker-compose.yml`, `docs`, `evaluation`, `README.md`, `scripts`, `src`, `start-pageproof.cmd`, `tests`, `ui`, `WORK_LOG.md`
 
 #### `de4e346a` Simpler code across the app and scripts; one-click start for Windows
 
@@ -2152,7 +2152,6 @@ Every unique commit appears once below. File operations come directly from Git n
 #### `6e267638` Fix upload data loss, date matching and citations; limits under load; evaluation in the README
 
 - Full hash: `6e2676380bd34eab54a4107f93786748541fd83e`
-- Refs: `HEAD -> review-fixes-and-evaluation`
 - Added (2):
   - `evaluation/results/answers_g_de_en_48_dev_gemma3-text-4b_current.json`
   - `tests/unit/test_fixes.py`
@@ -2188,6 +2187,30 @@ Every unique commit appears once below. File operations come directly from Git n
   - `src/core/uploads.py`
   - `tests/unit/test_serving.py`
   - `ui/web/app.js`
+
+#### `3aeac169` Work log refreshed
+
+- Full hash: `3aeac1691d3b19525310a03e5ce1f6a5be685793`
+- Modified (1):
+  - `WORK_LOG.md`
+
+#### `498824b3` README with demo videos; evaluation page; newer screenshot
+
+- Full hash: `498824b3ed20b07526cd37ee932a5dbadbde9681`
+- Refs: `HEAD -> review-fixes-and-evaluation`
+- Added (6):
+  - `docs/EVALUATION.md`
+  - `docs/img/eval_search_steps.svg`
+  - `docs/video/pageproof_30s.gif`
+  - `docs/video/pageproof_30s.mp4`
+  - `docs/video/pageproof_80s.mp4`
+  - `docs/video/pageproof_80s_poster.jpg`
+- Modified (5):
+  - `README.md`
+  - `docs/RESULTS.md`
+  - `docs/img/app_answer.png`
+  - `docs/results_numbers.json`
+  - `evaluation/make_results.py`
 
 ## Rebuild
 
